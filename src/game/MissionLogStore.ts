@@ -5,8 +5,10 @@ import {
   OT_ICS_SITES,
   type ActiveCptTableId,
   type LogGrade,
+  type MitreTCodeId,
   type OtIcsSiteId,
 } from '../config/cptConfig';
+import { MITRE_TTP_CATALOG } from '../config/mitreCatalog';
 import { isPlainObject, safeInt } from './storageSanitizers';
 
 export interface MissionGradeRecord {
@@ -38,6 +40,7 @@ interface PersistedMissionLog {
   byTable: Record<ActiveCptTableId, MissionGradeRecord>;
   byOtSite: Record<OtIcsSiteId, MissionGradeRecord>;
   recentAars: AarHistoryEntry[];
+  mitreCounts: Partial<Record<MitreTCodeId, number>>;
 }
 
 const MAX_RECENT_AARS = 20;
@@ -70,6 +73,7 @@ function defaultLog(): PersistedMissionLog {
       cargo_terminal: emptyGradeRecord(),
     },
     recentAars: [],
+    mitreCounts: {},
   };
 }
 
@@ -163,6 +167,13 @@ export class MissionLogStore {
             };
           });
       }
+      if (isPlainObject(parsed.mitreCounts)) {
+        for (const spec of MITRE_TTP_CATALOG) {
+          if (!Object.prototype.hasOwnProperty.call(parsed.mitreCounts, spec.code)) continue;
+          const cnt = safeInt(parsed.mitreCounts[spec.code], 0, 999_999, 0);
+          if (cnt > 0) next.mitreCounts[spec.code] = cnt;
+        }
+      }
       this.data = next;
     } catch {
       // Ignore corrupt storage
@@ -206,6 +217,34 @@ export class MissionLogStore {
 
   getRecentAars(): readonly AarHistoryEntry[] {
     return this.data.recentAars;
+  }
+
+  recordMitreCode(code: MitreTCodeId): boolean {
+    const prev = this.data.mitreCounts[code] ?? 0;
+    this.data.mitreCounts[code] = prev + 1;
+    this.save();
+    return prev === 0;
+  }
+
+  isMitreUnlocked(code: MitreTCodeId): boolean {
+    return (this.data.mitreCounts[code] ?? 0) > 0;
+  }
+
+  getMitreCount(code: MitreTCodeId): number {
+    return this.data.mitreCounts[code] ?? 0;
+  }
+
+  getMitreSummary(): { unlockedCount: number; totalCount: number; percent: number } {
+    let unlockedCount = 0;
+    for (const spec of MITRE_TTP_CATALOG) {
+      if (this.isMitreUnlocked(spec.code)) unlockedCount += 1;
+    }
+    const totalCount = MITRE_TTP_CATALOG.length;
+    return {
+      unlockedCount,
+      totalCount,
+      percent: totalCount > 0 ? Math.round((unlockedCount / totalCount) * 100) : 0,
+    };
   }
 
   private applyRecordUpdate(rec: MissionGradeRecord, result: RunResultToRecord, now: number): void {

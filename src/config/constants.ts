@@ -166,6 +166,7 @@ export const GAME_RULES = {
   CPT_OT_SITE_STORAGE_KEY: 'cpt-pinball:ot-site:v1',
   CPT_TOOLSET_STORAGE_KEY: 'cpt-pinball:toolset:v1',
   CPT_MITRE_ACHIEVEMENTS_STORAGE_KEY: 'cpt-pinball:mitre-achievements:v1',
+  CPT_THREAT_INTEL_STORAGE_KEY: 'cpt-pinball:threat-intel:v1',
 } as const;
 
 export const CREDIT_REWARDS = {

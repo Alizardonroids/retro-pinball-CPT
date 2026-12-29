@@ -124,17 +124,32 @@ export class Table5Renderer {
     ctx.fillRect(CANVAS_WIDTH - 2.5, HUD_HEIGHT + 18, 2.5, PLAYFIELD_VIEW_HEIGHT - 18);
     ctx.globalAlpha = 1;
 
-    // Compact facility nameplate centered near bottom above nudge area
-    const w = 136;
-    const h = 12;
+    // Compact illuminated gunmetal facility nameplate centered near bottom above nudge bar
+    const w = 176;
+    const h = 15;
     const x = Math.round((CANVAS_WIDTH - w) / 2);
-    const y = 590;
-    ctx.fillStyle = 'rgba(10, 14, 22, 0.85)';
+    const y = 587;
+    ctx.fillStyle = 'rgba(15, 20, 26, 0.92)';
     ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = site.palette.accentPrimary;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.5;
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-    drawPixelText(ctx, site.marqueeLabel, CANVAS_WIDTH / 2, y + 3.5, site.palette.charge, 1, 'center');
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+    // Active site LED beacon dots flanking label
+    ctx.fillStyle = site.palette.accentPrimary;
+    ctx.fillRect(x + 5, y + 5.5, 4, 4);
+    ctx.fillRect(x + w - 9, y + 5.5, 4, 4);
+    drawPixelText(
+      ctx,
+      `ICS: ${site.marqueeLabel}`,
+      CANVAS_WIDTH / 2,
+      y + 5,
+      site.palette.charge,
+      1,
+      'center',
+    );
     ctx.restore();
   }
 
@@ -150,12 +165,12 @@ export class Table5Renderer {
     const g = off.getContext('2d');
     if (!g) return off;
 
-    // 1. Deep weathered gunmetal steel foundation gradient (matched to concept art)
+    // 1. Pure neutral brushed gunmetal steel foundation gradient
     const bg = g.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
-    bg.addColorStop(0, '#121A24');
-    bg.addColorStop(0.28, '#1D2936');
-    bg.addColorStop(0.68, '#1A2531');
-    bg.addColorStop(1, '#101720');
+    bg.addColorStop(0, '#1A2026');
+    bg.addColorStop(0.28, '#29323C');
+    bg.addColorStop(0.68, '#232B34');
+    bg.addColorStop(1, '#161B21');
     g.fillStyle = bg;
     g.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
@@ -175,17 +190,17 @@ export class Table5Renderer {
 
         const r = hash2d(col + 11, row + 17);
         const baseColor =
-          r < 0.24 ? '#1B2531' : r < 0.56 ? '#202C3A' : r < 0.84 ? '#253342' : '#2A3949';
+          r < 0.24 ? '#28303A' : r < 0.56 ? '#2E3743' : r < 0.84 ? '#343E4B' : '#3A4552';
         g.fillStyle = baseColor;
         g.fillRect(x0 + 1, y + 1, w - 2, h - 2);
 
-        // Directional brushed steel sheen lines (low contrast so Pinball pops)
-        g.fillStyle = 'rgba(190, 214, 238, 0.036)';
+        // Directional brushed steel sheen lines (neutral gunmetal grain)
+        g.fillStyle = 'rgba(218, 226, 234, 0.042)';
         for (let sy = y + 4; sy < y + h - 3; sy += 5) {
           g.fillRect(x0 + 2, sy, w - 4, 1);
         }
         if (r > 0.58) {
-          g.strokeStyle = 'rgba(204, 224, 245, 0.045)';
+          g.strokeStyle = 'rgba(226, 232, 240, 0.05)';
           g.lineWidth = 1;
           g.beginPath();
           g.moveTo(x0 + 4, y + h - 4);
@@ -196,7 +211,7 @@ export class Table5Renderer {
         // Subtle warm oil/rust edge patina on perimeter & lower plates
         const isPerimeter = x0 <= 48 || x0 + w >= 274 || y >= 560 || (y >= 170 && y <= 240);
         if (isPerimeter && r > 0.28) {
-          const patinaStrength = y >= 620 ? 0.14 : 0.085;
+          const patinaStrength = y >= 620 ? 0.1 : 0.06;
           const patina = g.createRadialGradient(
             x0 + (r > 0.6 ? w * 0.82 : w * 0.18),
             y + (hash2d(row, col) > 0.5 ? h * 0.85 : h * 0.15),
@@ -205,22 +220,22 @@ export class Table5Renderer {
             y + h * 0.5,
             Math.max(w, h) * 0.72,
           );
-          patina.addColorStop(0, `rgba(148, 86, 40, ${(patinaStrength * (0.7 + r * 0.5)).toFixed(3)})`);
-          patina.addColorStop(1, 'rgba(148, 86, 40, 0)');
+          patina.addColorStop(0, `rgba(110, 118, 128, ${(patinaStrength * (0.7 + r * 0.5)).toFixed(3)})`);
+          patina.addColorStop(1, 'rgba(110, 118, 128, 0)');
           g.fillStyle = patina;
           g.fillRect(x0 + 1, y + 1, w - 2, h - 2);
         }
 
         // Weld seam groove + crisp top/left bevel highlight
-        g.strokeStyle = '#080D14';
+        g.strokeStyle = '#0D1116';
         g.lineWidth = 1.5;
         g.strokeRect(x0 + 0.5, y + 0.5, w - 1, h - 1);
 
-        g.fillStyle = 'rgba(176, 200, 228, 0.11)';
+        g.fillStyle = 'rgba(208, 218, 228, 0.12)';
         g.fillRect(x0 + 1, y + 1, w - 2, 1);
         g.fillRect(x0 + 1, y + 1, 1, h - 2);
 
-        g.fillStyle = 'rgba(4, 7, 11, 0.48)';
+        g.fillStyle = 'rgba(8, 11, 15, 0.48)';
         g.fillRect(x0 + 1, y + h - 2, w - 2, 1);
         g.fillRect(x0 + w - 2, y + 1, 1, h - 2);
 
@@ -233,11 +248,11 @@ export class Table5Renderer {
             [x0 + w - 4.5, y + h - 4.5],
           ];
           for (const [rx, ry] of rivetCoords) {
-            g.fillStyle = '#080C12';
+            g.fillStyle = '#0E1217';
             g.beginPath();
             g.arc(rx, ry, 1.8, 0, Math.PI * 2);
             g.fill();
-            g.fillStyle = '#627891';
+            g.fillStyle = '#8E9CAD';
             g.beginPath();
             g.arc(rx - 0.3, ry - 0.3, 1.05, 0, Math.PI * 2);
             g.fill();

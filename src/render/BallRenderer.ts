@@ -5,7 +5,11 @@ import {
   type BallRollOrientation,
 } from '../game/BallRoll';
 import type { BALL_COLOR_THEMES } from '../game/GameState';
-import { drawCrewSyncCoreIcon, getCrewSyncCoreSpec } from './CrewSyncBallSprites';
+import {
+  drawCrewSyncCoreIcon,
+  drawCrewSyncCoreProjected,
+  getCrewSyncCoreSpec,
+} from './CrewSyncBallSprites';
 
 export type PinballTheme = (typeof BALL_COLOR_THEMES)[number];
 
@@ -60,23 +64,7 @@ export function drawPinball(ctx: CanvasRenderingContext2D, params: DrawPinballPa
     ctx.globalAlpha = 1;
   }
 
-  // Crew Sync outer energy ring (Norming & Performing stages — zero shadowBlur)
-  if (core.tierId === 'tier-4') {
-    const pulse = (performance.now() * 0.012) % (Math.PI * 2);
-    ctx.strokeStyle = Math.sin(pulse) > 0 ? '#D9B6FF' : '#FFE066';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(bxPos, byPos, r + 2.8, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (core.tierId === 'tier-3') {
-    ctx.strokeStyle = '#F2C94C';
-    ctx.lineWidth = 1.05;
-    ctx.beginPath();
-    ctx.arc(bxPos, byPos, r + 2.2, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-
-  // Crisp grounded drop shadow
+  // Crisp grounded drop shadow (identical silhouette across all 4 Crew Sync stages)
   const shadowOffX = elevatedOnRamp ? 4 : 2;
   const shadowOffY = elevatedOnRamp ? 6 : 2;
   ctx.fillStyle = PALETTE.BLACK;
@@ -92,32 +80,115 @@ export function drawPinball(ctx: CanvasRenderingContext2D, params: DrawPinballPa
   ctx.arc(bxPos, byPos, r + 1, 0, Math.PI * 2);
   ctx.fill();
 
-  const { px, py, bx, by, bz } = roll;
-  const rollRot = Math.atan2(bx, -by);
-  const parallaxX = px * r * 0.28;
-  const parallaxY = py * r * 0.28;
+  const { px, py, pz, bx, by, bz } = roll;
+  // Third orthonormal tangent vector E = B x P completes the 3D rotation frame
+  const ex = by * pz - bz * py;
+  const ey = bz * px - bx * pz;
+  const ez = bx * py - by * px;
 
   ctx.save();
   ctx.beginPath();
   ctx.arc(bxPos, byPos, r, 0, Math.PI * 2);
   ctx.clip();
 
-  // Dark alloy interior backing so parallax edge shifts never reveal gaps
-  ctx.fillStyle = core.dark;
+  // 1. Brushed stage-tinted metallic alloy sphere body
+  const sphereGrad = ctx.createRadialGradient(
+    bxPos - r * 0.28,
+    byPos - r * 0.3,
+    r * 0.08,
+    bxPos,
+    byPos,
+    r * 1.08,
+  );
+  sphereGrad.addColorStop(0, core.light);
+  sphereGrad.addColorStop(0.38, core.primary);
+  sphereGrad.addColorStop(0.78, core.dark);
+  sphereGrad.addColorStop(1, '#0A0F18');
+  ctx.fillStyle = sphereGrad;
   ctx.fillRect(bxPos - r - 1, byPos - r - 1, (r + 1) * 2, (r + 1) * 2);
 
-  // Direct Nano Banana Crew Sync Energy Core sprite with 3D roll parallax + rotation
-  drawCrewSyncCoreIcon(ctx, bxPos, byPos, r, core.tierId, {
-    offsetX: parallaxX,
-    offsetY: parallaxY,
-    rotationRad: rollRot,
-    scale: 1.24,
-  });
+  // 2. 3D-projected rotating equator (E-B plane) and meridian (P-E plane) seam bands
+  const drawSeamCircle = (
+    ux: number,
+    uy: number,
+    uz: number,
+    vx: number,
+    vy: number,
+    vz: number,
+  ): void => {
+    const segs = 24;
+    const seamR = r * 0.96;
 
-  // Subtle 3D orbital telemetry pip projected on the front hemisphere for unmistakable roll cue
-  if (bz > 0.12) {
-    const pipX = bxPos + bx * r * 0.72;
-    const pipY = byPos + by * r * 0.72;
+    const traceFront = (): void => {
+      let drawing = false;
+      ctx.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const sz = ca * uz + sa * vz;
+        if (sz >= -0.05) {
+          const sx = bxPos + (ca * ux + sa * vx) * seamR;
+          const sy = byPos + (ca * uy + sa * vy) * seamR;
+          if (!drawing) {
+            ctx.moveTo(sx, sy);
+            drawing = true;
+          } else {
+            ctx.lineTo(sx, sy);
+          }
+        } else {
+          drawing = false;
+        }
+      }
+      ctx.stroke();
+    };
+
+    ctx.strokeStyle = 'rgba(8, 12, 20, 0.55)';
+    ctx.lineWidth = 1.1;
+    traceFront();
+
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.strokeStyle = core.accent;
+    ctx.lineWidth = 0.6;
+    traceFront();
+    ctx.restore();
+  };
+
+  drawSeamCircle(ex, ey, ez, bx, by, bz);
+  drawSeamCircle(px, py, pz, ex, ey, ez);
+
+  // 3. Dual-pole affine-projected Nano Banana core emblem (+P and -P)
+  const patchR = r * 0.68;
+  const centerScale = r * 0.56;
+  for (const sign of [1, -1] as const) {
+    const poleZ = sign * pz;
+    if (poleZ <= 0.08) continue;
+    const cx = bxPos + sign * px * centerScale;
+    const cy = byPos + sign * py * centerScale;
+    // Flip U axis on -P so the antipodal emblem stays right-side-up and unmirrored
+    const uX = sign * ex;
+    const uY = sign * ey;
+    const limbAlpha = Math.min(1, (poleZ - 0.08) / 0.34);
+    drawCrewSyncCoreProjected(
+      ctx,
+      core.tierId,
+      uX * patchR,
+      uY * patchR,
+      bx * patchR,
+      by * patchR,
+      cx,
+      cy,
+      limbAlpha,
+    );
+  }
+
+  // 4. Front-hemisphere rotating telemetry pips on both +B and -B poles
+  for (const sign of [1, -1] as const) {
+    const pipZ = sign * bz;
+    if (pipZ <= 0.12) continue;
+    const pipX = bxPos + sign * bx * r * 0.72;
+    const pipY = byPos + sign * by * r * 0.72;
     ctx.fillStyle = '#080D14';
     ctx.fillRect(Math.round(pipX - 1.5), Math.round(pipY - 1.5), 3, 3);
     ctx.fillStyle = core.accent;

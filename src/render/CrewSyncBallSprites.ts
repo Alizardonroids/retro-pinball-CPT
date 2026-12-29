@@ -8,6 +8,7 @@ export type CrewSyncTierId = 'tier-1' | 'tier-2' | 'tier-3' | 'tier-4';
 export interface CrewSyncCoreVisualSpec {
   readonly tierId: CrewSyncTierId;
   readonly url: string;
+  readonly light: string;
   readonly primary: string;
   readonly accent: string;
   readonly dark: string;
@@ -24,6 +25,7 @@ const CORE_SPECS: Record<CrewSyncTierId, CrewSyncCoreVisualSpec> = {
   'tier-1': {
     tierId: 'tier-1',
     url: crewSyncBall1Url,
+    light: '#9EF0FF',
     primary: '#38D4EC',
     accent: '#C4FAFF',
     dark: '#12263A',
@@ -31,6 +33,7 @@ const CORE_SPECS: Record<CrewSyncTierId, CrewSyncCoreVisualSpec> = {
   'tier-2': {
     tierId: 'tier-2',
     url: crewSyncBall2Url,
+    light: '#FFD29E',
     primary: '#FF8C2E',
     accent: '#FFE082',
     dark: '#291811',
@@ -38,6 +41,7 @@ const CORE_SPECS: Record<CrewSyncTierId, CrewSyncCoreVisualSpec> = {
   'tier-3': {
     tierId: 'tier-3',
     url: crewSyncBall3Url,
+    light: '#9EFFCD',
     primary: '#38D98A',
     accent: '#F2C94C',
     dark: '#0E2820',
@@ -45,6 +49,7 @@ const CORE_SPECS: Record<CrewSyncTierId, CrewSyncCoreVisualSpec> = {
   'tier-4': {
     tierId: 'tier-4',
     url: crewSyncBall4Url,
+    light: '#E3BFFF',
     primary: '#A855F7',
     accent: '#FFE066',
     dark: '#1E1133',
@@ -172,6 +177,48 @@ export function drawCrewSyncCoreIcon(
     ctx.fillStyle = 'rgba(8, 12, 20, 0.58)';
     ctx.fillRect(cx - radius - 1, cy - radius - 1, (radius + 1) * 2, (radius + 1) * 2);
   }
+
+  ctx.restore();
+}
+
+/**
+ * Draws the Crew Sync core emblem projected through an arbitrary 2D affine matrix
+ * representing the tangent plane of a rolling 3D sphere pole. Falls back to the
+ * crisp geometric core vector if the PNG has not decoded yet.
+ */
+export function drawCrewSyncCoreProjected(
+  ctx: CanvasRenderingContext2D,
+  tierId: string,
+  m11: number,
+  m12: number,
+  m21: number,
+  m22: number,
+  dx: number,
+  dy: number,
+  alpha: number,
+): void {
+  const spec = getCrewSyncCoreSpec(tierId);
+  const img = getCrewSyncBallSprite(spec.tierId);
+
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.transform(m11, m12, m21, m22, dx, dy);
+  ctx.beginPath();
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (img) {
+    ctx.drawImage(img, -1.08, -1.08, 2.16, 2.16);
+  } else {
+    drawProceduralCoreFallback(ctx, 0, 0, 1, spec);
+  }
+
+  // Crisp machined bezel ring around the embedded pole emblem
+  ctx.strokeStyle = spec.dark;
+  ctx.lineWidth = 0.14;
+  ctx.beginPath();
+  ctx.arc(0, 0, 0.98, 0, Math.PI * 2);
+  ctx.stroke();
 
   ctx.restore();
 }

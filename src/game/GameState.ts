@@ -435,8 +435,11 @@ export class GameState {
     this.mission = new CptMissionController({
       getEquippedPerks: (tid) => this.toolsetStore.getEquippedPerks(tid),
       onMitreTaskCompleted: (code) => {
-        const spec = this.achievementStore.unlockMitreCode(code);
-        if (spec) {
+        // Always record the MITRE T-code in the Mission Log TTP tracker
+        this.missionLog.recordMitreCode(code);
+        // Unlock linked Threat Actor / Malware intel entries
+        const specs = this.achievementStore.unlockForMitreTask(code);
+        for (const spec of specs) {
           this.runAchievementsUnlocked += 1;
           this.shopStore.addCredits(spec.rewardCredits);
           this.onAchievementUnlocked?.(spec);

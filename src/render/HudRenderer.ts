@@ -492,7 +492,7 @@ export class HudRenderer {
     state: GameState,
     t: (typeof TABLE_THEMES)[keyof typeof TABLE_THEMES],
   ): void {
-    const stats = state.achievementStore.getSummary();
+    const stats = state.missionLog.getMitreSummary();
     ctx.save();
 
     // Cyber-ops slate & cyan Mission Log / MITRE Codex terminal button

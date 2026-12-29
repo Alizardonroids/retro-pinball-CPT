@@ -474,7 +474,7 @@ export class PauseModal {
     const achBtn = document.createElement('button');
     achBtn.type = 'button';
     achBtn.className = 'pause-dex-btn';
-    achBtn.textContent = `★ MITRE (${achSummary.unlockedCount}/${achSummary.totalCount})`;
+    achBtn.textContent = `★ THREAT INTEL (${achSummary.unlockedCount}/${achSummary.totalCount})`;
     achBtn.addEventListener('click', () => {
       this.onOpenAchievements?.();
     });

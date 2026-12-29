@@ -11,7 +11,7 @@ export class AchievementsModal {
   private readonly state: GameState;
   private readonly audio: RetroAudio;
   private isOpen = false;
-  private activeCategory: AchievementCategory = 'threat_hunting';
+  private activeCategory: AchievementCategory = 'apts';
   private onCloseCb: (() => void) | null = null;
 
   constructor(root: HTMLElement, state: GameState, audio: RetroAudio) {
@@ -78,7 +78,7 @@ export class AchievementsModal {
     header.className = 'ach-header';
     const title = document.createElement('span');
     title.className = 'ach-title';
-    title.textContent = '★ MITRE ATT&CK T-CODES';
+    title.textContent = '★ THREAT ACTORS & MALWARE';
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'ach-close-btn';
@@ -93,7 +93,7 @@ export class AchievementsModal {
     const summaryTop = document.createElement('div');
     summaryTop.className = 'ach-summary-top';
     const unlockedTxt = document.createElement('span');
-    unlockedTxt.textContent = `VERIFIED: ${summary.unlockedCount} / ${summary.totalCount} (${summary.percent}%)`;
+    unlockedTxt.textContent = `TRACKED: ${summary.unlockedCount} / ${summary.totalCount} (${summary.percent}%)`;
 
     const medalCounts = document.createElement('span');
     medalCounts.className = 'ach-medal-counts';
@@ -149,27 +149,43 @@ export class AchievementsModal {
 
       const medal = document.createElement('div');
       medal.className = `ach-medal ${unlocked ? `tier-${spec.tier}` : 'locked'}`;
-      medal.textContent = spec.tCode;
+      medal.textContent = spec.badge;
+      medal.style.flex = '0 0 46px';
+      medal.style.width = '46px';
+      medal.style.height = '24px';
+      medal.style.borderRadius = '4px';
       medal.style.fontSize = '8px';
-      medal.style.width = 'auto';
-      medal.style.minWidth = '42px';
-      medal.style.padding = '0 5px';
+      medal.style.letterSpacing = '0.04em';
 
       const body = document.createElement('div');
-      body.className = 'ach-item-body';
-      const nameRow = document.createElement('div');
-      nameRow.className = 'ach-item-name';
-      nameRow.textContent = spec.name;
-      const tacticRow = document.createElement('div');
-      tacticRow.className = 'ach-item-desc';
-      tacticRow.textContent = `${spec.tactic} — ${spec.description}`;
-      const statusRow = document.createElement('div');
-      statusRow.className = 'ach-item-prog';
-      statusRow.textContent = unlocked
-        ? `✓ UNLOCKED (${count}x) · +${spec.rewardCredits} CR`
-        : `LOCKED · REWARD +${spec.rewardCredits} CR`;
+      body.className = 'ach-info';
 
-      body.append(nameRow, tacticRow, statusRow);
+      const nameRow = document.createElement('div');
+      nameRow.className = 'ach-name-row';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'ach-name';
+      nameSpan.textContent = spec.name;
+      const rewardSpan = document.createElement('span');
+      rewardSpan.className = 'ach-reward';
+      rewardSpan.textContent = unlocked ? `✓ ${count}x` : `+${spec.rewardCredits} CR`;
+      nameRow.append(nameSpan, rewardSpan);
+
+      const descRow = document.createElement('div');
+      descRow.className = 'ach-desc';
+      descRow.textContent = `${spec.classification} — ${spec.description}`;
+
+      const metaRow = document.createElement('div');
+      metaRow.className = 'ach-meta-row';
+      const statusSpan = document.createElement('span');
+      statusSpan.className = 'ach-desc';
+      statusSpan.style.fontSize = '7px';
+      statusSpan.style.color = unlocked ? '#8ce6a8' : '#7c93b5';
+      statusSpan.textContent = unlocked
+        ? `TRACKED · +${spec.rewardCredits} CR AWARDED`
+        : `${spec.tier.toUpperCase()} TIER · LOCKED`;
+      metaRow.appendChild(statusSpan);
+
+      body.append(nameRow, descRow, metaRow);
       row.append(medal, body);
       list.appendChild(row);
     }

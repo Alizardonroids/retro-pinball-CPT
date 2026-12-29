@@ -1,12 +1,9 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../config/constants';
+import { BALL_CONFIG, CANVAS_HEIGHT, CANVAS_WIDTH } from '../config/constants';
 import { TABLE_CATALOG, type TableSlotId } from '../config/tables';
-import { TABLE3_SPECIMEN_BY_ID } from '../game/Table3CompendiumData';
-import { TABLE2_SPECIMEN_BY_ID } from '../game/Table2CompendiumData';
-import { TABLE4_SPECIMEN_BY_ID } from '../game/Table4CompendiumData';
-import { TABLE5_SPECIMEN_BY_ID } from '../game/Table5CompendiumData';
-import { drawSpecimenSprite } from './SpecimenSpriteRenderer';
+import { createBallRoll, resetBallRoll, stepBallRoll } from '../game/BallRoll';
 import { drawPinball, type PinballTheme } from './BallRenderer';
 import { drawCrispFlipper } from './FlipperRenderer';
+import { drawMissionEmblemCanvas } from './MissionEmblemRenderer';
 
 const ATTRACT_BALL_THEMES: readonly PinballTheme[] = [
   {
@@ -54,7 +51,35 @@ interface AttractParticle {
   phase: number;
 }
 
+interface MatrixColumn {
+  x: number;
+  y: number;
+  speed: number;
+  length: number;
+  seed: number;
+  color: string;
+}
+
 const ELEMENT_ORDER: readonly TableSlotId[] = ['table1', 'table2', 'table3', 'table4', 'table5'];
+
+function buildMatrixColumns(): MatrixColumn[] {
+  const cols: MatrixColumn[] = [];
+  const spacing = 22;
+  const count = Math.floor(CANVAS_WIDTH / spacing);
+  for (let i = 0; i < count; i++) {
+    const seedA = ((i * 89 + 17) % 97) / 97;
+    const seedB = ((i * 53 + 29) % 83) / 83;
+    cols.push({
+      x: 11 + i * spacing,
+      y: seedA * (CANVAS_HEIGHT + 160) - 80,
+      speed: 18 + seedB * 24,
+      length: 7 + (i % 7),
+      seed: i * 131 + 17,
+      color: i % 2 === 0 ? '#38D4EC' : '#38D98A',
+    });
+  }
+  return cols;
+}
 
 function buildInitialParticles(): AttractParticle[] {
   const list: AttractParticle[] = [];
@@ -95,6 +120,8 @@ function hexToRgba(hex: string, alpha: number): string {
  */
 export class TitleAttractRenderer {
   private readonly particles: AttractParticle[] = buildInitialParticles();
+  private readonly matrixColumns: MatrixColumn[] = buildMatrixColumns();
+  private readonly attractBallRoll = createBallRoll();
   private startBurstTimerMs = 0;
   private lastStageIdx = 0;
   private stageFlashMs = 0;
@@ -106,6 +133,7 @@ export class TitleAttractRenderer {
   reset(): void {
     this.startBurstTimerMs = 0;
     this.stageFlashMs = 0;
+    resetBallRoll(this.attractBallRoll);
   }
 
   render(
@@ -148,6 +176,9 @@ export class TitleAttractRenderer {
       ctx.lineTo(CANVAS_WIDTH, gy + 0.5);
     }
     ctx.stroke();
+
+    // 1b. Subtle vertical Matrix-style streaming binary code behind rings & orbs
+    this.updateAndDrawMatrixRain(ctx, nowMs, dtSec);
 
     // 2. Five slowly rotating translucent elemental aura slices
     const wedgeCount = TABLE_CATALOG.length;
@@ -231,6 +262,14 @@ export class TitleAttractRenderer {
       ctx.stroke();
     }
 
+    // Advance true 3D tumbling orientation with gentle figure-8 synthetic velocity
+    stepBallRoll(
+      this.attractBallRoll,
+      Math.cos(nowMs * 0.0011) * dtSec * 14,
+      Math.sin(nowMs * 0.0017) * dtSec * 18,
+      BALL_CONFIG.radius,
+    );
+
     ctx.save();
     ctx.translate(orbitCx, ballY);
     ctx.scale(2.35, 2.35);
@@ -239,8 +278,7 @@ export class TitleAttractRenderer {
       y: 0,
       vx: 0,
       vy: 0,
-      ballRollAngle: Math.sin(nowMs * 0.0014) * 0.42,
-      ballRollPhase: nowMs * 0.0028,
+      ballRoll: this.attractBallRoll,
       theme: activeTheme,
     });
     ctx.restore();
@@ -284,6 +322,36 @@ export class TitleAttractRenderer {
         ctx.fillRect(0, sy, CANVAS_WIDTH, 1);
       }
     }
+  }
+
+  private updateAndDrawMatrixRain(
+    ctx: CanvasRenderingContext2D,
+    nowMs: number,
+    dtSec: number,
+  ): void {
+    const stepY = 11;
+    const tick = Math.floor(nowMs / 240);
+    ctx.save();
+    ctx.font = '700 8px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const col of this.matrixColumns) {
+      col.y += col.speed * dtSec;
+      const maxSpan = CANVAS_HEIGHT + col.length * stepY + 24;
+      if (col.y > maxSpan) {
+        col.y = -stepY * 2;
+      }
+      for (let j = 0; j < col.length; j++) {
+        const gy = col.y - j * stepY;
+        if (gy < -8 || gy > CANVAS_HEIGHT + 8) continue;
+        const bit = ((col.seed + j * 13 + (j === 0 ? tick : Math.floor(tick / 2))) & 1) === 0 ? '0' : '1';
+        const fade = 1 - j / col.length;
+        ctx.fillStyle = j === 0 ? '#D4FAFF' : col.color;
+        ctx.globalAlpha = 0.04 + fade * 0.11;
+        ctx.fillText(bit, col.x, Math.round(gy));
+      }
+    }
+    ctx.restore();
   }
 
   private updateAndDrawParticles(
@@ -389,36 +457,8 @@ export class TitleAttractRenderer {
     ctx.arc(cx, cy, r - 2.5, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Iconic Table Specimen sprite
-    if (id === 'table1') {
-      drawSpecimenSprite(ctx, 't1_01', { x: cx, y: cy + 1, scale: 0.88, now: nowMs });
-    } else if (id === 'table2') {
-      drawSpecimenSprite(ctx, TABLE2_SPECIMEN_BY_ID.t2_01, {
-        x: cx - 1,
-        y: cy + 1,
-        scale: 0.96,
-        isVariant: false,
-        silhouette: false,
-      });
-    } else if (id === 'table3') {
-      drawSpecimenSprite(ctx, TABLE3_SPECIMEN_BY_ID.t3_01, {
-        x: cx,
-        y: cy + 2,
-        scale: 0.96,
-        isVariant: false,
-        silhouette: false,
-      });
-    } else if (id === 'table4') {
-      drawSpecimenSprite(ctx, TABLE4_SPECIMEN_BY_ID.t4_01, cx, cy + 1, {
-        scale: 0.88,
-        nowMs,
-      });
-    } else {
-      drawSpecimenSprite(ctx, TABLE5_SPECIMEN_BY_ID.t5_01, cx, cy, {
-        scale: 0.92,
-        nowMs,
-      });
-    }
+    // Shared bespoke tactical mission emblem (matches Selection Screen SVG identically)
+    drawMissionEmblemCanvas(ctx, id, cx, cy, r - 3.5, accent, nowMs);
 
     ctx.restore();
   }

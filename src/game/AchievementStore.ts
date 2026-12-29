@@ -26,7 +26,7 @@ export type CareerCounterKey =
 
 export type CareerCounters = Record<CareerCounterKey, number>;
 
-interface PersistedMitreData {
+interface PersistedThreatIntelData {
   unlocked: Partial<Record<AchievementId, number>>;
   taskCounts: Partial<Record<AchievementId, number>>;
   counters: Partial<CareerCounters>;
@@ -84,7 +84,7 @@ export class AchievementStore {
 
   private load(): void {
     try {
-      const raw = window.localStorage.getItem(GAME_RULES.CPT_MITRE_ACHIEVEMENTS_STORAGE_KEY);
+      const raw = window.localStorage.getItem(GAME_RULES.CPT_THREAT_INTEL_STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw) as unknown;
       if (!isPlainObject(parsed)) return;
@@ -123,13 +123,13 @@ export class AchievementStore {
 
   private save(): void {
     try {
-      const payload: PersistedMitreData = {
+      const payload: PersistedThreatIntelData = {
         unlocked: this.unlocked,
         taskCounts: this.taskCounts,
         counters: this.counters,
       };
       window.localStorage.setItem(
-        GAME_RULES.CPT_MITRE_ACHIEVEMENTS_STORAGE_KEY,
+        GAME_RULES.CPT_THREAT_INTEL_STORAGE_KEY,
         JSON.stringify(payload),
       );
     } catch {
@@ -167,10 +167,10 @@ export class AchievementStore {
   }
 
   /**
-   * Unlocks a MITRE T-code achievement directly from mission task completion.
+   * Unlocks a Threat Actor / Malware entry directly by ID.
    * Returns the AchievementSpec if newly unlocked, or null if already unlocked.
    */
-  unlockMitreCode(id: MitreTCodeId): AchievementSpec | null {
+  unlockThreat(id: AchievementId): AchievementSpec | null {
     const spec = ACHIEVEMENT_CATALOG.find((a) => a.id === id);
     if (!spec) return null;
     this.taskCounts[id] = (this.taskCounts[id] ?? 0) + 1;
@@ -183,8 +183,18 @@ export class AchievementStore {
     return spec;
   }
 
-  recordMitreTask(id: MitreTCodeId): AchievementSpec | null {
-    return this.unlockMitreCode(id);
+  /**
+   * Unlocks all Threat Intel entries associated with a completed MITRE TTP Exec task.
+   * Returns only the newly unlocked specs.
+   */
+  unlockForMitreTask(code: MitreTCodeId): AchievementSpec[] {
+    const newlyUnlocked: AchievementSpec[] = [];
+    for (const spec of ACHIEVEMENT_CATALOG) {
+      if (!spec.linkedMitreCodes?.includes(code)) continue;
+      const unlocked = this.unlockThreat(spec.id);
+      if (unlocked) newlyUnlocked.push(unlocked);
+    }
+    return newlyUnlocked;
   }
 
   getSummary(): AchievementSummary {
@@ -243,27 +253,63 @@ export class AchievementStore {
       changed = true;
     };
 
-    // Secondary gameplay triggers for non-linear T-codes
+    // APT Boss victories
+    if (this.counters.table1BossWins > 0) tryUnlock('apt29');
+    if (this.counters.table2BossWins > 0) tryUnlock('fin7');
+    if (this.counters.table3BossWins > 0) tryUnlock('lazarus_group');
+    if (this.counters.table5BossWins > 0) tryUnlock('sandworm');
+
+    // Cross-table APT milestones
+    if (snapshot.ballColorIndex >= 3) tryUnlock('salt_typhoon');
+    if (
+      (snapshot.activeTableId === 'table1' || snapshot.activeTableId === 'table5') &&
+      snapshot.ballColorIndex >= 2
+    ) {
+      tryUnlock('volt_typhoon');
+    }
+    if (
+      (snapshot.activeTableId === 'table1' || snapshot.activeTableId === 'table2') &&
+      snapshot.comboCount >= 4
+    ) {
+      tryUnlock('apt28');
+    }
+    if (
+      (snapshot.activeTableId === 'table2' || snapshot.activeTableId === 'table3') &&
+      snapshot.score >= 25_000
+    ) {
+      tryUnlock('scattered_spider');
+    }
+
+    // Table-scoped Malware & Tooling triggers
     if (snapshot.activeTableId === 'table1') {
       if (snapshot.comboCount >= 5 || this.counters.table1BossWins > 0) {
-        tryUnlock('T1053');
+        tryUnlock('lolbins_ps');
       }
       if (snapshot.ballColorIndex >= 2 || this.counters.table1BossWins > 0) {
-        tryUnlock('T1021');
+        tryUnlock('plugx_rat');
+      }
+      if (snapshot.score >= 15_000 || snapshot.runChallengesDoneCount >= 1) {
+        tryUnlock('china_chopper');
       }
     } else if (snapshot.activeTableId === 'table2') {
-      if (snapshot.score >= 25_000 || this.counters.table2BossWins > 0) {
-        tryUnlock('T1059');
+      if (snapshot.score >= 20_000 || this.counters.table2BossWins > 0) {
+        tryUnlock('impacket');
       }
       if (snapshot.ballColorIndex >= 3) {
-        tryUnlock('T1078');
+        tryUnlock('sliver_c2');
+      }
+      if (snapshot.comboCount >= 5 || snapshot.runChallengesDoneCount >= 1) {
+        tryUnlock('responder');
       }
     } else if (snapshot.activeTableId === 'table3') {
       if (snapshot.runChallengesDoneCount >= 1 || this.counters.table3BossWins > 0) {
-        tryUnlock('T1490');
+        tryUnlock('redline_stealer');
       }
       if (snapshot.score >= 25_000 || snapshot.ballColorIndex >= 3) {
-        tryUnlock('T1567');
+        tryUnlock('lumma_stealer');
+      }
+      if (snapshot.ballColorIndex >= 2 || snapshot.comboCount >= 5) {
+        tryUnlock('qakbot');
       }
     }
 

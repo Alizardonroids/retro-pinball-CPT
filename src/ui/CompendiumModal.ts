@@ -1,6 +1,6 @@
 import { getOtIcsSiteSpec, OT_ICS_SITES } from '../config/cptConfig';
+import { MITRE_TTP_CATALOG } from '../config/mitreCatalog';
 import { TABLE_CATALOG, type TableSlotId } from '../config/tables';
-import { ACHIEVEMENT_CATALOG } from '../game/AchievementData';
 import type { GameState } from '../game/GameState';
 import type { Table1Engine } from '../game/tables/Table1Engine';
 
@@ -212,19 +212,20 @@ export class CompendiumModal {
         }
       }
     } else {
-      const store = this.state.achievementStore;
-      for (const spec of ACHIEVEMENT_CATALOG) {
-        const unlocked = store.isUnlocked(spec.id);
+      const log = this.state.missionLog;
+      for (const spec of MITRE_TTP_CATALOG) {
+        const unlocked = log.isMitreUnlocked(spec.code);
+        const count = log.getMitreCount(spec.code);
         const row = document.createElement('div');
         row.className = `mlog-row compact${unlocked ? ' unlocked' : ''}`;
         const codeBadge = document.createElement('div');
         codeBadge.className = `mlog-code${unlocked ? ' on' : ''}`;
-        codeBadge.textContent = spec.tCode;
+        codeBadge.textContent = spec.code;
         const info = document.createElement('div');
         info.className = 'mlog-info';
         const nm = document.createElement('div');
         nm.className = 'mlog-name';
-        nm.textContent = spec.name;
+        nm.textContent = unlocked ? `${spec.name} (${count}x)` : spec.name;
         const meta = document.createElement('div');
         meta.className = 'mlog-meta';
         meta.textContent = `${spec.tactic} · ${spec.description}`;

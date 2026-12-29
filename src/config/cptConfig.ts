@@ -161,6 +161,7 @@ export interface OtIcsPaletteOverride {
 
 export interface OtIcsSiteSpec {
   readonly id: OtIcsSiteId;
+  readonly icon: string;
   readonly name: string;
   readonly shortName: string;
   readonly hudTag: string;
@@ -177,6 +178,7 @@ export interface OtIcsSiteSpec {
 export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
   {
     id: 'power_plant',
+    icon: '⚡',
     name: 'Power Plant',
     shortName: 'POWER PLANT',
     hudTag: 'PWR PLANT',
@@ -190,8 +192,8 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       charge: '#FFE066',
       chargeDark: '#8C6E10',
       chargeFoam: '#FFF9D6',
-      bgTop: '#2B2414',
-      bgBottom: '#12100A',
+      bgTop: '#2C343E',
+      bgBottom: '#151A20',
       accentGlow: 'rgba(230, 168, 50, 0.36)',
     },
     execMitreTasks: [
@@ -202,6 +204,7 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
   },
   {
     id: 'bridge_control',
+    icon: '⊞',
     name: 'Bridge Control',
     shortName: 'BRIDGE CTRL',
     hudTag: 'BRIDGE PLC',
@@ -215,8 +218,8 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       charge: '#7EE0F0',
       chargeDark: '#246B7A',
       chargeFoam: '#E6FBFF',
-      bgTop: '#132433',
-      bgBottom: '#0B121C',
+      bgTop: '#2C343E',
+      bgBottom: '#151A20',
       accentGlow: 'rgba(79, 166, 216, 0.38)',
     },
     execMitreTasks: [
@@ -227,6 +230,7 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
   },
   {
     id: 'airport_baggage',
+    icon: '✈',
     name: 'Airport Baggage System',
     shortName: 'AIRPORT BAG',
     hudTag: 'AIRPORT ICS',
@@ -240,8 +244,8 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       charge: '#A6E1FF',
       chargeDark: '#2E678A',
       chargeFoam: '#EFF9FF',
-      bgTop: '#182436',
-      bgBottom: '#0D131E',
+      bgTop: '#2C343E',
+      bgBottom: '#151A20',
       accentGlow: 'rgba(110, 184, 230, 0.36)',
     },
     execMitreTasks: [
@@ -252,6 +256,7 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
   },
   {
     id: 'grain_production',
+    icon: '❖',
     name: 'Grain Production',
     shortName: 'GRAIN SILO',
     hudTag: 'GRAIN ICS',
@@ -265,8 +270,8 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       charge: '#B6F08A',
       chargeDark: '#477D26',
       chargeFoam: '#F0FFE3',
-      bgTop: '#1A2B18',
-      bgBottom: '#0D170C',
+      bgTop: '#2C343E',
+      bgBottom: '#151A20',
       accentGlow: 'rgba(122, 194, 97, 0.36)',
     },
     execMitreTasks: [
@@ -277,6 +282,7 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
   },
   {
     id: 'cargo_terminal',
+    icon: '⚓',
     name: 'Cargo Terminal / Crane Operations',
     shortName: 'CARGO CRANE',
     hudTag: 'CARGO OPS',
@@ -290,8 +296,8 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       charge: '#FFB873',
       chargeDark: '#995A1E',
       chargeFoam: '#FFF0E0',
-      bgTop: '#2B1B15',
-      bgBottom: '#140D0B',
+      bgTop: '#2C343E',
+      bgBottom: '#151A20',
       accentGlow: 'rgba(240, 125, 66, 0.38)',
     },
     execMitreTasks: [

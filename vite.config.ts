@@ -212,7 +212,8 @@ export default defineConfig({
           }
           if (
             norm.includes('/src/ui/') ||
-            norm.includes('/src/render/TitleAttractRenderer.ts')
+            norm.includes('/src/render/TitleAttractRenderer.ts') ||
+            norm.includes('/src/render/MissionEmblemRenderer.ts')
           ) {
             return 'ui-modals';
           }

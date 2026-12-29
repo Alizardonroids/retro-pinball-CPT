@@ -4,119 +4,7 @@ import { hasUnseenReleaseNotes } from '../config/releaseNotes';
 import { TABLE_CATALOG, type TableSlotId, type TableSpec } from '../config/tables';
 import type { RetroAudio } from '../audio/RetroAudio';
 import type { GameState } from '../game/GameState';
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function svgEl(tag: string, attrs: Record<string, string>): SVGElement {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    el.setAttribute(k, v);
-  }
-  return el;
-}
-
-function createElementEmblemSvg(id: TableSlotId, accent: string): SVGSVGElement {
-  const svg = svgEl('svg', {
-    viewBox: '0 0 64 64',
-    class: 'title-emblem-svg',
-    'aria-hidden': 'true',
-  }) as SVGSVGElement;
-
-  if (id === 'table1') {
-    svg.append(
-      svgEl('circle', { cx: '32', cy: '32', r: '28', fill: '#0B2D4D', stroke: accent, 'stroke-width': '3' }),
-      svgEl('path', {
-        d: 'M32 10 C32 10 16 28 16 39 C16 48 23 54 32 54 C41 54 48 48 48 39 C48 28 32 10 32 10 Z',
-        fill: accent,
-        stroke: '#081C30',
-        'stroke-width': '2.5',
-      }),
-      svgEl('path', {
-        d: 'M24 36 C24 30 29 22 31 19 C28 28 28 36 30 43 C26 42 24 40 24 36 Z',
-        fill: '#C7F7FF',
-        opacity: '0.85',
-      }),
-      svgEl('circle', { cx: '32', cy: '40', r: '6', fill: '#081C30' }),
-      svgEl('circle', { cx: '32', cy: '40', r: '3.5', fill: '#F2F4EC' }),
-    );
-    return svg;
-  }
-  if (id === 'table2') {
-    svg.append(
-      svgEl('circle', { cx: '32', cy: '32', r: '28', fill: '#3B100A', stroke: accent, 'stroke-width': '3' }),
-      svgEl('path', {
-        d: 'M34 10 C36 20 47 26 47 38 C47 47 40 54 32 54 C23 54 17 47 17 38 C17 29 24 23 26 17 C28 22 31 23 34 10 Z',
-        fill: accent,
-        stroke: '#1E0704',
-        'stroke-width': '2.5',
-      }),
-      svgEl('path', {
-        d: 'M32 28 C35 34 39 37 39 43 C39 48 36 51 32 51 C28 51 25 48 25 43 C25 38 29 34 32 28 Z',
-        fill: '#FFE073',
-      }),
-    );
-    return svg;
-  }
-  if (id === 'table3') {
-    svg.append(
-      svgEl('circle', { cx: '32', cy: '32', r: '28', fill: '#2E2308', stroke: accent, 'stroke-width': '3' }),
-      svgEl('polygon', {
-        points: '36,10 18,35 30,35 26,54 46,28 34,28',
-        fill: accent,
-        stroke: '#1A1404',
-        'stroke-width': '2.5',
-        'stroke-linejoin': 'round',
-      }),
-      svgEl('polygon', {
-        points: '34,16 24,32 32,32 30,45 40,30 32,30',
-        fill: '#FFF7B8',
-        opacity: '0.8',
-      }),
-    );
-    return svg;
-  }
-  if (id === 'table4') {
-    svg.append(
-      svgEl('circle', { cx: '32', cy: '32', r: '28', fill: '#0C2E19', stroke: accent, 'stroke-width': '3' }),
-      svgEl('path', {
-        d: 'M16 46 C16 24 30 14 48 14 C48 34 38 48 16 46 Z',
-        fill: accent,
-        stroke: '#071A0E',
-        'stroke-width': '2.5',
-      }),
-      svgEl('path', {
-        d: 'M18 44 L42 20',
-        stroke: '#0B3B1E',
-        'stroke-width': '3',
-        'stroke-linecap': 'round',
-      }),
-      svgEl('path', {
-        d: 'M26 36 L26 27 M33 29 L33 22 M33 29 L41 29',
-        stroke: '#C8FAD8',
-        'stroke-width': '2',
-        'stroke-linecap': 'round',
-      }),
-    );
-    return svg;
-  }
-  // steel
-  svg.append(
-    svgEl('circle', { cx: '32', cy: '32', r: '28', fill: '#1C2533', stroke: accent, 'stroke-width': '3' }),
-    svgEl('polygon', {
-      points: '32,12 49,22 49,42 32,52 15,42 15,22',
-      fill: accent,
-      stroke: '#0E141C',
-      'stroke-width': '2.5',
-    }),
-    svgEl('polygon', {
-      points: '32,18 43,25 43,39 32,46 21,39 21,25',
-      fill: '#D8E4F2',
-      opacity: '0.5',
-    }),
-    svgEl('circle', { cx: '32', cy: '32', r: '6', fill: '#1C2533', stroke: '#E8F0FA', 'stroke-width': '2' }),
-  );
-  return svg;
-}
+import { createMissionEmblemSvg } from '../render/MissionEmblemRenderer';
 
 export interface SavedRunPreview {
   score: number;
@@ -303,13 +191,10 @@ export class TitleScreenModal {
     const shell = document.createElement('div');
     shell.className = 'title-shell';
 
-    // Top Retro Arcade Marquee Header
+    // Clean borderless top bar with only TITLE button and version pill
     const hasUnseen = hasUnseenReleaseNotes(APP_VERSION);
-    const marquee = document.createElement('div');
-    marquee.className = 'title-marquee';
-
-    const verRow = document.createElement('div');
-    verRow.className = 'title-ver-row';
+    const topBar = document.createElement('div');
+    topBar.className = 'title-topbar';
     if (this.onBackToTitle) {
       const backBtn = document.createElement('button');
       backBtn.type = 'button';
@@ -321,12 +206,12 @@ export class TitleScreenModal {
         this.close();
         this.onBackToTitle?.();
       });
-      verRow.appendChild(backBtn);
+      topBar.appendChild(backBtn);
     } else {
-      const arcadeTag = document.createElement('span');
-      arcadeTag.className = 'title-arcade-tag';
-      arcadeTag.textContent = 'RETRO ARCADE PINBALL';
-      verRow.appendChild(arcadeTag);
+      const spacer = document.createElement('span');
+      spacer.className = 'title-arcade-tag';
+      spacer.textContent = 'MISSION SELECT';
+      topBar.appendChild(spacer);
     }
 
     const verBtn = document.createElement('button');
@@ -346,18 +231,8 @@ export class TitleScreenModal {
         this.onOpenChangelog?.();
       });
     }
-    verRow.appendChild(verBtn);
-
-    const logoMain = document.createElement('div');
-    logoMain.className = 'title-logo-main';
-    logoMain.textContent = 'CPT Pinball';
-
-    const logoSub = document.createElement('div');
-    logoSub.className = 'title-logo-sub';
-    logoSub.textContent = '★ MISSION SELECT ★';
-
-    marquee.append(verRow, logoMain, logoSub);
-    shell.appendChild(marquee);
+    topBar.appendChild(verBtn);
+    shell.appendChild(topBar);
 
     // Table Selector Carousel Row
     const carouselWrap = document.createElement('div');
@@ -379,7 +254,7 @@ export class TitleScreenModal {
 
     // Table Showcase Card
     const card = document.createElement('div');
-    card.className = `title-table-card${isPlayable ? ' playable' : ' upcoming'}`;
+    card.className = `title-table-card${isPlayable ? ' playable' : ' upcoming'}${isOt ? ' has-ics' : ''}`;
 
     const emblemRow = document.createElement('div');
     emblemRow.className = 'title-card-top';
@@ -395,7 +270,7 @@ export class TitleScreenModal {
     const emblemWrap = document.createElement('div');
     emblemWrap.className = 'title-emblem-wrap';
     emblemWrap.appendChild(
-      createElementEmblemSvg(
+      createMissionEmblemSvg(
         spec.id,
         activeOtSite ? activeOtSite.palette.accentPrimary : spec.accentColor,
       ),
@@ -421,15 +296,27 @@ export class TitleScreenModal {
     tagline.textContent = activeOtSite ? activeOtSite.tagline : spec.tagline;
     card.appendChild(tagline);
 
-    // Inline 5-facility ICS theme selector on OT / ICS (table5)
+    // Elevated 5-facility ICS theme selector on OT / ICS (table5)
     if (isOt && activeOtSite) {
       const icsWrap = document.createElement('div');
       icsWrap.className = 'ics-selector-wrap';
-      const icsLabel = document.createElement('div');
+
+      const icsHead = document.createElement('div');
+      icsHead.className = 'ics-selector-head';
+      const icsLabel = document.createElement('span');
       icsLabel.className = 'ics-selector-label';
+      icsLabel.textContent = '⚙ SELECT ICS FACILITY (5)';
       const siteRec = this.state.missionLog.getOtSiteGradeRecord(activeOtSite.id);
       const overallRec = this.state.missionLog.getTableGradeRecord('table5');
-      icsLabel.textContent = `ICS SITE: ${activeOtSite.shortName} · SITE ${siteRec.bestGrade ?? '--'} / OT ${overallRec.bestGrade ?? '--'}`;
+      const icsGrades = document.createElement('span');
+      icsGrades.className = 'ics-selector-grades';
+      icsGrades.textContent = `SITE ${siteRec.bestGrade ?? '--'} · OT ${overallRec.bestGrade ?? '--'}`;
+      icsHead.append(icsLabel, icsGrades);
+
+      const icsSub = document.createElement('div');
+      icsSub.className = 'ics-selector-sub';
+      icsSub.textContent = `ACTIVE: ${activeOtSite.icon} ${activeOtSite.shortName} — SETS OBJECTIVES`;
+
       const icsGrid = document.createElement('div');
       icsGrid.className = 'ics-selector-grid';
       for (const site of OT_ICS_SITES) {
@@ -438,7 +325,10 @@ export class TitleScreenModal {
         btn.type = 'button';
         btn.className = `ics-site-btn${site.id === activeOtSite.id ? ' active' : ''}`;
         btn.style.setProperty('--site-accent', site.palette.accentPrimary);
-        btn.textContent = sRec.bestGrade ? `${site.hudTag} [${sRec.bestGrade}]` : site.hudTag;
+        btn.title = `${site.name} — ${site.tagline}`;
+        btn.textContent = sRec.bestGrade
+          ? `${site.icon} ${site.hudTag} [${sRec.bestGrade}]`
+          : `${site.icon} ${site.hudTag}`;
         btn.addEventListener('pointerdown', (e) => e.stopPropagation());
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -449,7 +339,7 @@ export class TitleScreenModal {
         });
         icsGrid.appendChild(btn);
       }
-      icsWrap.append(icsLabel, icsGrid);
+      icsWrap.append(icsHead, icsSub, icsGrid);
       card.appendChild(icsWrap);
     }
 
@@ -660,7 +550,7 @@ export class TitleScreenModal {
       achBtn.type = 'button';
       achBtn.className = 'title-sec-btn';
       achBtn.classList.add('title-grid-span-full');
-      achBtn.textContent = `★ MITRE T-CODES (${achSummary.unlockedCount}/${achSummary.totalCount} · ${achSummary.percent}%)`;
+      achBtn.textContent = `★ THREAT INTEL (${achSummary.unlockedCount}/${achSummary.totalCount} · ${achSummary.percent}%)`;
       achBtn.addEventListener('click', () => {
         this.audio.unlock();
         this.audio.playMenuTick?.();

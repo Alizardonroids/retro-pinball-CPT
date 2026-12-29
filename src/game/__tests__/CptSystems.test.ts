@@ -8,9 +8,15 @@ import {
   MAX_EQUIPPED_PERKS,
   OT_ICS_SITES,
 } from '../../config/cptConfig';
+import { MITRE_TTP_CATALOG } from '../../config/mitreCatalog';
 import { TABLE_CATALOG } from '../../config/tables';
 import { ACHIEVEMENT_CATALOG } from '../AchievementData';
+import { BOSS_ARENA_CONFIGS } from '../BossArenaConfig';
 import { BALL_COLOR_THEMES, GameState } from '../GameState';
+import { TABLE1_SPECIMEN_ROSTER } from '../Table1CompendiumData';
+import { TABLE2_SPECIMEN_ROSTER } from '../Table2CompendiumData';
+import { TABLE3_SPECIMEN_ROSTER } from '../Table3CompendiumData';
+import { TABLE5_SPECIMEN_ROSTER } from '../Table5CompendiumData';
 
 function createMemoryLocalStorage() {
   const store = new Map<string, string>();
@@ -126,7 +132,13 @@ describe('CPT Retro Pinball systems', () => {
     expect(bridgeExec[0].mitreCode).toBe('T0831');
     expect(grainExec[0].mitreCode).toBe('T0879');
     expect(cargoExec[0].mitreCode).toBe('T0826');
-    expect(ACHIEVEMENT_CATALOG).toHaveLength(22);
+    expect(MITRE_TTP_CATALOG).toHaveLength(22);
+    expect(ACHIEVEMENT_CATALOG).toHaveLength(32);
+    expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'apts')).toHaveLength(8);
+    expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'threat_hunting')).toHaveLength(6);
+    expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'pentesting')).toHaveLength(6);
+    expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'incident_response')).toHaveLength(6);
+    expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'ot_ics')).toHaveLength(6);
   });
 
   it('enforces mission-correlated Toolset Perk pools, isolated wallets, and 4-slot cap', () => {
@@ -220,7 +232,8 @@ describe('CPT Retro Pinball systems', () => {
 
     expect(state.mission.getState().phase).toBe('COMPLETE');
     expect(state.lastAarReport?.grade).toBe('S');
-    expect(state.achievementStore.isUnlocked('T0831')).toBe(true);
+    expect(state.missionLog.isMitreUnlocked('T0831')).toBe(true);
+    expect(state.achievementStore.isUnlocked('industroyer')).toBe(true);
     expect(state.missionLog.getTableGradeRecord('table5').bestGrade).toBe('S');
     expect(state.missionLog.getOtSiteGradeRecord('bridge_control').bestGrade).toBe('S');
     expect(state.missionLog.getOtSiteGradeRecord('power_plant').bestGrade).toBeNull();
@@ -261,5 +274,54 @@ describe('CPT Retro Pinball systems', () => {
       '#38D98A',
       '#A855F7',
     ]);
+  });
+
+  it('uses Threat Actors & Malware across Codex, Bosses, and Encounters while keeping OT gunmetal steel', () => {
+    const threatNames = ACHIEVEMENT_CATALOG.map((a) => a.name);
+    for (const required of [
+      'APT28 (Fancy Bear)',
+      'APT29 (Cozy Bear)',
+      'Lazarus Group',
+      'Volt Typhoon',
+      'Sandworm (APT44)',
+      'FIN7',
+      'Mimikatz',
+      'Cobalt Strike',
+      'BloodHound',
+      'Stuxnet',
+      'Triton / Trisis',
+      'Industroyer / Industroyer2',
+      'Pipedream (Incontroller)',
+      'LockBit / BlackCat (ALPHV)',
+      'RedLine Stealer',
+      'Emotet',
+    ]) {
+      expect(threatNames).toContain(required);
+    }
+
+    expect(BOSS_ARENA_CONFIGS.table1?.bossName).toBe('APT29 COZY BEAR');
+    expect(BOSS_ARENA_CONFIGS.table2?.bossName).toBe('FIN7 INTRUSION');
+    expect(BOSS_ARENA_CONFIGS.table3?.bossName).toBe('LAZARUS GROUP');
+    expect(BOSS_ARENA_CONFIGS.table5?.bossName).toBe('SANDWORM (APT44)');
+
+    const otCatalog = TABLE_CATALOG.find((t) => t.id === 'table5')!;
+    expect(otCatalog.bgTop).toBe('#2C343E');
+    expect(otCatalog.bgBottom).toBe('#151A20');
+    for (const site of OT_ICS_SITES) {
+      expect(site.palette.bgTop).toBe('#2C343E');
+      expect(site.palette.bgBottom).toBe('#151A20');
+    }
+
+    for (const roster of [
+      TABLE1_SPECIMEN_ROSTER,
+      TABLE2_SPECIMEN_ROSTER,
+      TABLE3_SPECIMEN_ROSTER,
+      TABLE5_SPECIMEN_ROSTER,
+    ]) {
+      for (const entry of roster) {
+        expect(entry.name.startsWith('SPECIMEN ')).toBe(false);
+        expect(entry.name.length).toBeLessThanOrEqual(18);
+      }
+    }
   });
 });
