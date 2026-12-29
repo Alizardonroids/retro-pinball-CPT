@@ -1,0 +1,23 @@
+{
+  "name": "retro-pinball-baseline",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "sync-changelog": "node scripts/sync-changelog.mjs",
+    "generate-placeholders": "node scripts/generate-placeholders.mjs",
+    "build": "node scripts/sync-changelog.mjs && tsc --noEmit && vite build",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "matter-js": "^0.20.0"
+  },
+  "devDependencies": {
+    "@types/matter-js": "^0.19.6",
+    "typescript": "^5.6.3",
+    "vite": "^6.0.0",
+    "vitest": "^5.1.2"
+  }
+}

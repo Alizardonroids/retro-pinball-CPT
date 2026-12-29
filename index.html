@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0E2238" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Retro Pinball" />
+    <meta name="screen-orientation" content="portrait" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>RETRO PINBALL // BASELINE</title>
+  </head>
+  <body>
+    <main id="app">
+      <div id="cabinet-stage">
+        <canvas id="pinball-canvas" width="360" height="640"></canvas>
+        <div id="haptic-proxy-layer" class="haptic-proxy-layer" aria-hidden="true">
+          <label class="haptic-proxy-label haptic-zone-hud" for="rp-haptic-switch"></label>
+          <label class="haptic-proxy-label haptic-zone-left" for="rp-haptic-switch"></label>
+          <label class="haptic-proxy-label haptic-zone-right" for="rp-haptic-switch-r"></label>
+          <label class="haptic-proxy-label haptic-zone-nudge" for="rp-haptic-switch"></label>
+        </div>
+        <div id="title-root" class="title-root hidden" role="dialog" aria-modal="true" aria-label="Table Select"></div>
+        <div id="splash-root" class="splash-root" role="dialog" aria-modal="true" aria-label="Retro Pinball Title Screen"></div>
+        <div id="shop-root" class="shop-root hidden" role="dialog" aria-modal="true" aria-label="Item Shop"></div>
+        <div id="pause-root" class="pause-root hidden" role="dialog" aria-modal="true" aria-label="Pause Menu"></div>
+        <div id="compendium-root" class="compendium-root hidden" role="dialog" aria-modal="true" aria-label="Compendium"></div>
+      </div>
+      <div id="debug-root"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

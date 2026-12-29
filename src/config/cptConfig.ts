@@ -1,0 +1,714 @@
+export type ActiveCptTableId = 'table1' | 'table2' | 'table3' | 'table5';
+
+export type OtIcsSiteId =
+  | 'power_plant'
+  | 'bridge_control'
+  | 'airport_baggage'
+  | 'grain_production'
+  | 'cargo_terminal';
+
+export type CrewRoleCode = 'ML' | 'CL' | 'NA' | 'HA';
+
+export type CrewSyncStageId = 'forming' | 'storming' | 'norming' | 'performing';
+
+export type MissionPhaseId = 'PREP' | 'EXEC' | 'POST_MISSION' | 'COMPLETE';
+
+export type PinballTargetKind =
+  | 'rollovers'
+  | 'drop_targets'
+  | 'spinner_orbit'
+  | 'ramp'
+  | 'center_pocket'
+  | 'capture_or_boss'
+  | 'any_major';
+
+export type ToolsetPerkId =
+  | 'fly_away_kit'
+  | 'nodes'
+  | 'laptops'
+  | 'wireguard_keys'
+  | 'kali'
+  | 'nmap'
+  | 'metasploit'
+  | 'c2_framework'
+  | 'sensors'
+  | 'siem'
+  | 'disk_imaging'
+  | 'forensic_node';
+
+export type LogGrade = 'S' | 'A' | 'B' | 'C';
+
+export type MitreTCodeId =
+  // Threat Hunting (table1)
+  | 'T1071'
+  | 'T1053'
+  | 'T1055'
+  | 'T1021'
+  | 'T1041'
+  // Pentesting (table2)
+  | 'T1595'
+  | 'T1190'
+  | 'T1059'
+  | 'T1003'
+  | 'T1078'
+  // Incident Response (table3)
+  | 'T1486'
+  | 'T1562'
+  | 'T1490'
+  | 'T1070'
+  | 'T1567'
+  // OT / ICS (table5)
+  | 'T0855'
+  | 'T0836'
+  | 'T0831'
+  | 'T0816'
+  | 'T0879'
+  | 'T0826'
+  | 'T0882';
+
+export interface CrewSyncStageSpec {
+  readonly index: number;
+  readonly id: CrewSyncStageId;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly multiplier: number;
+  readonly color: string;
+  readonly darkColor: string;
+  readonly bannerColor: string;
+}
+
+export const CREW_ROLE_LABELS: readonly CrewRoleCode[] = ['ML', 'CL', 'NA', 'HA'] as const;
+
+export const CREW_ROLE_FULL_NAMES: Record<CrewRoleCode, string> = {
+  ML: 'Mission Lead',
+  CL: 'Crew Lead',
+  NA: 'Network Analyst',
+  HA: 'Host Analyst',
+};
+
+export const CREW_SYNC_STAGES: readonly CrewSyncStageSpec[] = [
+  {
+    index: 0,
+    id: 'forming',
+    label: 'FORMING',
+    shortLabel: 'FORM',
+    multiplier: 1,
+    color: '#38D4EC',
+    darkColor: '#135D78',
+    bannerColor: '#38D4EC',
+  },
+  {
+    index: 1,
+    id: 'storming',
+    label: 'STORMING',
+    shortLabel: 'STORM',
+    multiplier: 2,
+    color: '#FF8C2E',
+    darkColor: '#8F3E0E',
+    bannerColor: '#FF8C2E',
+  },
+  {
+    index: 2,
+    id: 'norming',
+    label: 'NORMING',
+    shortLabel: 'NORM',
+    multiplier: 3,
+    color: '#38D98A',
+    darkColor: '#146642',
+    bannerColor: '#F2C94C',
+  },
+  {
+    index: 3,
+    id: 'performing',
+    label: 'PERFORMING',
+    shortLabel: 'PERF',
+    multiplier: 4,
+    color: '#A855F7',
+    darkColor: '#54228A',
+    bannerColor: '#A855F7',
+  },
+] as const;
+
+export const ACTIVE_CPT_TABLES: readonly ActiveCptTableId[] = [
+  'table1',
+  'table2',
+  'table3',
+  'table5',
+] as const;
+
+export const ROE_ENFORCED_TABLES: ReadonlySet<string> = new Set<string>(['table2', 'table5']);
+
+export function isActiveCptTable(tableId: string): tableId is ActiveCptTableId {
+  return tableId === 'table1' || tableId === 'table2' || tableId === 'table3' || tableId === 'table5';
+}
+
+export function isRoeEnforcedTable(tableId: string): boolean {
+  return ROE_ENFORCED_TABLES.has(tableId);
+}
+
+export interface OtIcsPaletteOverride {
+  readonly accentPrimary: string;
+  readonly accentPrimaryDark: string;
+  readonly accentSecondary: string;
+  readonly accentSecondaryDark: string;
+  readonly charge: string;
+  readonly chargeDark: string;
+  readonly chargeFoam: string;
+  readonly bgTop: string;
+  readonly bgBottom: string;
+  readonly accentGlow: string;
+}
+
+export interface OtIcsSiteSpec {
+  readonly id: OtIcsSiteId;
+  readonly name: string;
+  readonly shortName: string;
+  readonly hudTag: string;
+  readonly marqueeLabel: string;
+  readonly tagline: string;
+  readonly palette: OtIcsPaletteOverride;
+  readonly execMitreTasks: readonly [
+    { readonly code: MitreTCodeId; readonly task: string; readonly docLabel: string },
+    { readonly code: MitreTCodeId; readonly task: string; readonly docLabel: string },
+    { readonly code: MitreTCodeId; readonly task: string; readonly docLabel: string },
+  ];
+}
+
+export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
+  {
+    id: 'power_plant',
+    name: 'Power Plant',
+    shortName: 'POWER PLANT',
+    hudTag: 'PWR PLANT',
+    marqueeLabel: 'POWER PLANT SCADA',
+    tagline: 'Turbine governors, relay protection & substation PLC safety.',
+    palette: {
+      accentPrimary: '#E6A832',
+      accentPrimaryDark: '#8F6212',
+      accentSecondary: '#4CC4E0',
+      accentSecondaryDark: '#1F6A7D',
+      charge: '#FFE066',
+      chargeDark: '#8C6E10',
+      chargeFoam: '#FFF9D6',
+      bgTop: '#2B2414',
+      bgBottom: '#12100A',
+      accentGlow: 'rgba(230, 168, 50, 0.36)',
+    },
+    execMitreTasks: [
+      { code: 'T0855', task: 'Block Unauthorized Breaker Cmd', docLabel: 'Doc T0855 Turbine Logs' },
+      { code: 'T0836', task: 'Verify Relay Setpoint Ranges', docLabel: 'Doc T0836 Setpoint Diff' },
+      { code: 'T0855', task: 'Log Substation PLC Findings', docLabel: 'Doc T0855/T0836 Report' },
+    ],
+  },
+  {
+    id: 'bridge_control',
+    name: 'Bridge Control',
+    shortName: 'BRIDGE CTRL',
+    hudTag: 'BRIDGE PLC',
+    marqueeLabel: 'BRIDGE CONTROL PLC',
+    tagline: 'Drawbridge hydraulics, interlock gates & marine signal logic.',
+    palette: {
+      accentPrimary: '#4FA6D8',
+      accentPrimaryDark: '#23597A',
+      accentSecondary: '#F29F3D',
+      accentSecondaryDark: '#995A15',
+      charge: '#7EE0F0',
+      chargeDark: '#246B7A',
+      chargeFoam: '#E6FBFF',
+      bgTop: '#132433',
+      bgBottom: '#0B121C',
+      accentGlow: 'rgba(79, 166, 216, 0.38)',
+    },
+    execMitreTasks: [
+      { code: 'T0831', task: 'Audit Hydraulic Control Loop', docLabel: 'Doc T0831 Gate Interlock' },
+      { code: 'T0836', task: 'Check Lift Angle Thresholds', docLabel: 'Doc T0836 Lift Params' },
+      { code: 'T0831', task: 'Map Control Abuse Findings', docLabel: 'Doc T0831 Marine Brief' },
+    ],
+  },
+  {
+    id: 'airport_baggage',
+    name: 'Airport Baggage System',
+    shortName: 'AIRPORT BAG',
+    hudTag: 'AIRPORT ICS',
+    marqueeLabel: 'AIRPORT BAGGAGE ICS',
+    tagline: 'Conveyor diverters, RFID sorters & terminal PLC network.',
+    palette: {
+      accentPrimary: '#6EB8E6',
+      accentPrimaryDark: '#306285',
+      accentSecondary: '#E06C75',
+      accentSecondaryDark: '#8A333A',
+      charge: '#A6E1FF',
+      chargeDark: '#2E678A',
+      chargeFoam: '#EFF9FF',
+      bgTop: '#182436',
+      bgBottom: '#0D131E',
+      accentGlow: 'rgba(110, 184, 230, 0.36)',
+    },
+    execMitreTasks: [
+      { code: 'T0816', task: 'Stop Sorter PLC Reboot Loop', docLabel: 'Doc T0816 Uptime Logs' },
+      { code: 'T0826', task: 'Restore Conveyor Availability', docLabel: 'Doc T0826 Sorter SLA' },
+      { code: 'T0816', task: 'Document Divert Fault TTPs', docLabel: 'Doc T0816/T0826 Brief' },
+    ],
+  },
+  {
+    id: 'grain_production',
+    name: 'Grain Production',
+    shortName: 'GRAIN SILO',
+    hudTag: 'GRAIN ICS',
+    marqueeLabel: 'GRAIN SILO AUTOMATION',
+    tagline: 'Silo climate sensors, auger drives & mill batch controllers.',
+    palette: {
+      accentPrimary: '#7AC261',
+      accentPrimaryDark: '#3D732A',
+      accentSecondary: '#E6B84C',
+      accentSecondaryDark: '#8C6A1B',
+      charge: '#B6F08A',
+      chargeDark: '#477D26',
+      chargeFoam: '#F0FFE3',
+      bgTop: '#1A2B18',
+      bgBottom: '#0D170C',
+      accentGlow: 'rgba(122, 194, 97, 0.36)',
+    },
+    execMitreTasks: [
+      { code: 'T0879', task: 'Safeguard Silo Temp Limits', docLabel: 'Doc T0879 Hazard Telemetry' },
+      { code: 'T0836', task: 'Lock Auger Speed Parameters', docLabel: 'Doc T0836 Batch Spec' },
+      { code: 'T0879', task: 'Map Safety-Trip Findings', docLabel: 'Doc T0879 Safety Log' },
+    ],
+  },
+  {
+    id: 'cargo_terminal',
+    name: 'Cargo Terminal / Crane Operations',
+    shortName: 'CARGO CRANE',
+    hudTag: 'CARGO OPS',
+    marqueeLabel: 'CARGO CRANE TERMINAL',
+    tagline: 'Gantry cranes, container yard telemetry & maritime OT links.',
+    palette: {
+      accentPrimary: '#F07D42',
+      accentPrimaryDark: '#994317',
+      accentSecondary: '#7EA8BE',
+      accentSecondaryDark: '#3B5E70',
+      charge: '#FFB873',
+      chargeDark: '#995A1E',
+      chargeFoam: '#FFF0E0',
+      bgTop: '#2B1B15',
+      bgBottom: '#140D0B',
+      accentGlow: 'rgba(240, 125, 66, 0.38)',
+    },
+    execMitreTasks: [
+      { code: 'T0826', task: 'Stabilize Gantry Yard Link', docLabel: 'Doc T0826 Crane Downtime' },
+      { code: 'T0882', task: 'Halt Manifest Telemetry Leak', docLabel: 'Doc T0882 Exfil Traces' },
+      { code: 'T0882', task: 'Compile Port OT TTP Report', docLabel: 'Doc T0826/T0882 Brief' },
+    ],
+  },
+] as const;
+
+export function getOtIcsSiteSpec(siteId: OtIcsSiteId): OtIcsSiteSpec {
+  return OT_ICS_SITES.find((s) => s.id === siteId) ?? OT_ICS_SITES[0];
+}
+
+export interface MissionObjectiveSpec {
+  readonly id: string;
+  readonly phase: 'PREP' | 'EXEC' | 'POST_MISSION';
+  readonly index: number;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly primaryTarget: PinballTargetKind;
+  readonly targetHint: string;
+  readonly requiredHits: number;
+  readonly timeLimitMs?: number;
+  readonly mitreCode?: MitreTCodeId;
+}
+
+export interface ToolsetPerkSpec {
+  readonly id: ToolsetPerkId;
+  readonly name: string;
+  readonly shortTag: string;
+  readonly category: 'CORE' | 'OFFENSIVE' | 'DEFENSIVE' | 'FORENSIC';
+  readonly cost: number;
+  readonly description: string;
+  readonly allowedTables: readonly ActiveCptTableId[];
+}
+
+export const MAX_EQUIPPED_PERKS = 4;
+
+export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
+  // Core 4 — available on all 4 active missions
+  {
+    id: 'fly_away_kit',
+    name: 'FLY-AWAY KIT',
+    shortTag: 'KIT',
+    category: 'CORE',
+    cost: 400,
+    description: 'Pre-completes Prep 1 (Kit Prep) on launch & +5s Ball Saver',
+    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+  },
+  {
+    id: 'nodes',
+    name: 'NODES',
+    shortTag: 'NODE',
+    category: 'CORE',
+    cost: 500,
+    description: '+35% spinner/orbit energy charge rate for Kickbacks',
+    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+  },
+  {
+    id: 'laptops',
+    name: 'LAPTOPS',
+    shortTag: 'LAP',
+    category: 'CORE',
+    cost: 600,
+    description: '+5s extra time on every Timed Post-Mission stage',
+    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+  },
+  {
+    id: 'wireguard_keys',
+    name: 'WIREGUARD KEYS',
+    shortTag: 'WG',
+    category: 'CORE',
+    cost: 800,
+    description: 'Auto-primes Kickback shield to 60% & widens Center Pin (+2px)',
+    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+  },
+  // Threat Hunting (table1) + IR (table3) + OT (table5)
+  {
+    id: 'sensors',
+    name: 'SENSORS',
+    shortTag: 'SENS',
+    category: 'DEFENSIVE',
+    cost: 550,
+    description: '+1.5s Combo window & +1 bonus pip on Exec detection steps',
+    allowedTables: ['table1', 'table3', 'table5'],
+  },
+  {
+    id: 'siem',
+    name: 'SIEM',
+    shortTag: 'SIEM',
+    category: 'DEFENSIVE',
+    cost: 900,
+    description: '+8s Capture/TTP encounter timer & +25% primary-shot bonus',
+    allowedTables: ['table1', 'table3', 'table5'],
+  },
+  // Incident Response (table3) + OT (table5)
+  {
+    id: 'disk_imaging',
+    name: 'DISK IMAGING',
+    shortTag: 'IMG',
+    category: 'FORENSIC',
+    cost: 850,
+    description: '+20% evidence/capture pts, +1 Doc Findings pip & save pulse',
+    allowedTables: ['table3', 'table5'],
+  },
+  {
+    id: 'forensic_node',
+    name: 'FORENSIC NODE',
+    shortTag: 'FRNS',
+    category: 'FORENSIC',
+    cost: 1100,
+    description: '+1 AAR Positive Outcome after Exec & +5s Draft Report timer',
+    allowedTables: ['table3', 'table5'],
+  },
+  // Pentesting (table2) + OT (table5)
+  {
+    id: 'kali',
+    name: 'KALI',
+    shortTag: 'KALI',
+    category: 'OFFENSIVE',
+    cost: 750,
+    description: '1.25x Mission Credits earned across shots & objectives',
+    allowedTables: ['table2', 'table5'],
+  },
+  {
+    id: 'nmap',
+    name: 'NMAP',
+    shortTag: 'NMAP',
+    category: 'OFFENSIVE',
+    cost: 950,
+    description: 'Full Crew Rollover sync grants +1 bonus pip to active objective',
+    allowedTables: ['table2', 'table5'],
+  },
+  {
+    id: 'metasploit',
+    name: 'METASPLOIT',
+    shortTag: 'MSF',
+    category: 'OFFENSIVE',
+    cost: 1200,
+    description: '+1 Boss Arena hit damage & 1.35x bumper/drop-target pts',
+    allowedTables: ['table2', 'table5'],
+  },
+  {
+    id: 'c2_framework',
+    name: 'C2 FRAMEWORK',
+    shortTag: 'C2',
+    category: 'OFFENSIVE',
+    cost: 1500,
+    description: '+1 ROE nudge buffer pip & +15% all-score bonus',
+    allowedTables: ['table2', 'table5'],
+  },
+] as const;
+
+export function getPerksForTable(tableId: string): ToolsetPerkSpec[] {
+  return TOOLSET_PERK_CATALOG.filter((p) =>
+    (p.allowedTables as readonly string[]).includes(tableId),
+  );
+}
+
+export function getPerkSpec(id: ToolsetPerkId): ToolsetPerkSpec | undefined {
+  return TOOLSET_PERK_CATALOG.find((p) => p.id === id);
+}
+
+interface TableExecTaskDef {
+  readonly listCode: MitreTCodeId;
+  readonly listLabel: string;
+  readonly taskCode: MitreTCodeId;
+  readonly taskLabel: string;
+  readonly docCode: MitreTCodeId;
+  readonly docLabel: string;
+}
+
+const EXEC_TASKS_BY_TABLE: Record<Exclude<ActiveCptTableId, 'table5'>, TableExecTaskDef> = {
+  table1: {
+    listCode: 'T1071',
+    listLabel: 'MITRE TTP List: C2 Beacons',
+    taskCode: 'T1055',
+    taskLabel: 'Hunt Process Injection',
+    docCode: 'T1041',
+    docLabel: 'Doc Findings: T1071/T1041',
+  },
+  table2: {
+    listCode: 'T1595',
+    listLabel: 'MITRE TTP List: Recon Scan',
+    taskCode: 'T1190',
+    taskLabel: 'Exploit Edge Surface',
+    docCode: 'T1003',
+    docLabel: 'Doc Findings: T1190/T1003',
+  },
+  table3: {
+    listCode: 'T1486',
+    listLabel: 'MITRE TTP List: Ransomware',
+    taskCode: 'T1562',
+    taskLabel: 'Contain Impaired Defenses',
+    docCode: 'T1070',
+    docLabel: 'Doc Findings: T1486/T1070',
+  },
+};
+
+export function buildMissionQueue(
+  tableId: ActiveCptTableId,
+  otSiteId: OtIcsSiteId = 'power_plant',
+): MissionObjectiveSpec[] {
+  const prepSteps: MissionObjectiveSpec[] = [
+    {
+      id: 'prep_kit',
+      phase: 'PREP',
+      index: 0,
+      label: 'Kit Prep',
+      shortLabel: 'KIT PREP',
+      primaryTarget: 'drop_targets',
+      targetHint: 'DROP TARGET',
+      requiredHits: 2,
+    },
+    {
+      id: 'prep_travel',
+      phase: 'PREP',
+      index: 1,
+      label: 'Travel Prep',
+      shortLabel: 'TRAVEL PREP',
+      primaryTarget: 'spinner_orbit',
+      targetHint: 'ORBIT/SPIN',
+      requiredHits: 2,
+    },
+    {
+      id: 'prep_intro_call',
+      phase: 'PREP',
+      index: 2,
+      label: 'Intro Call w/ Affected Company',
+      shortLabel: 'INTRO CALL',
+      primaryTarget: 'rollovers',
+      targetHint: 'CREW LANES',
+      requiredHits: 2,
+    },
+    {
+      id: 'prep_scoping',
+      phase: 'PREP',
+      index: 3,
+      label: 'Scoping Call',
+      shortLabel: 'SCOPING CALL',
+      primaryTarget: 'ramp',
+      targetHint: 'MAIN RAMP',
+      requiredHits: 2,
+    },
+    {
+      id: 'prep_intel',
+      phase: 'PREP',
+      index: 4,
+      label: 'Intel Report',
+      shortLabel: 'INTEL REPORT',
+      primaryTarget: 'drop_targets',
+      targetHint: 'DROP TARGET',
+      requiredHits: 2,
+    },
+    {
+      id: 'prep_som',
+      phase: 'PREP',
+      index: 5,
+      label: 'Scheme of Maneuver',
+      shortLabel: 'MANEUVER',
+      primaryTarget: 'center_pocket',
+      targetHint: 'CENTER/HOLE',
+      requiredHits: 2,
+    },
+    {
+      id: 'prep_risk',
+      phase: 'PREP',
+      index: 6,
+      label: 'Risk Assessment',
+      shortLabel: 'RISK ASSESS',
+      primaryTarget: 'rollovers',
+      targetHint: 'CREW LANES',
+      requiredHits: 2,
+    },
+  ];
+
+  let listCode: MitreTCodeId;
+  let listLabel: string;
+  let taskCode: MitreTCodeId;
+  let taskLabel: string;
+  let docCode: MitreTCodeId;
+  let docLabel: string;
+
+  if (tableId === 'table5') {
+    const site = getOtIcsSiteSpec(otSiteId);
+    listCode = site.execMitreTasks[0].code;
+    listLabel = `${site.shortName}: ${site.execMitreTasks[0].task}`;
+    taskCode = site.execMitreTasks[1].code;
+    taskLabel = site.execMitreTasks[1].task;
+    docCode = site.execMitreTasks[2].code;
+    docLabel = site.execMitreTasks[2].docLabel;
+  } else {
+    const t = EXEC_TASKS_BY_TABLE[tableId];
+    listCode = t.listCode;
+    listLabel = t.listLabel;
+    taskCode = t.taskCode;
+    taskLabel = t.taskLabel;
+    docCode = t.docCode;
+    docLabel = t.docLabel;
+  }
+
+  const execSteps: MissionObjectiveSpec[] = [
+    {
+      id: 'exec_connect',
+      phase: 'EXEC',
+      index: 7,
+      label: 'Travel / Remote Connection',
+      shortLabel: 'REMOTE CONN',
+      primaryTarget: 'ramp',
+      targetHint: 'MAIN RAMP',
+      requiredHits: 2,
+    },
+    {
+      id: 'exec_onsite_kit',
+      phase: 'EXEC',
+      index: 8,
+      label: 'Onsite Kit Setup',
+      shortLabel: 'ONSITE KIT',
+      primaryTarget: 'drop_targets',
+      targetHint: 'DROP TARGET',
+      requiredHits: 2,
+    },
+    {
+      id: 'exec_mitre_list',
+      phase: 'EXEC',
+      index: 9,
+      label: listLabel,
+      shortLabel: `TTP ${listCode}`,
+      primaryTarget: 'spinner_orbit',
+      targetHint: 'ORBIT/SPIN',
+      requiredHits: 2,
+      mitreCode: listCode,
+    },
+    {
+      id: 'exec_task_complete',
+      phase: 'EXEC',
+      index: 10,
+      label: taskLabel,
+      shortLabel: `TASK ${taskCode}`,
+      primaryTarget: 'capture_or_boss',
+      targetHint: 'CATCH/BOSS',
+      requiredHits: 2,
+      mitreCode: taskCode,
+    },
+    {
+      id: 'exec_doc_findings',
+      phase: 'EXEC',
+      index: 11,
+      label: docLabel,
+      shortLabel: `DOC ${docCode}`,
+      primaryTarget: 'center_pocket',
+      targetHint: 'CENTER/HOLE',
+      requiredHits: 2,
+      mitreCode: docCode,
+    },
+  ];
+
+  const postSteps: MissionObjectiveSpec[] = [
+    {
+      id: 'post_outbrief',
+      phase: 'POST_MISSION',
+      index: 12,
+      label: 'Mission Out Brief',
+      shortLabel: 'OUT BRIEF',
+      primaryTarget: 'rollovers',
+      targetHint: 'CREW LANES',
+      requiredHits: 2,
+      timeLimitMs: 28_000,
+    },
+    {
+      id: 'post_draft_report',
+      phase: 'POST_MISSION',
+      index: 13,
+      label: 'Draft Report of Findings',
+      shortLabel: 'DRAFT RPT',
+      primaryTarget: 'drop_targets',
+      targetHint: 'DROP TARGET',
+      requiredHits: 2,
+      timeLimitMs: 28_000,
+    },
+    {
+      id: 'post_recommendations',
+      phase: 'POST_MISSION',
+      index: 14,
+      label: 'Make Recommendations',
+      shortLabel: 'RECOMMEND',
+      primaryTarget: 'ramp',
+      targetHint: 'MAIN RAMP',
+      requiredHits: 2,
+      timeLimitMs: 26_000,
+    },
+    {
+      id: 'post_submit_final',
+      phase: 'POST_MISSION',
+      index: 15,
+      label: 'Submit Final Report',
+      shortLabel: 'SUBMIT RPT',
+      primaryTarget: 'center_pocket',
+      targetHint: 'CENTER/HOLE',
+      requiredHits: 2,
+      timeLimitMs: 26_000,
+    },
+  ];
+
+  return [...prepSteps, ...execSteps, ...postSteps];
+}
+
+export const GRADE_RANK: Record<LogGrade, number> = {
+  S: 4,
+  A: 3,
+  B: 2,
+  C: 1,
+};
+
+export function compareGrades(a: LogGrade | null, b: LogGrade | null): number {
+  const ra = a ? GRADE_RANK[a] : 0;
+  const rb = b ? GRADE_RANK[b] : 0;
+  return ra - rb;
+}
