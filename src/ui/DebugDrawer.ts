@@ -121,31 +121,31 @@ export class DebugDrawer {
     const testSideBossABtn = document.createElement('button');
     testSideBossABtn.type = 'button';
     testSideBossABtn.className = 'debug-action-btn';
-    testSideBossABtn.textContent = 'SIDEBOSSA';
+    testSideBossABtn.textContent = 'BOTNET';
     testSideBossABtn.addEventListener('click', () => this.engine.triggerTestSideBossA());
 
     const testVariantSideBossBtn = document.createElement('button');
     testVariantSideBossBtn.type = 'button';
     testVariantSideBossBtn.className = 'debug-action-btn';
-    testVariantSideBossBtn.textContent = 'PRISMATIC BOSS';
+    testVariantSideBossBtn.textContent = 'CRIT BOTNET';
     testVariantSideBossBtn.addEventListener('click', () => this.engine.triggerTestSideBossA(true));
 
     const testBoss1CoreBtn = document.createElement('button');
     testBoss1CoreBtn.type = 'button';
     testBoss1CoreBtn.className = 'debug-action-btn';
-    testBoss1CoreBtn.textContent = 'BOSS1CORE';
+    testBoss1CoreBtn.textContent = 'C2 CORE';
     testBoss1CoreBtn.addEventListener('click', () => this.engine.triggerTestBoss1Core());
 
     const testWhirlpoolBtn = document.createElement('button');
     testWhirlpoolBtn.type = 'button';
     testWhirlpoolBtn.className = 'debug-action-btn';
-    testWhirlpoolBtn.textContent = 'WHIRLPOOL';
+    testWhirlpoolBtn.textContent = 'DATA SINK';
     testWhirlpoolBtn.addEventListener('click', () => this.engine.triggerTestWhirlpool());
 
     const testMiniBossABtn = document.createElement('button');
     testMiniBossABtn.type = 'button';
     testMiniBossABtn.className = 'debug-action-btn';
-    testMiniBossABtn.textContent = 'MINIBOSSA';
+    testMiniBossABtn.textContent = 'CYBER WORM';
     testMiniBossABtn.addEventListener('click', () => this.engine.triggerTestMiniBossA());
 
     const testCatchBtn = document.createElement('button');
@@ -163,13 +163,13 @@ export class DebugDrawer {
     const testTableBoss1Btn = document.createElement('button');
     testTableBoss1Btn.type = 'button';
     testTableBoss1Btn.className = 'debug-action-btn';
-    testTableBoss1Btn.textContent = 'TABLEBOSS1';
+    testTableBoss1Btn.textContent = 'APT DRONE';
     testTableBoss1Btn.addEventListener('click', () => this.engine.debugStartTableBoss1Boss());
 
     const testAbyssalBossBtn = document.createElement('button');
     testAbyssalBossBtn.type = 'button';
     testAbyssalBossBtn.className = 'debug-action-btn';
-    testAbyssalBossBtn.textContent = 'ABYSSAL BOSS';
+    testAbyssalBossBtn.textContent = 'C2 BOSS';
     testAbyssalBossBtn.addEventListener('click', () => this.engine.debugStartAbyssalBoss());
 
     const testEvoBtn = document.createElement('button');

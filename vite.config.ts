@@ -195,7 +195,11 @@ export default defineConfig({
           ) {
             return 'game-core';
           }
-          if (norm.includes('/Table1Engine') || norm.includes('/Table1Renderer')) {
+          if (
+            norm.includes('/Table1Engine') ||
+            norm.includes('/Table1Renderer') ||
+            norm.includes('/Table1OverlayAssets')
+          ) {
             return 'table-1';
           }
           if (norm.includes('/Table2Engine') || norm.includes('/Table2Renderer') || norm.includes('/Table2SpriteSheets')) {

@@ -987,7 +987,7 @@ export class GameState {
     if (!wasFull && this.spinnerCharge >= 100) {
       const t = TABLE_THEMES[this.theme];
       if (this.theme === 'table1') {
-        this.showBanner('LAMPB ARMED!', 'P & E VOLT-HYDRO ON', PALETTE.WHITE, t.accentPrimary, 1500);
+        this.showBanner('RAIL-COIL ARMED!', 'H & T EMP KICKBACK ON', PALETTE.WHITE, t.accentPrimary, 1500);
       } else if (this.theme === 'table2') {
         this.showBanner('T2N02 ARMED!', 'P & E FIRE-JETS ON', PALETTE.WHITE, t.accentPrimary, 1500);
       } else {
@@ -1008,7 +1008,7 @@ export class GameState {
     const t = TABLE_THEMES[this.theme];
     const pts = this.addScore(SCORE_VALUES.KICKBACK_SAVE, true, x, y - 16, t.charge);
     if (this.theme === 'table1') {
-      this.showBanner('LAMPB SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
+      this.showBanner('EMP KICKBACK!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
     } else if (this.theme === 'table2') {
       this.showBanner('T2N02 SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
     } else {
@@ -1022,8 +1022,8 @@ export class GameState {
     this.shopStore.addCredits(CREDIT_REWARDS.APEX_LANES_COMPLETE);
     const pts = this.addScore(SCORE_VALUES.APEX_COMPLETE, true, x, y, PALETTE.BLUE);
     this.showBanner(
-      'WHIRLPOOL OPEN!',
-      'AIM CENTER pinball',
+      'DATA SINK OPEN!',
+      'AIM CENTER RADAR',
       PALETTE.WHITE,
       PALETTE.BLUE,
       2000,
@@ -1133,8 +1133,8 @@ export class GameState {
         this.showBanner('VOLT MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, '#126E82', 1900);
         return { title: 'VOLT MAXED!', subtitle: `KICKBACK 100% +${pts}`, points: pts };
       }
-      this.showBanner('HYDRO MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, PALETTE.GREEN, 1900);
-      return { title: 'HYDRO MAXED!', subtitle: `KICKBACK 100% +${pts}`, points: pts };
+      this.showBanner('CHARGE MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, PALETTE.GREEN, 1900);
+      return { title: 'CHARGE MAXED!', subtitle: `KICKBACK 100% +${pts}`, points: pts };
     }
 
     if (bonusId === 'catchMode') {
@@ -1145,8 +1145,8 @@ export class GameState {
 
     if (bonusId === 'itemShop') {
       const pts = this.addScore(1000, true, x, y - 10, PALETTE.BLUE);
-      this.showBanner('ITEM_SHOP VISIT!', `FREE ENTRY +${pts} PTS`, PALETTE.WHITE, PALETTE.BLUE, 1900);
-      return { title: 'ITEM_SHOP VISIT!', subtitle: `FREE ENTRY +${pts} PTS`, points: pts };
+      this.showBanner('ARMORY VISIT!', `FREE ENTRY +${pts} PTS`, PALETTE.WHITE, PALETTE.BLUE, 1900);
+      return { title: 'ARMORY VISIT!', subtitle: `FREE ENTRY +${pts} PTS`, points: pts };
     }
 
     if (bonusId === 'abyssalBoss') {
@@ -1158,8 +1158,8 @@ export class GameState {
         this.showBanner('TESLA VAULT!', 'ENTER BOSS3CORE BOSS!', '#FFF8CC', '#B57C12', 1600);
         return { title: 'TESLA VAULT!', subtitle: 'BOSS BATTLE!', points: 0 };
       }
-      this.showBanner('ABYSSAL CAVERN!', 'ENTER CAVETARGET CAVE BOSS!', PALETTE.WHITE, '#9C6EFF', 1600);
-      return { title: 'ABYSSAL CAVERN!', subtitle: 'BOSS BATTLE!', points: 0 };
+      this.showBanner('C2 SERVER NEST!', 'ENTER C2 BUNKER BOSS!', PALETTE.WHITE, '#9C6EFF', 1600);
+      return { title: 'C2 SERVER NEST!', subtitle: 'BOSS BATTLE!', points: 0 };
     }
 
     if (bonusId === 'evoMode') {
@@ -1227,7 +1227,7 @@ export class GameState {
     if (tableBoss1AlreadyActive) {
       if (!suppressBanner) {
         this.showBanner(
-          'HYDRO RAMP CLEAR!',
+          'FIBER RAMP CLEAR!',
           `+${pts}  +${CREDIT_REWARDS.RAMP_COMPLETE}P`,
           PALETTE.WHITE,
           PALETTE.BLUE,
@@ -1241,7 +1241,7 @@ export class GameState {
     const triggerTableBoss1 = this.hydroLoopCount >= GAME_RULES.LOOP_COUNT_FOR_BOSS;
     if (!triggerTableBoss1 && !suppressBanner) {
       this.showBanner(
-        `HYDRO LOOP ${this.hydroLoopCount}/${GAME_RULES.LOOP_COUNT_FOR_BOSS}`,
+        `CONDUIT LOOP ${this.hydroLoopCount}/${GAME_RULES.LOOP_COUNT_FOR_BOSS}`,
         `+${pts}  +${CREDIT_REWARDS.RAMP_COMPLETE}P`,
         PALETTE.WHITE,
         PALETTE.BLUE,
@@ -1292,7 +1292,7 @@ export class GameState {
     this.registerMajorShot(x, y);
     const remaining = Math.max(0, maxHits - hitsDone);
     this.showBanner(
-      `TABLEBOSS1 ${hitsDone}/${maxHits}!`,
+      `APT DRONE ${hitsDone}/${maxHits}!`,
       remaining === 1 ? `FINAL BLOW! +${pts}` : `+${pts}  +${CREDIT_REWARDS.TABLE_BOSS_HIT}P`,
       PALETTE.WHITE,
       PALETTE.BLUE,
@@ -1339,7 +1339,7 @@ export class GameState {
       y - 20,
       isVariant ? PALETTE.RED : PALETTE.YELLOW,
     );
-    const title = isVariant ? 'PRISMATIC TABLEBOSS1 KO!' : 'TABLEBOSS1 DEFEATED!';
+    const title = isVariant ? 'CRITICAL APT DRONE KO!' : 'APT DRONE DEFEATED!';
     const upgradeLabel = extraBall ? '+1 EXTRA BALL' : `${this.getBallColorTheme().name} BALL`;
     this.showBanner(
       title,
@@ -1419,7 +1419,7 @@ export class GameState {
     this.shopStore.addCredits(CREDIT_REWARDS.CAVE_ENTRY);
     const pts = this.addScore(SCORE_VALUES.CAVE_ENTRY, true, x, y - 14, PALETTE.RED);
     this.registerMajorShot(x, y);
-    const title = hitCount >= 3 ? 'BOSS1CORE APPEARS!' : `CAVETARGET COVE ${hitCount}/3`;
+    const title = hitCount >= 3 ? 'C2 CORE APPEARS!' : `C2 BUNKER ${hitCount}/3`;
     const sub =
       hitCount >= 3
         ? 'HIT FOR BALL UPGRADE!'
@@ -1440,7 +1440,7 @@ export class GameState {
       this.ballsTotal += 1;
       const pts = this.addScore(SCORE_VALUES.MINI_BOSS_HIT + 500, true, x, y - 16, PALETTE.GREEN);
       this.showBanner(
-        'BOSS1CORE BONUS!',
+        'C2 CORE BONUS!',
         `+1 EXTRA BALL  +${CREDIT_REWARDS.MINI_BOSS_HIT}P`,
         PALETTE.WHITE,
         PALETTE.GREEN,
@@ -1455,7 +1455,7 @@ export class GameState {
     const spdPct = Math.round(this.getBallSpeedScale() * 100);
     const pts = this.addScore(SCORE_VALUES.MINI_BOSS_HIT, true, x, y - 16, theme.topColor);
     this.showBanner(
-      'BOSS1CORE HIT!',
+      'C2 CORE HIT!',
       `${theme.name} BALL · SPD ${spdPct}% +${CREDIT_REWARDS.MINI_BOSS_HIT}P`,
       PALETTE.WHITE,
       theme.bannerColor,
@@ -1483,7 +1483,7 @@ export class GameState {
       const basePts = (SCORE_VALUES.MINI_BOSS_HIT + 500) * rewardScale;
       const pts = this.addScore(basePts, true, x, y - 16, isVariant ? PALETTE.RED : PALETTE.GREEN);
       this.showBanner(
-        isVariant ? 'PRISMATIC SIDEBOSSA!' : 'SIDEBOSSA BONUS!',
+        isVariant ? 'CRITICAL BOTNET!' : 'BOTNET BONUS!',
         `+1 EXTRA BALL  +${rewardCredits}P`,
         PALETTE.WHITE,
         isVariant ? PALETTE.RED : PALETTE.GREEN,
@@ -1504,7 +1504,7 @@ export class GameState {
       isVariant ? PALETTE.RED : theme.topColor,
     );
     this.showBanner(
-      isVariant ? 'PRISMATIC SIDEBOSSA!' : 'SIDEBOSSA HIT!',
+      isVariant ? 'CRITICAL BOTNET!' : 'BOTNET HIT!',
       `${theme.name} BALL · SPD ${spdPct}% +${rewardCredits}P`,
       PALETTE.WHITE,
       isVariant ? PALETTE.RED : theme.bannerColor,
@@ -1603,7 +1603,7 @@ export class GameState {
     this.registerMajorShot(x, y);
     if (hitCount >= 3) {
       this.showBanner(
-        'MINIBOSSA APPEARS!',
+        'CYBER WORM APPEARS!',
         'HIT FOR BALL UPGRADE',
         PALETTE.WHITE,
         PALETTE.BLUE,
@@ -1611,7 +1611,7 @@ export class GameState {
       );
     } else {
       this.showBanner(
-        `MINITARGETA ${hitCount}/3`,
+        `MALWARE NODE ${hitCount}/3`,
         `+${pts}  +${CREDIT_REWARDS.CAVE_BOSS_HIT}P`,
         PALETTE.WHITE,
         PALETTE.YELLOW_DARK,
@@ -1624,13 +1624,13 @@ export class GameState {
   awardMiniBossAHit(x: number, y: number, hitCount = 3): number {
     if (this.isTilted) return 0;
 
-    // Hits 1 & 2 of 3: award bonus points & Credits while MiniBossA stays coiled for the 3rd finishing hit!
+    // Hits 1 & 2 of 3: award bonus points & Credits while Cyber Worm stays coiled for the 3rd finishing hit!
     if (hitCount < 3) {
       this.shopStore.addCredits(50);
       const pts = this.addScore(1000, true, x, y - 12, PALETTE.BLUE);
       this.registerMajorShot(x, y);
       this.showBanner(
-        `MINIBOSSA ${hitCount}/3!`,
+        `CYBER WORM ${hitCount}/3!`,
         `HIT 3X FOR UPGRADE +${pts}`,
         PALETTE.WHITE,
         PALETTE.BLUE,
@@ -1648,7 +1648,7 @@ export class GameState {
       this.ballsTotal += 1;
       const pts = this.addScore(SCORE_VALUES.MINI_BOSS_HIT + 500, true, x, y - 12, PALETTE.GREEN);
       this.showBanner(
-        'MINIBOSSA +1 BALL!',
+        'CYBER WORM +1 BALL!',
         `+${pts}  +${CREDIT_REWARDS.MINI_BOSS_HIT}P`,
         PALETTE.WHITE,
         PALETTE.GREEN,
@@ -1664,7 +1664,7 @@ export class GameState {
     const spdPct = Math.round(this.getBallSpeedScale() * 100);
     this.showBanner(
       `${theme.name} BALL!`,
-      `MINIBOSSA 3/3 · SPD ${spdPct}%`,
+      `CYBER WORM 3/3 · SPD ${spdPct}%`,
       PALETTE.WHITE,
       theme.bannerColor,
       2000,
@@ -1679,7 +1679,7 @@ export class GameState {
     const pts = this.addScore(SCORE_VALUES.FRENZY_TARGET_HIT * xAtk, true, x, y - 14, PALETTE.PURPLE);
     this.registerMajorShot(x, y);
     this.showBanner(
-      `FRENZYTARGET ${hitCount}/3!`,
+      `SIEM NODE ${hitCount}/3!`,
       `+${pts}  +${CREDIT_REWARDS.FRENZY_TARGET_HIT}P`,
       PALETTE.WHITE,
       PALETTE.PURPLE,
@@ -1697,8 +1697,8 @@ export class GameState {
     const chargeBecameFull = this.addSpinnerCharge(35);
     const secs = Math.round(GAME_RULES.FRENZY_DURATION_MS / 1000);
     this.showBanner(
-      'PSYCHIC FANGS!',
-      `2X DAZZLING ${secs}S +${pts} +${CREDIT_REWARDS.FRENZY_TRIGGER}P`,
+      'SIEM OVERCLOCK!',
+      `2X OVERCLOCK ${secs}S +${pts} +${CREDIT_REWARDS.FRENZY_TRIGGER}P`,
       PALETTE.WHITE,
       PALETTE.PURPLE,
       2100,
@@ -1730,8 +1730,8 @@ export class GameState {
     const pts = this.addScore(SCORE_VALUES.SIDE_KICKER_PAIR_BONUS * xAtk, true, x, y - 22, PALETTE.YELLOW);
     const chargeBecameFull = this.addSpinnerCharge(20);
     this.showBanner(
-      'REEF PAIR!',
-      `+${pts}  +${CREDIT_REWARDS.SIDE_KICKER_PAIR_BONUS}P  +20% HYD`,
+      'FIREWALL PAIR!',
+      `+${pts}  +${CREDIT_REWARDS.SIDE_KICKER_PAIR_BONUS}P  +20% CHG`,
       PALETTE.WHITE,
       TABLE_THEMES[this.theme].accentSecondaryDark,
       1350,
@@ -1751,8 +1751,8 @@ export class GameState {
     const pts = this.addScore(300, true, x, y - 14, PALETTE.GREEN);
     if (count >= required) {
       this.showBanner(
-        'RAMPGATE OPEN!',
-        'HYDRO RAMP UNLOCKED!',
+        'CONDUIT GATE OPEN!',
+        'FIBER RAMP UNLOCKED!',
         PALETTE.WHITE,
         PALETTE.BLUE,
         1900,
@@ -1760,7 +1760,7 @@ export class GameState {
     } else {
       this.showBanner(
         `${berryName} ${count}/${required}!`,
-        `FEED RAMPGATE +${pts} +${CREDIT_REWARDS.BONUS_PICKUP}P`,
+        `FEED CONDUIT +${pts} +${CREDIT_REWARDS.BONUS_PICKUP}P`,
         PALETTE.WHITE,
         PALETTE.GREEN,
         1250,

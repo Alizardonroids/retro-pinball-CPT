@@ -95,11 +95,11 @@ export const WHIRLPOOL_ROULETTE_OPTIONS: readonly WhirlpoolBonusOption[] = [
   { id: 'credits', label: '+350P HAUL', shortLabel: '350P', color: '#E0A82E' },
   { id: 'ballUpgrade', label: 'BALL UP!', shortLabel: 'UP', color: '#2F78C4' },
   { id: 'ballSaver', label: 'SAVER MAX', shortLabel: 'SVR', color: '#39A3B0' },
-  { id: 'hydroFull', label: 'HYDRO 100%', shortLabel: 'HYD', color: '#399968' },
+  { id: 'hydroFull', label: 'CHARGE 100%', shortLabel: 'CHG', color: '#399968' },
   { id: 'extraBall', label: '+1 BALL!', shortLabel: '1UP', color: '#8F54D9' },
   { id: 'catchMode', label: 'CAPTURE MODE!', shortLabel: 'IDX', color: '#D6457A' },
   { id: 'itemShop', label: 'ARMORY!', shortLabel: 'ARM', color: '#2455A6' },
-  { id: 'abyssalBoss', label: 'ABYSSAL BOSS!', shortLabel: 'BOSS', color: '#8E38B8' },
+  { id: 'abyssalBoss', label: 'C2 BOSS!', shortLabel: 'BOSS', color: '#8E38B8' },
 ] as const;
 
 export interface ActiveBerryEntity {
@@ -112,9 +112,9 @@ export interface ActiveBerryEntity {
 }
 
 const BERRY_SEQUENCE: readonly { kind: ActiveBerryEntity['kind']; name: string }[] = [
-  { kind: 'oran', name: 'ORAN BERRY' },
-  { kind: 'pecha', name: 'PECHA BERRY' },
-  { kind: 'sitrus', name: 'SITRUS BERRY' },
+  { kind: 'oran', name: 'PCAP PACKET' },
+  { kind: 'pecha', name: 'IOC TOKEN' },
+  { kind: 'sitrus', name: 'SIEM LOG' },
 ];
 
 const BERRY_SPAWN_SPOTS: readonly { x: number; y: number }[] = [
@@ -2463,7 +2463,7 @@ export class Table1Engine {
       if (triggerTableBoss1 && this.tableBoss1Boss.phase === 'IDLE') {
         if (this.catchMode.phase !== 'IDLE' || this.whirlpool.phase !== 'IDLE' || this.state.upgradeModeActive) {
           this.tableBoss1Boss.queuedStart = true;
-          this.state.showBanner('TABLEBOSS1 READY!', 'BOSS BATTLE NEXT!', PALETTE.WHITE, PALETTE.BLUE, 1600);
+          this.state.showBanner('APT DRONE READY!', 'BOSS BATTLE NEXT!', PALETTE.WHITE, PALETTE.BLUE, 1600);
         } else {
           this.startTableBoss1Boss();
         }
@@ -2579,7 +2579,7 @@ export class Table1Engine {
         this.triggerHaptic(28);
         this.camera.triggerShake(2.4, 150);
         this.state.spawnBubbles(ejectX, ejectY, 16);
-        this.state.showBanner('CANNON BLAST!', 'CHEST CLOSED', PALETTE.WHITE, PALETTE.BLUE, 1300);
+        this.state.showBanner('RAILGUN LAUNCH!', 'VAULT SEALED', PALETTE.WHITE, PALETTE.BLUE, 1300);
       }
       return;
     }
@@ -3592,7 +3592,7 @@ export class Table1Engine {
     this.triggerHaptic(24);
     this.state.spawnBubbles(286, 376, isVariant ? 18 : 12);
     this.state.showBanner(
-      isVariant ? 'PRISMATIC SIDEBOSSA!' : 'SIDEBOSSA!',
+      isVariant ? 'CRITICAL BOTNET!' : 'BOTNET!',
       isVariant ? '2X BONUS + BALL UP!' : 'HIT IT FOR BALL UPGRADE!',
       PALETTE.WHITE,
       isVariant ? PALETTE.RED : PALETTE.BLUE,
@@ -4984,7 +4984,7 @@ export class Table1Engine {
     this.plungerGateOpen = false;
     this.plungerGateBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
     this.miniTargetA.hits = 3;
-    this.state.showBanner('MINIBOSSA APPEARS!', 'HIT FOR BALL UPGRADE', PALETTE.WHITE, PALETTE.BLUE, 2100);
+    this.state.showBanner('CYBER WORM!', 'HIT FOR BALL UPGRADE', PALETTE.WHITE, PALETTE.BLUE, 2100);
     this.startMiniBossAEvent();
   }
 
@@ -6719,8 +6719,8 @@ export class Table1Engine {
     this.camera.triggerShake(2.8, 180);
     this.state.spawnBubbles(vb.x, vb.y, 20);
     this.state.showBanner(
-      vb.isVariant ? 'PRISMATIC TABLEBOSS1 BOSS!' : 'TABLEBOSS1 BOSS!',
-      `HIT ${vb.maxHits} TIMES · DODGE WATER PULSE!`,
+      vb.isVariant ? 'CRITICAL APT DRONE!' : 'APT DRONE BOSS!',
+      `HIT ${vb.maxHits} TIMES · DODGE EMP PULSE!`,
       PALETTE.WHITE,
       vb.isVariant ? PALETTE.RED : PALETTE.BLUE,
       2400,
@@ -6812,7 +6812,7 @@ export class Table1Engine {
       vb.projectiles = [];
       this.state.hydroLoopCount = 0;
       this.audio.stopBossMusic();
-      this.state.showBanner('TABLEBOSS1 FLED!', 'HYDRO PIPS RESET', PALETTE.WHITE, PALETTE.RED, 1900);
+      this.state.showBanner('APT DRONE FLED!', 'CONDUIT PIPS RESET', PALETTE.WHITE, PALETTE.RED, 1900);
       return;
     }
 

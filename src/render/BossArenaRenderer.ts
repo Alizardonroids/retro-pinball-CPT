@@ -9,7 +9,6 @@ import {
   FIRE_WALL_STUDS,
   GRASS_WALL_STUDS,
   STEEL_WALL_STUDS,
-  WATER_WALL_STUDS,
 } from '../game/BossArenaEngine';
 import type { GameState } from '../game/GameState';
 import { drawPinball } from './BallRenderer';
@@ -2274,892 +2273,232 @@ export class BossArenaRenderer {
   private drawWaterCavernBackdrop(
     ctx: CanvasRenderingContext2D,
     arena: BossArenaEngine,
-    p: NonNullable<BossArenaEngine['config']>['palette'],
+    _p: NonNullable<BossArenaEngine['config']>['palette'],
     now: number,
   ): void {
     const wc = arena.waterCavern;
     const causticBoost = Math.min(1, wc.causticFlareMs / 560);
     const overloadBoost = Math.min(1, wc.bossOverloadMs / 520);
-    const victoryBoost = arena.phase === 'VICTORY' ? 0.32 : 0;
-    const lightBoost = Math.min(1, causticBoost * 0.55 + overloadBoost * 0.25 + victoryBoost);
+    const victoryBoost = arena.phase === 'VICTORY' ? 0.28 : 0;
+    const glowBoost = Math.min(1, causticBoost * 0.5 + overloadBoost * 0.35 + victoryBoost);
 
-    // 1. Multi-stop sunlit-to-abyss underwater depth gradient
+    // 1. Deep cyber-navy mainframe vault gradient
     const bg = ctx.createLinearGradient(0, ARENA_TOP, 0, ARENA_HEIGHT);
-    bg.addColorStop(0, '#1D8EB0');
-    bg.addColorStop(0.14, '#136A89');
-    bg.addColorStop(0.32, '#0B3E57');
-    bg.addColorStop(0.5, '#072236');
-    bg.addColorStop(0.76, '#041422');
-    bg.addColorStop(1, '#020B14');
+    bg.addColorStop(0, '#0C1E33');
+    bg.addColorStop(0.28, '#0A1A2D');
+    bg.addColorStop(0.68, '#071322');
+    bg.addColorStop(1, '#040B14');
     ctx.fillStyle = bg;
     ctx.fillRect(0, ARENA_TOP, ARENA_WIDTH, ARENA_HEIGHT - ARENA_TOP);
 
-    // 2. Distant hazy underwater cavern walls flanking the sunlit center bay
-    ctx.fillStyle = '#0D3E54';
-    ctx.beginPath();
-    ctx.moveTo(18, 128);
-    ctx.lineTo(74, 148);
-    ctx.lineTo(106, 178);
-    ctx.lineTo(132, 206);
-    ctx.lineTo(126, 250);
-    ctx.lineTo(18, 270);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(342, 128);
-    ctx.lineTo(286, 148);
-    ctx.lineTo(256, 178);
-    ctx.lineTo(234, 204);
-    ctx.lineTo(240, 248);
-    ctx.lineTo(342, 270);
-    ctx.closePath();
-    ctx.fill();
-
-    // Soft teal midground cliff ridges with subtle aqua top highlights
-    ctx.fillStyle = '#155068';
-    ctx.beginPath();
-    ctx.moveTo(18, 172);
-    ctx.lineTo(68, 184);
-    ctx.lineTo(102, 206);
-    ctx.lineTo(128, 232);
-    ctx.lineTo(18, 258);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(342, 176);
-    ctx.lineTo(294, 186);
-    ctx.lineTo(260, 210);
-    ctx.lineTo(238, 234);
-    ctx.lineTo(342, 260);
-    ctx.closePath();
-    ctx.fill();
-
-    // Distant swaying kelp silhouettes along rear slope
-    ctx.save();
-    for (const [kx, ky, kh, phase] of [
-      [82, 214, 28, 0.2],
-      [92, 218, 22, 1.3],
-      [112, 224, 18, 2.1],
-      [252, 222, 20, 0.7],
-      [268, 216, 26, 1.8],
-      [280, 218, 22, 2.9],
-    ]) {
-      const sway = Math.sin(now * 0.002 + phase) * 4.2;
-      ctx.strokeStyle = 'rgba(20, 92, 108, 0.58)';
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = 'round';
+    // 2. Crisp recessed mainframe floor tile grid
+    ctx.strokeStyle = `rgba(62, 196, 212, ${(0.08 + glowBoost * 0.08).toFixed(3)})`;
+    ctx.lineWidth = 1;
+    for (let x = 24; x < ARENA_WIDTH; x += 28) {
       ctx.beginPath();
-      ctx.moveTo(kx, ky);
-      ctx.quadraticCurveTo(kx + sway * 0.6, ky - kh * 0.5, kx + sway, ky - kh);
+      ctx.moveTo(x, ARENA_TOP);
+      ctx.lineTo(x, ARENA_HEIGHT);
       ctx.stroke();
     }
-    ctx.restore();
-
-    // 3. Contoured sunlit sandy-teal seafloor shelf (y = 200..326) fading seamlessly into deep abyssal trench
-    const shelfGrad = ctx.createRadialGradient(180, 232, 16, 180, 258, 178);
-    shelfGrad.addColorStop(0, `rgba(68, 184, 206, ${0.88 + lightBoost * 0.1})`);
-    shelfGrad.addColorStop(0.42, 'rgba(28, 114, 138, 0.85)');
-    shelfGrad.addColorStop(0.75, 'rgba(10, 46, 68, 0.62)');
-    shelfGrad.addColorStop(1, 'rgba(3, 15, 26, 0)');
-    ctx.fillStyle = shelfGrad;
-    ctx.beginPath();
-    ctx.moveTo(18, 240);
-    ctx.quadraticCurveTo(96, 206, 180, 202);
-    ctx.quadraticCurveTo(264, 206, 342, 240);
-    ctx.lineTo(342, 368);
-    ctx.quadraticCurveTo(180, 396, 18, 368);
-    ctx.closePath();
-    ctx.fill();
-
-    // Soft curved abyssal drop-off vignette into the lower trench (no hard horizontal seam)
-    const dropGrad = ctx.createLinearGradient(0, 286, 0, 386);
-    dropGrad.addColorStop(0, 'rgba(2, 12, 22, 0)');
-    dropGrad.addColorStop(0.55, 'rgba(2, 12, 22, 0.42)');
-    dropGrad.addColorStop(1, 'rgba(2, 11, 20, 0)');
-    ctx.fillStyle = dropGrad;
-    ctx.fillRect(18, 286, 324, 100);
-
-    // 4. Animated undulating caustic ripple lattice across the sunlit seafloor shelf
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(180, 256, 152, 54, 0, 0, Math.PI * 2);
-    ctx.clip();
-    const cAlphaBase = 0.18 + lightBoost * 0.18;
-    for (let row = 0; row < 5; row++) {
-      const baseY = 216 + row * 18;
-      const depthScale = 0.65 + row * 0.14;
-      const waveShift = now * (0.0012 + (row % 2) * 0.00045) * (row % 2 === 0 ? 1 : -1);
-      ctx.strokeStyle =
-        row % 2 === 0
-          ? `rgba(148, 248, 255, ${cAlphaBase * (1.15 - row * 0.14)})`
-          : `rgba(92, 224, 242, ${cAlphaBase * (0.95 - row * 0.12)})`;
-      ctx.lineWidth = 1.4 + row * 0.25;
+    for (let y = ARENA_TOP + 24; y < ARENA_HEIGHT; y += 28) {
       ctx.beginPath();
-      for (let x = 24; x <= 336; x += 12) {
-        const y =
-          baseY +
-          Math.sin(x * 0.042 / depthScale + waveShift + row * 1.4) * (3.2 + row * 0.5) +
-          Math.cos(x * 0.085 - waveShift * 0.8 + row) * 1.8;
-        if (x === 24) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+      ctx.moveTo(0, y);
+      ctx.lineTo(ARENA_WIDTH, y);
       ctx.stroke();
     }
-    // Cross-diagonal shimmering caustic cells
-    for (let k = 0; k < 7; k++) {
-      const cx = 64 + k * 38 + Math.sin(now * 0.0011 + k * 1.7) * 10;
-      const cy = 236 + (k % 3) * 16 + Math.cos(now * 0.0015 + k) * 4;
-      const rx = 18 + Math.sin(now * 0.0022 + k * 2.1) * 5;
-      const ry = 6.5 + Math.cos(now * 0.0018 + k) * 1.8;
-      ctx.strokeStyle = `rgba(176, 252, 255, ${cAlphaBase * 0.72})`;
-      ctx.lineWidth = 1.2;
+
+    // 3. Glowing teal PCB floor conduit traces converging under APT29 C2 Core
+    ctx.strokeStyle = overloadBoost > 0.15 ? 'rgba(255, 77, 94, 0.28)' : 'rgba(62, 196, 212, 0.22)';
+    ctx.lineWidth = 2;
+    const cx = ARENA_WIDTH * 0.5;
+    for (const dx of [-110, -56, 56, 110]) {
       ctx.beginPath();
-      ctx.ellipse(cx, cy, Math.max(6, rx), Math.max(3, ry), (k - 3) * 0.12, 0, Math.PI * 2);
+      ctx.moveTo(cx + dx, ARENA_TOP + 36);
+      ctx.lineTo(cx + dx * 0.72, 310);
+      ctx.lineTo(cx + dx * 0.35, 355);
+      ctx.lineTo(cx + dx * 0.35, ARENA_HEIGHT - 20);
       ctx.stroke();
     }
-    ctx.restore();
 
-    // 5. Deep abyssal trench boulders (subtle atmospheric silhouette framing the lower dark playfield)
-    ctx.fillStyle = 'rgba(10, 34, 52, 0.58)';
-    ctx.beginPath();
-    ctx.moveTo(18, 468);
-    ctx.lineTo(74, 494);
-    ctx.lineTo(106, 528);
-    ctx.lineTo(126, 560);
-    ctx.lineTo(18, 578);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(342, 466);
-    ctx.lineTo(286, 492);
-    ctx.lineTo(256, 526);
-    ctx.lineTo(234, 558);
-    ctx.lineTo(342, 578);
-    ctx.closePath();
-    ctx.fill();
-
-    // 6. Animated sunlit rippled water surface inside the upper cavern arch (y = 108..146)
-    ctx.save();
-    const surfGrad = ctx.createRadialGradient(180, 114, 8, 180, 124, 118);
-    surfGrad.addColorStop(0, `rgba(220, 254, 255, ${0.72 + lightBoost * 0.2})`);
-    surfGrad.addColorStop(0.45, `rgba(98, 224, 240, ${0.52 + lightBoost * 0.18})`);
-    surfGrad.addColorStop(1, 'rgba(20, 108, 138, 0)');
-    ctx.fillStyle = surfGrad;
-    ctx.beginPath();
-    ctx.ellipse(180, 124, 120, 28, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    for (let wave = 0; wave < 3; wave++) {
-      const wy = 116 + wave * 7;
-      const spd = now * (0.0024 - wave * 0.0005) * (wave % 2 === 0 ? 1 : -1);
-      ctx.strokeStyle =
-        wave === 0
-          ? 'rgba(235, 255, 255, 0.72)'
-          : wave === 1
-            ? 'rgba(138, 244, 255, 0.48)'
-            : 'rgba(84, 214, 232, 0.34)';
-      ctx.lineWidth = wave === 0 ? 2.2 : 1.5;
+    // 4. Concentric tactical radar lock-on floor rings centered beneath the C2 boss
+    const ringPulse = 0.5 + 0.5 * Math.sin(now * 0.003);
+    ctx.strokeStyle = overloadBoost > 0.15 ? '#FF4D5E' : '#3EC4D4';
+    for (const rad of [54, 92, 128]) {
+      ctx.globalAlpha = 0.12 + ringPulse * 0.08 + glowBoost * 0.1;
+      ctx.lineWidth = rad === 92 ? 1.8 : 1.2;
       ctx.beginPath();
-      for (let x = 108; x <= 252; x += 8) {
-        const y = wy + Math.sin(x * 0.08 + spd + wave * 1.9) * (2.2 + wave * 0.6);
-        if (x === 108) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
+      ctx.arc(cx, 274, rad, 0, Math.PI * 2);
       ctx.stroke();
     }
-    ctx.restore();
+    ctx.globalAlpha = 1;
 
-    // 7. Seven swaying volumetric god rays beaming down from the sunlit water surface
-    ctx.save();
-    for (let r = 0; r < 7; r++) {
-      const frac = r / 6;
-      const topX = 142 + frac * 76 + Math.sin(now * 0.0009 + r * 1.1) * 4;
-      const botX = 72 + frac * 216 + Math.sin(now * 0.0007 + r * 1.3 + 0.8) * 10;
-      const topW = 8 + (r % 2) * 5;
-      const botW = 24 + (r === 3 ? 16 : (r % 2) * 10);
-      const pulse = 0.72 + Math.sin(now * 0.0016 + r * 1.4) * 0.28;
-      const alpha = (0.085 + (r === 3 ? 0.045 : 0) + lightBoost * 0.08) * pulse;
-      const rayGrad = ctx.createLinearGradient(topX, 108, botX, 338);
-      rayGrad.addColorStop(0, `rgba(186, 252, 255, ${alpha * 1.4})`);
-      rayGrad.addColorStop(0.55, `rgba(104, 232, 248, ${alpha * 0.7})`);
-      rayGrad.addColorStop(1, 'rgba(62, 198, 224, 0)');
-      ctx.fillStyle = rayGrad;
-      ctx.beginPath();
-      ctx.moveTo(topX - topW * 0.5, 108);
-      ctx.lineTo(topX + topW * 0.5, 108);
-      ctx.lineTo(botX + botW * 0.5, 338);
-      ctx.lineTo(botX - botW * 0.5, 338);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 8. Drifting suspended marine snow / plankton specks
-    for (let i = 0; i < 18; i++) {
-      const mx = 28 + ((i * 47 + Math.sin(now * 0.00075 + i * 1.3) * 16) % 304);
-      const my = ARENA_TOP + 54 + ((i * 61 + now * (0.005 + (i % 3) * 0.0025)) % 495);
-      const alpha = 0.14 + (i % 3) * 0.07 + Math.sin(now * 0.003 + i) * 0.05;
-      ctx.fillStyle = i % 2 === 0 ? `rgba(182, 246, 255, ${alpha})` : `rgba(116, 212, 228, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(mx, my, 0.9 + (i % 3) * 0.45, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 9. Multi-depth translucent rising ambient bubbles with specular crescents
+    // 5. Overhead horizontal server rack bus bars at rear bulkhead
+    ctx.fillStyle = '#0F253E';
+    ctx.fillRect(16, ARENA_TOP + 12, ARENA_WIDTH - 32, 30);
+    ctx.strokeStyle = '#3EC4D4';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(16, ARENA_TOP + 12, ARENA_WIDTH - 32, 30);
     for (let i = 0; i < 16; i++) {
-      const baseX = i < 5 ? 46 + (i % 3) * 16 : i < 10 ? 290 + (i % 3) * 14 : 62 + ((i * 53) % 236);
-      const wobble = Math.sin(now * (0.0018 + (i % 4) * 0.0004) + i * 2.1) * (5 + (i % 3) * 2.2);
-      const bx = baseX + wobble;
-      const speed = 0.016 + (i % 4) * 0.006;
-      const travelH = i < 10 ? 260 : 490;
-      const startY = i < 10 ? 348 : ARENA_HEIGHT - 24;
-      const by = startY - ((now * speed + i * 57) % travelH);
-      if (by < 116) continue;
-      const r = 1.6 + (i % 4) * 0.85;
-      ctx.strokeStyle = i % 3 === 0 ? 'rgba(182, 252, 255, 0.42)' : 'rgba(120, 232, 248, 0.28)';
-      ctx.fillStyle = 'rgba(150, 244, 255, 0.08)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.arc(bx, by, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(235, 255, 255, 0.62)';
-      ctx.fillRect(bx - r * 0.45, by - r * 0.45, Math.max(0.8, r * 0.36), Math.max(0.8, r * 0.36));
+      const lx = 26 + i * 20;
+      const lit = (Math.floor(now / 240) + i) % 3 === 0;
+      ctx.fillStyle = overloadBoost > 0.2 ? '#FF4D5E' : lit ? '#3EC4D4' : '#183654';
+      ctx.fillRect(lx, ARENA_TOP + 22, 8, 4);
+      ctx.fillStyle = (Math.floor(now / 380) + i * 2) % 4 === 0 ? '#FFE066' : '#152E4A';
+      ctx.fillRect(lx, ARENA_TOP + 30, 8, 4);
     }
-    void p;
   }
 
   private drawWaterCavernWalls(
     ctx: CanvasRenderingContext2D,
     arena: BossArenaEngine,
-    p: NonNullable<BossArenaEngine['config']>['palette'],
+    _p: NonNullable<BossArenaEngine['config']>['palette'],
     now: number,
   ): void {
     const wc = arena.waterCavern;
     const leftSurge = Math.min(1, wc.leftCoralMs / 560);
     const rightSurge = Math.min(1, wc.rightCoralMs / 560);
-    const rimSurge = Math.max(leftSurge, rightSurge);
-    const outline = '#04121C';
 
-    const drawPoly = (pts: readonly [number, number][], fill: string, edge?: string, lw = 1.2): void => {
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.closePath();
-      ctx.fill();
-      if (edge) {
-        ctx.strokeStyle = edge;
-        ctx.lineWidth = lw;
-        ctx.stroke();
-      }
-    };
+    const drawRackWall = (isLeft: boolean, surge: number): void => {
+      const x = isLeft ? 0 : ARENA_WIDTH - 18;
+      const innerX = isLeft ? 18 : ARENA_WIDTH - 18;
 
-    const drawBranchCoral = (
-      ox: number,
-      oy: number,
-      scale: number,
-      flip: 1 | -1,
-      baseCol: string,
-      tipCol: string,
-      surge: number,
-    ): void => {
       ctx.save();
-      ctx.translate(ox, oy);
-      ctx.scale(flip * scale, scale);
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      const branches: readonly [number, number, number, number, number, number][] = [
-        [0, 0, -2, -11, -10, -22],
-        [-2, -9, 2, -16, 0, -26],
-        [0, -8, 6, -15, 11, -21],
-        [-5, -15, -10, -16, -14, -13],
-        [5, -14, 10, -14, 13, -10],
-      ];
-      for (const [x1, y1, cx, cy, x2, y2] of branches) {
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 4.6;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.quadraticCurveTo(cx, cy, x2, y2);
-        ctx.stroke();
-        ctx.strokeStyle = surge > 0.2 ? tipCol : baseCol;
-        ctx.lineWidth = 2.6;
-        ctx.stroke();
-        ctx.fillStyle = tipCol;
-        ctx.beginPath();
-        ctx.arc(x2, y2, 1.4, 0, Math.PI * 2);
-        ctx.fill();
+      // Armored steel server-rack wall slab
+      ctx.fillStyle = '#0E2238';
+      ctx.fillRect(x, ARENA_TOP, 18, ARENA_HEIGHT - ARENA_TOP);
+
+      // Glowing inner containment rail
+      ctx.fillStyle = surge > 0.15 ? '#FFE066' : '#3EC4D4';
+      ctx.fillRect(isLeft ? innerX - 2.5 : innerX, ARENA_TOP, 2.5, ARENA_HEIGHT - ARENA_TOP);
+
+      // Blinking vertical server rack LED bays along wall
+      for (let ry = ARENA_TOP + 26; ry < ARENA_HEIGHT - 24; ry += 28) {
+        ctx.fillStyle = '#071322';
+        ctx.fillRect(x + 3, ry, 12, 20);
+        for (let row = 0; row < 3; row++) {
+          const lit = (Math.floor(now / 260) + row + Math.floor(ry / 28) + (isLeft ? 0 : 1)) % 3 === 0;
+          ctx.fillStyle = surge > 0.2 ? '#FF4D5E' : lit ? '#3EC4D4' : '#1A3958';
+          ctx.fillRect(x + 5, ry + 3 + row * 5.5, 4.5, 2.5);
+          ctx.fillStyle = row === 1 && !lit ? '#FFE066' : '#142A42';
+          ctx.fillRect(x + 10.5, ry + 3 + row * 5.5, 2.5, 2.5);
+        }
       }
       ctx.restore();
     };
 
-    const drawBarnacle = (bx: number, by: number, r: number): void => {
-      ctx.fillStyle = '#C7D3D8';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.0;
-      ctx.beginPath();
-      ctx.arc(bx, by, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#2B3E47';
-      ctx.beginPath();
-      ctx.arc(bx, by, r * 0.44, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#EFF8FA';
-      ctx.fillRect(bx - r * 0.52, by - r * 0.52, r * 0.36, r * 0.3);
-    };
+    drawRackWall(true, leftSurge);
+    drawRackWall(false, rightSurge);
 
-    const drawAnemone = (ax: number, ay: number, r: number, tint: 'cyan' | 'ochre', phase: number): void => {
-      ctx.save();
-      ctx.translate(ax, ay);
-      ctx.fillStyle = tint === 'cyan' ? '#7D5C8A' : '#8A633C';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.0;
-      ctx.beginPath();
-      ctx.ellipse(0, 2, r * 0.85, r * 0.48, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      const count = 8;
-      for (let i = 0; i < count; i++) {
-        const ang = -Math.PI + (Math.PI * i) / (count - 1);
-        const sway = Math.sin(now * 0.004 + phase + i * 0.9) * 2.2;
-        const tx = Math.cos(ang) * r * 1.15 + sway;
-        const ty = Math.sin(ang) * r * 0.95 - 3;
-        ctx.strokeStyle = tint === 'cyan' ? '#6EE6F5' : '#F2B86B';
-        ctx.lineWidth = 1.7;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * r * 0.35, 0);
-        ctx.quadraticCurveTo(tx * 0.55 + sway * 0.35, ty * 0.55, tx, ty);
-        ctx.stroke();
-        ctx.fillStyle = tint === 'cyan' ? '#D6FEFF' : '#FFF1C2';
-        ctx.beginPath();
-        ctx.arc(tx, ty, 0.95, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    };
-
-    const drawKelpRibbon = (
-      kx: number,
-      ky: number,
-      len: number,
-      dir: -1 | 1,
-      col: string,
-      phase: number,
-    ): void => {
-      const sway = Math.sin(now * 0.0028 + phase) * 3.8;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 4.0;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(kx, ky);
-      ctx.quadraticCurveTo(kx + sway * 0.7, ky + dir * len * 0.5, kx + sway, ky + dir * len);
-      ctx.stroke();
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2.0;
-      ctx.stroke();
-    };
-
-    ctx.save();
-
-    // 1. Outer deep abyssal teal-navy cabinet shell masking outside exact physics arch & side walls
-    ctx.fillStyle = '#071B29';
-    ctx.beginPath();
-    ctx.moveTo(0, ARENA_TOP);
-    ctx.lineTo(ARENA_WIDTH, ARENA_TOP);
-    ctx.lineTo(ARENA_WIDTH, ARENA_HEIGHT);
-    ctx.lineTo(342, ARENA_HEIGHT);
-    ctx.lineTo(342, 225);
-    for (let i = arena.archPoints.length - 1; i >= 0; i--) {
-      ctx.lineTo(arena.archPoints[i].x, arena.archPoints[i].y);
-    }
-    ctx.lineTo(18, 225);
-    ctx.lineTo(18, ARENA_HEIGHT);
-    ctx.lineTo(0, ARENA_HEIGHT);
-    ctx.closePath();
-    ctx.fill();
-
-    // Darkened abyssal pocket triangles beneath sloped flipper ledges
-    ctx.fillStyle = '#04101A';
-    ctx.beginPath();
-    ctx.moveTo(18, 486);
-    ctx.lineTo(115, 566);
-    ctx.lineTo(115, ARENA_HEIGHT);
-    ctx.lineTo(18, ARENA_HEIGHT);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(342, 486);
-    ctx.lineTo(245, 566);
-    ctx.lineTo(245, ARENA_HEIGHT);
-    ctx.lineTo(342, ARENA_HEIGHT);
-    ctx.closePath();
-    ctx.fill();
-
-    // 2. Sculpted organic coral-clad rocky ledges cradling the twin Ruby pillars (decorative behind rails)
-    // Left reef shelf
-    ctx.fillStyle = '#183442';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(18, 238);
-    ctx.quadraticCurveTo(56, 240, 82, 256);
-    ctx.quadraticCurveTo(102, 272, 98, 298);
-    ctx.quadraticCurveTo(94, 326, 62, 344);
-    ctx.quadraticCurveTo(36, 358, 18, 354);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#294D5E';
-    ctx.beginPath();
-    ctx.moveTo(20, 250);
-    ctx.quadraticCurveTo(56, 252, 84, 268);
-    ctx.quadraticCurveTo(92, 286, 86, 306);
-    ctx.quadraticCurveTo(54, 328, 20, 322);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#62A4B8';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(22, 252);
-    ctx.quadraticCurveTo(54, 254, 82, 268);
-    ctx.stroke();
-
-    // Hanging mossy kelp beneath left ledge
-    drawKelpRibbon(38, 336, 24, 1, '#3D6B5B', 0.4);
-    drawKelpRibbon(50, 332, 28, 1, '#4C826C', 1.5);
-    drawKelpRibbon(62, 326, 20, 1, '#335E50', 2.4);
-
-    // Left ledge coral, barnacles & waving cyan anemone
-    drawBranchCoral(42, 260, 0.92, 1, '#D97B72', '#F7B7AE', leftSurge);
-    drawBranchCoral(64, 264, 0.68, -1, '#4FA9C9', '#9BE9FF', leftSurge);
-    drawAnemone(40, 318, 11, 'cyan', 0.2);
-    drawBarnacle(28, 282, 4.2);
-    drawBarnacle(36, 294, 3.3);
-    drawBarnacle(26, 298, 2.8);
-
-    // Right reef shelf (mirrored organic curve)
-    ctx.fillStyle = '#183442';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(342, 240);
-    ctx.quadraticCurveTo(304, 242, 278, 258);
-    ctx.quadraticCurveTo(258, 272, 262, 298);
-    ctx.quadraticCurveTo(266, 326, 298, 344);
-    ctx.quadraticCurveTo(324, 358, 342, 354);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = '#294D5E';
-    ctx.beginPath();
-    ctx.moveTo(340, 252);
-    ctx.quadraticCurveTo(304, 254, 276, 270);
-    ctx.quadraticCurveTo(268, 286, 274, 306);
-    ctx.quadraticCurveTo(306, 328, 340, 322);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#62A4B8';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(338, 254);
-    ctx.quadraticCurveTo(306, 256, 278, 270);
-    ctx.stroke();
-
-    // Hanging mossy kelp beneath right ledge
-    drawKelpRibbon(320, 336, 22, 1, '#3D6B5B', 0.9);
-    drawKelpRibbon(308, 332, 29, 1, '#4C826C', 2.0);
-    drawKelpRibbon(296, 326, 18, 1, '#335E50', 2.9);
-
-    // Right ledge coral, barnacles & anemone
-    drawBranchCoral(316, 266, 0.82, -1, '#E09675', '#FAD0B8', rightSurge);
-    drawBranchCoral(320, 312, 0.78, -1, '#C99B4E', '#F7D98B', rightSurge);
-    drawAnemone(304, 270, 9.5, 'cyan', 1.7);
-    drawBarnacle(330, 284, 4.0);
-    drawBarnacle(324, 322, 3.6);
-    drawBarnacle(312, 328, 3.0);
-
-    // 3. Miniature lower-corner reef accents tucked neatly beneath the flipper guide ledges
-    drawPoly([[18, 558], [52, 578], [88, 608], [106, 640], [18, 640]], '#163442', outline, 1.4);
-    drawKelpRibbon(34, 628, 34, -1, '#4A9E7E', 0.3);
-    drawKelpRibbon(44, 632, 26, -1, '#3A7D66', 1.2);
-    drawBranchCoral(62, 630, 0.72, 1, '#4DA6C7', '#9EF0FF', leftSurge);
-    drawBranchCoral(86, 636, 0.62, 1, '#DE7E68', '#FABDA9', leftSurge);
-    drawBarnacle(26, 594, 3.6);
-    drawBarnacle(34, 606, 2.9);
-
-    drawPoly([[342, 558], [308, 578], [272, 608], [254, 640], [342, 640]], '#163442', outline, 1.4);
-    drawKelpRibbon(324, 630, 32, -1, '#4A9E7E', 1.6);
-    drawBranchCoral(308, 622, 0.76, -1, '#DE7E74', '#FABEB5', rightSurge);
-    drawAnemone(278, 632, 8.5, 'ochre', 2.4);
-    drawBarnacle(330, 592, 3.6);
-    drawBarnacle(320, 606, 3.0);
-
-    // 4. Clean double cyan-teal framed arch & side walls matching reference frame
-    const traceOuterFrame = (inset: number): void => {
-      const rx2 = 162 * 162;
-      const ry2 = 117 * 117;
-      ctx.beginPath();
-      ctx.moveTo(18 - inset, ARENA_HEIGHT);
-      ctx.lineTo(18 - inset, 225);
-      for (const pt of arena.archPoints) {
-        const nx = (pt.x - 180) / rx2;
-        const ny = (pt.y - 225) / ry2;
-        const mag = Math.hypot(nx, ny) || 1;
-        ctx.lineTo(pt.x + (nx / mag) * inset, pt.y + (ny / mag) * inset);
-      }
-      ctx.lineTo(342 + inset, 225);
-      ctx.lineTo(342 + inset, ARENA_HEIGHT);
-    };
-
-    traceOuterFrame(2.5);
-    ctx.strokeStyle = '#040E17';
-    ctx.lineWidth = 8.5;
-    ctx.stroke();
-
-    traceOuterFrame(5.5);
-    ctx.strokeStyle = '#1B556C';
-    ctx.lineWidth = 2.0;
-    ctx.stroke();
-
-    traceOuterFrame(-0.5);
-    ctx.strokeStyle = rimSurge > 0.1 ? '#6CF4FF' : '#3594AD';
-    ctx.lineWidth = rimSurge > 0.1 ? 2.4 : 1.7;
-    ctx.stroke();
-
-    traceOuterFrame(-2);
-    ctx.strokeStyle = '#040E17';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-
-    // 5. Lower angled reef-rock flipper guide ledges (exact physics lines)
-    for (const [x1, y1, x2, y2] of [
-      [18, 486, 115, 566],
-      [342, 486, 245, 566],
-    ]) {
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 8.5;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-      ctx.strokeStyle = '#255063';
-      ctx.lineWidth = 4.6;
-      ctx.stroke();
-      ctx.strokeStyle = '#6AD0E0';
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-    }
-
-    // 6. Sculpted organic rocky ceiling collar hugging the upper arch + 9 jagged stalactites
-    ctx.fillStyle = '#143342';
-    ctx.beginPath();
-    ctx.moveTo(arena.archPoints[0].x, arena.archPoints[0].y);
-    for (const pt of arena.archPoints) {
-      ctx.lineTo(pt.x, pt.y);
-    }
-    const lastArch = arena.archPoints[arena.archPoints.length - 1];
-    ctx.lineTo(lastArch.x, lastArch.y);
-    ctx.quadraticCurveTo(324, 152, 274, 134);
-    ctx.quadraticCurveTo(228, 114, 180, 113);
-    ctx.quadraticCurveTo(132, 114, 86, 134);
-    ctx.quadraticCurveTo(36, 152, arena.archPoints[0].x, arena.archPoints[0].y);
-    ctx.closePath();
-    ctx.fill();
-
-    // Nine jagged ceiling stalactites descending naturally out of the cave rock collar
-    const stalactites: readonly [number, number, number, number, boolean][] = [
-      [48, 150, 14, 30, true],
-      [70, 132, 16, 40, true],
-      [96, 117, 14, 34, true],
-      [122, 110, 12, 25, true],
-      [148, 108, 10, 18, true],
-      [212, 108, 10, 18, false],
-      [238, 110, 12, 26, false],
-      [264, 117, 15, 36, false],
-      [294, 133, 16, 35, false],
-    ];
-    for (const [sx, sy, sw, sh, litRight] of stalactites) {
-      drawPoly(
-        [
-          [sx - sw * 0.56, sy],
-          [sx + sw * 0.56, sy],
-          [sx + 0.5, sy + sh],
-        ],
-        '#1F4454',
-        outline,
-        1.2,
-      );
-      drawPoly(
-        [
-          [sx, sy + 1],
-          [sx + sw * (litRight ? 0.48 : -0.48), sy + 1],
-          [sx + 0.5, sy + sh - 1],
-        ],
-        '#3E7A8F',
-      );
-      ctx.strokeStyle = 'rgba(176, 248, 255, 0.58)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(sx + sw * (litRight ? 0.36 : -0.36), sy + 2);
-      ctx.lineTo(sx + 0.5, sy + sh - 2);
-      ctx.stroke();
-    }
-
-    // 7. Four glowing beveled cyan triangular wall studs (WATER_WALL_STUDS)
-    for (let i = 0; i < WATER_WALL_STUDS.length; i++) {
-      const stud = WATER_WALL_STUDS[i];
-      const flash = Math.min(1, wc.studFlashMs[i] / 320);
-      const pulse = 0.72 + Math.sin(now * 0.006 + i * 1.4) * 0.28;
-      const s = stud.side;
-      ctx.save();
-      ctx.translate(stud.x, stud.y);
-
-      // Soft multi-pass aqua glow halo
-      ctx.fillStyle = `rgba(79, 232, 255, ${(0.22 + flash * 0.36) * pulse})`;
-      ctx.beginPath();
-      ctx.arc(s * 3, 0, 13 + flash * 5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = flash > 0.2 ? '#FFFFFF' : '#54ECFF';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.3;
-      ctx.beginPath();
-      ctx.moveTo(-s * 1, -13);
-      ctx.lineTo(s * 7.5, -5.5);
-      ctx.lineTo(s * 7.5, 5.5);
-      ctx.lineTo(-s * 1, 13);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#E0FEFF';
-      ctx.beginPath();
-      ctx.moveTo(s * 0.5, -7);
-      ctx.lineTo(s * 5.2, -3);
-      ctx.lineTo(s * 5.2, 3);
-      ctx.lineTo(s * 0.5, 7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 8. Two barnacle & coral-encrusted weathered stone side deflectors (exact physics lines)
-    for (const [idx, x1, y1, x2, y2] of [
-      [0, 18, 392, 42, 428],
-      [1, 342, 392, 318, 428],
-    ] as const) {
-      const flash = Math.min(1, wc.deflectorFlashMs[idx] / 340);
-      ctx.save();
-      ctx.lineCap = 'round';
-      if (flash > 0.05) {
-        ctx.strokeStyle = `rgba(84, 236, 255, ${0.46 * flash})`;
-        ctx.lineWidth = 17;
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 11.2;
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-      ctx.strokeStyle = flash > 0.2 ? '#7DF3FF' : '#5D6C75';
-      ctx.lineWidth = 7.0;
-      ctx.stroke();
-      ctx.strokeStyle = flash > 0.2 ? '#FFFFFF' : '#96A6AE';
-      ctx.lineWidth = 2.0;
-      ctx.stroke();
-
-      // Tiny mossy teal patch, coral bud & mini barnacle along the stone bar
-      const mx = (x1 + x2) * 0.5;
-      const my = (y1 + y2) * 0.5;
-      ctx.fillStyle = '#3C857A';
-      ctx.beginPath();
-      ctx.ellipse(mx, my - 1.2, 4.2, 2.2, idx === 0 ? 0.95 : -0.95, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#EB8E82';
-      ctx.beginPath();
-      ctx.arc(mx + (idx === 0 ? -3 : 3), my - 3.6, 2.0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#D9E4E8';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 0.7;
-      ctx.beginPath();
-      ctx.arc(mx + (idx === 0 ? 4 : -4), my + 2.8, 1.9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    ctx.restore();
-    void p;
+    // Top steel bulkhead bumper frame
+    ctx.fillStyle = '#0F253E';
+    ctx.fillRect(0, ARENA_TOP, ARENA_WIDTH, 10);
+    ctx.fillStyle = '#3EC4D4';
+    ctx.fillRect(0, ARENA_TOP + 9, ARENA_WIDTH, 2);
   }
 
   private drawWaterRubyPillars(
     ctx: CanvasRenderingContext2D,
     arena: BossArenaEngine,
-    p: NonNullable<BossArenaEngine['config']>['palette'],
+    _p: NonNullable<BossArenaEngine['config']>['palette'],
     now: number,
   ): void {
-    const outline = '#04121C';
-    const drawOct = (r: number): void => {
+    const drawHex = (r: number): void => {
       ctx.beginPath();
       for (let i = 0; i < 6; i++) {
         const a = -Math.PI / 2 + (i * Math.PI * 2) / 6;
-        const px = Math.cos(a) * r;
-        const py = Math.sin(a) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        const vx = Math.cos(a) * r;
+        const vy = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
       }
       ctx.closePath();
     };
 
-    for (const pil of arena.pillars) {
-      const scale = pil.recoilMs > 0 ? 1 + (pil.recoilMs / 180) * 0.16 : 1;
-      const isFlash = pil.flashMs > 0;
-      const surgeMs = pil.id === 'left' ? arena.waterCavern.leftRubyMs : arena.waterCavern.rightRubyMs;
-      const surge = Math.min(1, surgeMs / 580);
-      const pulse = 0.78 + Math.sin(now * 0.007 + (pil.id === 'left' ? 0 : 1.9)) * 0.22;
+    for (let i = 0; i < arena.pillars.length; i++) {
+      const pil = arena.pillars[i];
+      const hit = pil.flashMs > 0;
+      const r = hit ? pil.radius + 2 : pil.radius;
+      const pulse = 0.5 + 0.5 * Math.sin(now * 0.008 + i * 2.1);
 
       ctx.save();
-      ctx.translate(pil.x, pil.y);
-      ctx.scale(scale, scale);
+      ctx.translate(Math.round(pil.x), Math.round(pil.y));
 
-      // Multi-pass crimson ambient ruby halo (zero shadowBlur!)
-      ctx.fillStyle = isFlash
-        ? 'rgba(255, 214, 224, 0.42)'
-        : `rgba(255, 58, 92, ${(0.18 + surge * 0.22) * pulse})`;
+      // Floor energy aura
+      ctx.strokeStyle = hit ? '#FFFFFF' : '#3EC4D4';
+      ctx.globalAlpha = 0.25 + pulse * 0.25;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(0, 0, pil.radius + 11 + surge * 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = `rgba(255, 92, 122, ${(0.28 + surge * 0.25) * pulse})`;
-      ctx.beginPath();
-      ctx.arc(0, 0, pil.radius + 5, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dark carved reef socket bezel
-      ctx.fillStyle = '#122936';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.arc(0, 0, pil.radius + 1.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(0, 0, r + 5 + pulse * 2, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.globalAlpha = 1;
 
-      // Outer deep carmine faceted hexagon
-      const outerGrad = ctx.createRadialGradient(-4, -5, 1, 0, 0, 16);
-      outerGrad.addColorStop(0, isFlash ? '#FFFFFF' : '#FF8FA6');
-      outerGrad.addColorStop(0.5, isFlash ? '#FFD6E0' : '#E6264C');
-      outerGrad.addColorStop(1, '#8F0F2B');
-      ctx.fillStyle = outerGrad;
-      ctx.strokeStyle = outline;
+      // Dark outer hex casing
+      ctx.fillStyle = '#06111F';
+      drawHex(r + 2.5);
+      ctx.fill();
+
+      // Armored steel pylon body
+      ctx.fillStyle = hit ? '#FFFFFF' : '#1B3652';
+      drawHex(r);
+      ctx.fill();
+      ctx.strokeStyle = hit ? '#FFE066' : '#FF4D5E';
       ctx.lineWidth = 1.6;
-      drawOct(15.2);
-      ctx.fill();
       ctx.stroke();
 
-      // Individual bright/shaded internal ruby triangular facets
-      const innerR = 7.6;
-      const outerR = 14.5;
-      const facetCols = ['#FF9BB0', '#F03258', '#C41639', '#9E0E2D', '#D92145', '#FF6B8A'];
-      for (let i = 0; i < 6; i++) {
-        const a0 = -Math.PI / 2 + (i * Math.PI * 2) / 6;
-        const a1 = -Math.PI / 2 + ((i + 1) * Math.PI * 2) / 6;
-        ctx.fillStyle = isFlash ? '#FFF0F4' : facetCols[i];
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a0) * outerR, Math.sin(a0) * outerR);
-        ctx.lineTo(Math.cos(a1) * outerR, Math.sin(a1) * outerR);
-        ctx.lineTo(Math.cos(a1) * innerR, Math.sin(a1) * innerR);
-        ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 224, 232, 0.45)';
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
-      }
-
-      // Bright center table facet
-      ctx.fillStyle = isFlash ? '#FFFFFF' : '#FF5C7A';
-      drawOct(innerR);
+      // Pulsing firewall core
+      ctx.fillStyle = hit ? '#FFE066' : '#FF4D5E';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 236, 240, 0.68)';
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
-
-      // Animated crisp 4-point specular glint star
-      const glintScale = 0.8 + Math.sin(now * 0.006 + (pil.id === 'left' ? 0.5 : 2.6)) * 0.32 + surge * 0.45;
-      ctx.save();
-      ctx.translate(-3.2, -3.6);
-      ctx.scale(glintScale, glintScale);
       ctx.fillStyle = '#FFFFFF';
       ctx.beginPath();
-      ctx.moveTo(0, -4.8);
-      ctx.lineTo(1.2, -1.2);
-      ctx.lineTo(4.8, 0);
-      ctx.lineTo(1.2, 1.2);
-      ctx.lineTo(0, 4.8);
-      ctx.lineTo(-1.2, 1.2);
-      ctx.lineTo(-4.8, 0);
-      ctx.lineTo(-1.2, -1.2);
-      ctx.closePath();
+      ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
 
       ctx.restore();
     }
-    void p;
   }
 
   private drawWaterRelaunchGeyser(
     ctx: CanvasRenderingContext2D,
     arena: BossArenaEngine,
-    p: NonNullable<BossArenaEngine['config']>['palette'],
+    _p: NonNullable<BossArenaEngine['config']>['palette'],
     now: number,
   ): void {
     const active = arena.relaunchTimerMs > 0;
     const flare = Math.min(1, arena.waterCavern.geyserFlareMs / 460);
-    const pulse = active ? 0.9 : 0.42 + Math.sin(now * 0.0055) * 0.16;
+    const pulse = active ? 0.92 : 0.45 + Math.sin(now * 0.006) * 0.2;
+    const gx = 180;
+    const gy = 592;
 
     ctx.save();
-    ctx.translate(306, 514);
-    ctx.globalAlpha = Math.min(1, pulse + flare * 0.45);
-    ctx.strokeStyle = '#54ECFF';
-    ctx.lineWidth = active || flare > 0.15 ? 2.5 : 1.5;
+    ctx.translate(gx, gy);
+
+    // Concentric EMP launch pad rings
+    ctx.strokeStyle = active ? '#FFE066' : '#3EC4D4';
+    ctx.globalAlpha = pulse * 0.8;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, 0, active ? 14 : 11 + flare * 3, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 26 + flare * 10, 10 + flare * 4, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(182, 248, 255, 0.55)';
-    ctx.lineWidth = 1.1;
+    ctx.fillStyle = '#0D263E';
+    ctx.globalAlpha = 0.9;
     ctx.beginPath();
-    ctx.arc(0, 0, 7, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.ellipse(0, 0, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Subtle rising micro-bubble vent cue
-    for (let i = 0; i < 3; i++) {
-      const t = (now * 0.0014 + i * 0.33) % 1;
-      const bx = Math.sin(t * 5 + i) * 4;
-      const by = -t * 18;
-      ctx.globalAlpha = (1 - t) * (active ? 0.85 : 0.4);
-      ctx.strokeStyle = '#B5F8FF';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.arc(bx, by, 1.3 + t * 1.1, 0, Math.PI * 2);
-      ctx.stroke();
+    // Vertical EMP pulse beam while relaunching
+    if (active || flare > 0.05) {
+      ctx.fillStyle = active ? 'rgba(62, 196, 212, 0.34)' : 'rgba(62, 196, 212, 0.16)';
+      ctx.fillRect(-10, -76, 20, 76);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.globalAlpha = 0.5 + flare * 0.4;
+      ctx.fillRect(-2, -68, 4, 68);
     }
+
+    ctx.globalAlpha = 1;
     ctx.restore();
-    void p;
   }
 
   private drawWaterCavernFX(
@@ -3167,89 +2506,26 @@ export class BossArenaRenderer {
     arena: BossArenaEngine,
     now: number,
   ): void {
-    // 1. Dynamic wake, burst, and seafloor silt bubbles
-    for (const bub of arena.waterBubbles) {
+    // 1. Floating square digital packet motes (replaces silt bubbles)
+    for (let i = 0; i < arena.waterBubbles.length; i++) {
+      const bub = arena.waterBubbles[i];
       const frac = Math.max(0, Math.min(1, bub.lifeMs / bub.maxLifeMs));
+      const sz = Math.max(1.5, bub.radius * 1.15);
       ctx.save();
-      if (bub.kind === 'silt') {
-        ctx.globalAlpha = frac * 0.36;
-        ctx.fillStyle = '#5FA0B0';
-        ctx.beginPath();
-        ctx.arc(bub.x, bub.y, bub.radius * (1.25 - frac * 0.35), 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.globalAlpha = frac * (bub.kind === 'wake' ? 0.72 : 0.88);
-        ctx.fillStyle = 'rgba(162, 248, 255, 0.2)';
-        ctx.strokeStyle = '#C8FDFF';
-        ctx.lineWidth = bub.kind === 'wake' ? 0.9 : 1.1;
-        ctx.beginPath();
-        ctx.arc(bub.x, bub.y, bub.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(
-          bub.x - bub.radius * 0.45,
-          bub.y - bub.radius * 0.45,
-          Math.max(0.8, bub.radius * 0.36),
-          Math.max(0.8, bub.radius * 0.36),
-        );
-      }
+      ctx.globalAlpha = frac * 0.7;
+      ctx.fillStyle = i % 3 === 0 ? '#FFE066' : '#3EC4D4';
+      ctx.fillRect(Math.round(bub.x - sz * 0.5), Math.round(bub.y - sz * 0.5), sz, sz);
       ctx.restore();
     }
 
-    // 2. Curved hydro-bubble jet streams
-    for (const st of arena.waterStreams) {
-      const frac = Math.max(0, Math.min(1, st.lifeMs / st.maxLifeMs));
-      const dx = st.x2 - st.x1;
-      const dy = st.y2 - st.y1;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
-      const cx = (st.x1 + st.x2) * 0.5 + nx * st.arch;
-      const cy = (st.y1 + st.y2) * 0.5 + ny * st.arch;
-
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.globalAlpha = frac * 0.45;
-      ctx.strokeStyle = st.color;
-      ctx.lineWidth = st.width * 2.5;
-      ctx.beginPath();
-      ctx.moveTo(st.x1, st.y1);
-      ctx.quadraticCurveTo(cx, cy, st.x2, st.y2);
-      ctx.stroke();
-
-      ctx.globalAlpha = frac * 0.95;
-      ctx.strokeStyle = st.coreColor;
-      ctx.lineWidth = Math.max(1.0, st.width * 0.65);
-      ctx.stroke();
-
-      // Animated traveling bubble beads along stream curve
-      for (let b = 0; b < 3; b++) {
-        const t = ((now * 0.004 + b * 0.33 + st.seed * 0.01) % 1);
-        const omt = 1 - t;
-        const bx = omt * omt * st.x1 + 2 * omt * t * cx + t * t * st.x2;
-        const by = omt * omt * st.y1 + 2 * omt * t * cy + t * t * st.y2;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(bx, by, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
+    // 2. Subtle horizontal cyber-telemetry scanlines
+    ctx.save();
+    ctx.fillStyle = 'rgba(62, 196, 212, 0.045)';
+    const shift = Math.floor(now * 0.03) % 10;
+    for (let y = ARENA_TOP + shift; y < ARENA_HEIGHT; y += 10) {
+      ctx.fillRect(18, y, ARENA_WIDTH - 36, 1);
     }
-
-    // 3. Expanding underwater pressure ripple rings
-    for (const rg of arena.waterRings) {
-      const progress = 1 - Math.max(0, Math.min(1, rg.lifeMs / rg.maxLifeMs));
-      const r = rg.startR + (rg.maxR - rg.startR) * progress;
-      ctx.save();
-      ctx.globalAlpha = (1 - progress) * 0.85;
-      ctx.strokeStyle = rg.color;
-      ctx.lineWidth = (1 - progress) * 2.6 + 0.8;
-      ctx.beginPath();
-      ctx.arc(rg.x, rg.y, r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
+    ctx.restore();
   }
 
   private drawCavernWalls(
@@ -3414,14 +2690,19 @@ export class BossArenaRenderer {
         ctx.restore();
       }
 
-      // Orbiting white-cyan foam beads
+      // Orbiting cyan/gold data packets (table1) or foam beads
       for (let b = 0; b < 5; b++) {
         const ang = now * (0.007 + (b % 2) * 0.003) * wp.spinSign + (b * Math.PI * 2) / 5;
         const br = 12 + b * 6.8;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath();
-        ctx.arc(Math.cos(ang) * br, Math.sin(ang) * br, 1.4 + (b % 2) * 0.5, 0, Math.PI * 2);
-        ctx.fill();
+        if (arena.config?.tableId === 'table1') {
+          ctx.fillStyle = b % 2 === 0 ? '#3EC4D4' : '#FFE066';
+          ctx.fillRect(Math.cos(ang) * br - 2, Math.sin(ang) * br - 2, 4, 4);
+        } else {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * br, Math.sin(ang) * br, 1.4 + (b % 2) * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       ctx.restore();
@@ -3775,82 +3056,106 @@ export class BossArenaRenderer {
   private drawAbyssalBoss1Core(
     ctx: CanvasRenderingContext2D,
     arena: BossArenaEngine,
-    p: NonNullable<BossArenaEngine['config']>['palette'],
+    _p: NonNullable<BossArenaEngine['config']>['palette'],
     now: number,
   ): void {
+    // Upgraded 16-bit APT29 Cozy Bear C2 Server Boss
     const boss = arena.boss;
     const bx = Math.round(boss.x);
     const by = Math.round(boss.y + Math.sin(now * 0.0055) * 2.5);
     const r = boss.radius;
     const hit = boss.flashMs > 0;
     const enraged = boss.enraged;
-    const clawShift = Math.sin(now * 0.009) * 3;
+    const shift = Math.sin(now * 0.009) * 3;
 
     ctx.save();
     ctx.translate(bx, by);
-    // Floor shadow
-    ctx.fillStyle = 'rgba(2, 10, 18, 0.48)';
+
+    // Grounded mainframe shadow
+    ctx.fillStyle = 'rgba(2, 8, 16, 0.58)';
     ctx.beginPath();
-    ctx.ellipse(0, r * 0.88, r * 1.05, 8, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, r * 0.92, r * 1.15, 9, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Twin armored side bumper shields
+    // Tethered cyber data-conduit cables linking side shield turrets
     for (const side of [-1, 1]) {
-      const sx = side * (r + 12);
-      ctx.fillStyle = '#041422';
+      const sx = side * (r + 14);
+      const sy = -4 + shift * side;
+      ctx.strokeStyle = enraged ? '#FF4D5E' : '#3EC4D4';
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(sx, -4 + clawShift * side, 15, 0, Math.PI * 2);
+      ctx.moveTo(side * (r * 0.65), 0);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+
+      // Side hex firewall shield turret node
+      ctx.fillStyle = '#06111F';
+      ctx.beginPath();
+      ctx.arc(sx, sy, 15, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = hit ? '#FFFFFF' : enraged ? '#FF5B3A' : '#FF3B5C';
+      ctx.fillStyle = hit ? '#FFFFFF' : enraged ? '#FF4D5E' : '#1E3C5C';
       ctx.beginPath();
-      ctx.arc(sx, -4 + clawShift * side, 12, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#E0FEFF';
-      ctx.fillRect(sx - 4, -7 + clawShift * side, 8, 6);
+      ctx.strokeStyle = enraged ? '#FFE066' : '#3EC4D4';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = enraged ? '#FFE066' : '#FF4D5E';
+      ctx.fillRect(sx - 4, sy - 3, 8, 6);
     }
 
-    // Main octagonal boss chassis
-    ctx.fillStyle = '#041422';
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = Math.PI / 8 + (i * Math.PI * 2) / 8;
-      const vx = Math.cos(a) * (r + 3);
-      const vy = Math.sin(a) * (r + 3);
-      if (i === 0) ctx.moveTo(vx, vy);
-      else ctx.lineTo(vx, vy);
-    }
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = hit ? '#FFFFFF' : enraged ? '#FF5B4D' : '#2B8EB8';
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = Math.PI / 8 + (i * Math.PI * 2) / 8;
-      const vx = Math.cos(a) * (r - 1);
-      const vy = Math.sin(a) * (r - 1);
-      if (i === 0) ctx.moveTo(vx, vy);
-      else ctx.lineTo(vx, vy);
-    }
-    ctx.closePath();
-    ctx.fill();
-
-    // Inner core dome + optic
-    ctx.fillStyle = p.wallDark;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = hit ? '#FFFFFF' : enraged ? '#FFE066' : p.crystalGlow;
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (boss.guardActive) {
-      ctx.strokeStyle = p.crystalGlow;
-      ctx.lineWidth = 3;
+    // Rotating outer firewall shield segments
+    ctx.save();
+    ctx.rotate(now * (enraged ? 0.005 : 0.0028));
+    ctx.strokeStyle = boss.guardActive ? '#FFE066' : enraged ? '#FF4D5E' : '#3EC4D4';
+    ctx.lineWidth = boss.guardActive ? 3.5 : 2.2;
+    for (let i = 0; i < 4; i++) {
+      const a0 = (i * Math.PI) / 2 + 0.18;
       ctx.beginPath();
-      ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+      ctx.arc(0, 0, r + 9, a0, a0 + Math.PI * 0.32);
       ctx.stroke();
     }
+    ctx.restore();
+
+    // Main hex-armored crimson/navy APT29 C2 Core Chassis
+    ctx.fillStyle = '#040C17';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 8 + (i * Math.PI * 2) / 8;
+      const vx = Math.cos(a) * (r + 3.5);
+      const vy = Math.sin(a) * (r + 3.5);
+      if (i === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = hit ? '#FFFFFF' : enraged ? '#4A1826' : '#152B44';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = Math.PI / 8 + (i * Math.PI * 2) / 8;
+      const vx = Math.cos(a) * r;
+      const vy = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = enraged ? '#FF4D5E' : '#3EC4D4';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+
+    // Glowing crimson optical matrix core
+    ctx.fillStyle = '#060F1A';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = hit ? '#FFFFFF' : '#FF4D5E';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = enraged ? '#FFE066' : '#FFFFFF';
+    ctx.fillRect(-r * 0.22, -2.5, r * 0.44, 5);
     ctx.restore();
   }
 
