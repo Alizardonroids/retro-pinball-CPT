@@ -20,10 +20,10 @@ export interface MusicTrackSpec {
 }
 
 export const MUSIC_TRACK_CATALOG: readonly MusicTrackSpec[] = [
-  { id: 't1Track1', name: 'TRACK 1-1', requiredLevel: 0, subtitle: 'Ambient harp groove' },
-  { id: 't1Track2', name: 'TRACK 1-2', requiredLevel: 1, subtitle: 'Warm lo-fi keys & soft beat' },
-  { id: 't1Track3', name: 'TRACK 1-3', requiredLevel: 2, subtitle: 'Beatless dreamy synth pads' },
-  { id: 't1Track4', name: 'TRACK 1-4', requiredLevel: 3, subtitle: 'Late-night jazzy lo-fi groove' },
+  { id: 't1Track1', name: 'SIGNAL HORIZON', requiredLevel: 0, subtitle: 'Lo-Fi 4/4 telemetry electronica' },
+  { id: 't1Track2', name: 'NEBULA TELEMETRY', requiredLevel: 1, subtitle: 'Retro-futuristic starry synth drift' },
+  { id: 't1Track3', name: 'BEACON RUNNER', requiredLevel: 2, subtitle: '80s cinema synth & octave bass' },
+  { id: 't1Track4', name: 'PACKET NIGHTS', requiredLevel: 3, subtitle: 'Lo-Fi house & retro-arcade fusion' },
 ];
 
 export interface PermanentModSpec {
@@ -89,7 +89,7 @@ export const PERMANENT_MOD_CATALOG: readonly PermanentModSpec[] = [
     maxLevel: 3,
     costs: [1500, 3000, 5000],
     levelLabels: ['1 TRK', '2 TRKS', '3 TRKS', '4 TRKS'],
-    description: 'Unlocks chill lo-fi soundtrack tracks (Sound Mixer)',
+    description: 'Unlocks VHS lo-fi synthwave & electronica tracks (Sound Mixer)',
   },
   {
     id: 'creditMultiplier',

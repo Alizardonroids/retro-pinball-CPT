@@ -1,4 +1,11 @@
-import { jitterGain } from './LofiArrangement';
+import {
+  jitterGain,
+  type FourOnFloorKickPunch,
+  type GatedSnareStyle,
+  type SynthArpTimbre,
+  type SynthBassStyle,
+  type SynthLeadTimbre,
+} from './LofiArrangement';
 
 export type BossMusicMode = 'main' | 'cave';
 
@@ -39,19 +46,66 @@ export interface BossMusicVoices {
   playHat: (delaySec?: number, gainScale?: number) => void;
   playBrush: (delaySec?: number, gainLevel?: number) => void;
   playVinylCrackle: (gainScale?: number) => void;
+  playSynthPad?: (
+    freqs: readonly number[],
+    durationSec: number,
+    peakGainPerNote: number,
+    delaySec?: number,
+    cutoffHz?: number,
+  ) => void;
+  playSynthBrass?: (
+    freqs: readonly number[],
+    durationSec: number,
+    peakGainPerNote: number,
+    delaySec?: number,
+    cutoffHz?: number,
+  ) => void;
+  playSynthBass?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    style?: SynthBassStyle,
+  ) => void;
+  playSynthArp?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    timbre?: SynthArpTimbre,
+  ) => void;
+  playSynthLead?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    timbre?: SynthLeadTimbre,
+  ) => void;
+  playFourOnFloorKick?: (
+    delaySec?: number,
+    gainScale?: number,
+    punch?: FourOnFloorKickPunch,
+  ) => void;
+  playGatedSnare?: (delaySec?: number, gainScale?: number, style?: GatedSnareStyle) => void;
+  playSynthHat?: (delaySec?: number, gainScale?: number, open?: boolean) => void;
 }
 
 export function getBossMusicStepIntervalMs(mode: BossMusicMode, enraged: boolean): number {
   if (mode === 'cave') {
-    // ~94.9 BPM brooding subterranean boom-bap -> ~105.6 BPM Enraged
-    return enraged ? 142 : 158;
+    // ~110 BPM subterranean cyber-synth -> ~121 BPM enraged
+    return enraged ? 124 : 136;
   }
-  // ~97.4 BPM driving dusty boom-bap -> ~108.7 BPM Enraged
-  return enraged ? 138 : 154;
+  // ~114 BPM 80s dark-synth boss outrun -> ~125 BPM enraged
+  return enraged ? 120 : 132;
 }
 
-// Frequency table helpers (equal temperament Hz)
 const N = {
+  C2: 65.41,
+  D2: 73.42,
+  Eb2: 77.78,
   F2: 87.31,
   G2: 98.0,
   Ab2: 103.83,
@@ -64,491 +118,230 @@ const N = {
   Eb3: 155.56,
   E3: 164.81,
   F3: 174.61,
-  Fs3: 185.0,
   G3: 196.0,
   Ab3: 207.65,
   A3: 220.0,
   Bb3: 233.08,
   B3: 246.94,
   C4: 261.63,
-  Cs4: 277.18,
   D4: 293.66,
   Eb4: 311.13,
   E4: 329.63,
   F4: 349.23,
-  Fs4: 369.99,
   G4: 392.0,
   Ab4: 415.3,
   A4: 440.0,
   Bb4: 466.16,
   B4: 493.88,
   C5: 523.25,
-  Cs5: 554.37,
   D5: 587.33,
   Eb5: 622.25,
   E5: 659.25,
   F5: 698.46,
-  Fs5: 739.99,
   G5: 783.99,
   Ab5: 830.61,
   A5: 880.0,
   Bb5: 932.33,
-  B5: 987.77,
   C6: 1046.5,
-  D6: 1174.66,
-  Eb6: 1244.51,
-  F6: 1396.91,
-  G6: 1567.98,
 } as const;
 
+// Main Boss — 80s Dark-Synth / Boss Outrun (Cm / Eb)
+const MAIN_CHORDS: readonly (readonly (readonly number[])[])[] = [
+  [
+    [N.C3, N.Eb3, N.G3, N.D4],
+    [N.Ab2, N.Eb3, N.G3, N.C4],
+    [N.Bb2, N.F3, N.G3, N.D4],
+    [N.G2, N.D3, N.F3, N.B3],
+  ],
+  [
+    [N.Eb3, N.G3, N.Bb3, N.D4],
+    [N.F3, N.Ab3, N.C4, N.Eb4],
+    [N.Ab2, N.C3, N.Eb3, N.G3],
+    [N.G2, N.D3, N.F3, N.B3],
+  ],
+  [
+    [N.F3, N.Ab3, N.C4, N.G4],
+    [N.C3, N.Eb3, N.G3, N.Bb3],
+    [N.Ab2, N.Eb3, N.G3, N.C4],
+    [N.G2, N.D3, N.G3, N.B3],
+  ],
+  [
+    [N.C3, N.Eb3, N.G3, N.Bb3],
+    [N.Ab2, N.C3, N.Eb3, N.G3],
+    [N.F3, N.Ab3, N.C4, N.Eb4],
+    [N.G2, N.D3, N.F3, N.B3],
+  ],
+];
+const MAIN_ROOTS: readonly (readonly number[])[] = [
+  [N.C2, N.Ab2, N.Bb2, N.G2],
+  [N.Eb2, N.F2, N.Ab2, N.G2],
+  [N.F2, N.C2, N.Ab2, N.G2],
+  [N.C2, N.Ab2, N.F2, N.G2],
+];
+const MAIN_LEADS: readonly Record<number, number>[] = [
+  { 0: N.C5, 4: N.Eb5, 8: N.G5, 12: N.F5, 16: N.Eb5, 22: N.D5, 26: N.C5, 32: N.Bb4, 36: N.D5, 40: N.F5, 44: N.G5, 48: N.G5, 52: N.F5, 56: N.D5, 60: N.B4 },
+  { 0: N.G5, 4: N.F5, 8: N.Eb5, 12: N.G5, 16: N.Ab5, 20: N.G5, 24: N.F5, 28: N.Eb5, 32: N.G5, 36: N.Eb5, 40: N.C5, 44: N.Eb5, 48: N.D5, 54: N.F5, 60: N.G5 },
+  { 0: N.Ab5, 6: N.G5, 12: N.F5, 16: N.G5, 22: N.Eb5, 28: N.C5, 32: N.Eb5, 38: N.G5, 44: N.Ab5, 48: N.G5, 54: N.F5, 60: N.D5 },
+  { 0: N.C6, 4: N.Bb5, 8: N.G5, 12: N.Eb5, 16: N.G5, 20: N.Ab5, 24: N.Bb5, 28: N.C6, 32: N.Ab5, 36: N.G5, 40: N.F5, 44: N.Eb5, 48: N.D5, 54: N.F5, 58: N.G5, 62: N.B4 },
+];
+
+// Cave Boss — Subterranean Cyber-Synth (D Phrygian)
+const CAVE_CHORDS: readonly (readonly (readonly number[])[])[] = [
+  [
+    [N.D3, N.F3, N.A3, N.C4],
+    [N.Eb3, N.G3, N.Bb3, N.D4],
+    [N.D3, N.F3, N.A3, N.C4],
+    [N.C3, N.Eb3, N.G3, N.Bb3],
+  ],
+  [
+    [N.Bb2, N.F3, N.A3, N.D4],
+    [N.A2, N.E3, N.G3, N.Cs3 * 2],
+    [N.Eb3, N.G3, N.Bb3, N.D4],
+    [N.D3, N.F3, N.A3, N.Eb4],
+  ],
+  [
+    [N.G2, N.D3, N.F3, N.Bb3],
+    [N.Eb3, N.G3, N.Bb3, N.D4],
+    [N.F3, N.A3, N.C4, N.E4],
+    [N.A2, N.E3, N.G3, N.Bb3],
+  ],
+  [
+    [N.D3, N.F3, N.A3, N.Eb4],
+    [N.Eb3, N.G3, N.Bb3, N.D4],
+    [N.C3, N.Eb3, N.G3, N.Bb3],
+    [N.A2, N.Cs3 * 2, N.E3, N.G3],
+  ],
+];
+const CAVE_ROOTS: readonly (readonly number[])[] = [
+  [N.D2, N.Eb2, N.D2, N.C2],
+  [N.Bb2, N.A2, N.Eb2, N.D2],
+  [N.G2, N.Eb2, N.F2, N.A2],
+  [N.D2, N.Eb2, N.C2, N.A2],
+];
+const CAVE_LEADS: readonly Record<number, number>[] = [
+  { 0: N.D5, 6: N.Eb5, 12: N.F5, 16: N.Eb5, 22: N.D5, 28: N.A4, 32: N.D5, 38: N.F5, 44: N.G5, 48: N.F5, 54: N.Eb5, 60: N.D5 },
+  { 0: N.F5, 4: N.G5, 8: N.A5, 14: N.F5, 16: N.E5, 22: N.G5, 28: N.F5, 32: N.Eb5, 38: N.D5, 44: N.C5, 48: N.D5, 56: N.Eb5, 60: N.F5 },
+  { 0: N.G5, 8: N.F5, 16: N.Eb5, 24: N.D5, 32: N.F5, 40: N.G5, 48: N.A5, 56: N.G5, 60: N.Eb5 },
+  { 0: N.A5, 4: N.G5, 8: N.F5, 12: N.Eb5, 16: N.G5, 20: N.F5, 24: N.Eb5, 28: N.D5, 32: N.Eb5, 36: N.F5, 40: N.G5, 44: N.A5, 48: N.F5, 54: N.Eb5, 60: N.D5 },
+];
+
 /**
- * 128-step (4 sections x 32 steps) dusty boom-bap Lo-Fi boss music engine.
- * Sections cycle: 0 = A (Groove) -> 1 = B (Lift/Counter) -> 2 = Bridge (Pad Breakdown) -> 3 = Climax (Finale).
+ * 256-step (4 sections x 64 steps, 16th-note resolution) Boss Dark-Synth & Cyber-Synth soundtrack.
  */
 export function tickBossMusicStep(
   mode: BossMusicMode,
   stepRaw: number,
   enraged: boolean,
-  voices: BossMusicVoices,
-): void {
-  const step128 = ((stepRaw % 128) + 128) % 128;
-  const section = Math.floor(step128 / 32) as 0 | 1 | 2 | 3;
-  const s = step128 % 32;
-  const pass = Math.floor(stepRaw / 128) % 2;
-
-  // Tighter boom-bap swing + slow filter breath + Enraged filter opening
-  const swingSec = s % 2 === 1 ? ((enraged ? 9 : 12) + (Math.random() - 0.5) * 3.5) / 1000 : 0;
-  const breathHz = Math.round(Math.sin((step128 / 64) * Math.PI * 2) * 85) + (enraged ? 210 : 0);
-
-  if (s === 0 || s === 16) {
-    voices.playVinylCrackle(0.72);
-  }
-
-  if (mode === 'cave') {
-    tickCaveBossStep(section, s, pass, enraged, swingSec, breathHz, voices);
-  } else {
-    tickMainBossStep(section, s, pass, enraged, swingSec, breathHz, voices);
-  }
-}
-
-/**
- * MAIN-TABLE BOSS: "Dusty Table Showdown" (C minor / Eb major, 128 steps ~19.7s / ~17.7s Enraged).
- */
-function tickMainBossStep(
-  section: 0 | 1 | 2 | 3,
-  s: number,
-  pass: number,
-  enraged: boolean,
-  swingSec: number,
-  breathHz: number,
   v: BossMusicVoices,
 ): void {
-  const bassBoost = enraged ? 1.08 : 1;
+  const step256 = ((stepRaw % 256) + 256) % 256;
+  const section = Math.floor(step256 / 64) as 0 | 1 | 2 | 3;
+  const phraseStep = step256 % 64;
+  const bar = Math.floor(phraseStep / 16);
+  const barStep = phraseStep % 16;
+  const isBarStart = barStep === 0;
+  const isBeat = barStep % 4 === 0;
+  const isOffBeat = barStep % 4 === 2;
+  const isBridge = section === 2;
+  const isFillBar = bar === 3;
 
-  if (section === 0) {
-    // Section A: Moody Cm9 -> Bb13 -> Abmaj9 -> G7alt dusty boom-bap
-    const chords: Record<number, readonly number[]> = {
-      0: [N.C4, N.Eb4, N.G4, N.D5],   // Cm9
-      8: [N.Bb3, N.D4, N.G4, N.Ab4],  // Bb13
-      16: [N.Ab3, N.C4, N.Eb4, N.Bb4],// Abmaj9
-      24: [N.G3, N.B3, N.Eb4, N.F4],  // G7alt
-    };
-    const bass: Record<number, number> = {
-      0: N.C3, 3: N.G2, 6: N.Eb3,
-      8: N.Bb2, 11: N.F2, 14: N.D3,
-      16: N.Ab2, 19: N.Eb3, 22: N.C3,
-      24: N.G2, 27: N.D3, 28: N.G2, 30: N.B2,
-    };
-    const lead = [
-      N.C5, 0, N.Eb5, N.D5, N.C5, 0, N.G5, 0,
-      N.F5, 0, N.Eb5, N.D5, N.C5, N.D5, N.Bb4, 0,
-      N.C5, 0, N.Eb5, N.F5, N.G5, 0, N.Bb5, N.G5,
-      N.G5, N.F5, N.Eb5, N.D5, N.D5, 0, N.B4, 0,
-    ];
-    if (chords[s]) {
-      v.playChord(chords[s], 0.78, 0.021, 0, 920 + breathHz);
-    }
-    if (bass[s]) {
-      v.playVoice('sine', bass[s], 0.34, jitterGain(0.076) * bassBoost, s % 2 === 1 ? swingSec : 0, 250, false);
-    }
-    const l = lead[s];
-    if (l > 0) {
-      v.playLead(l, 0.25, jitterGain(0.036), swingSec, 1220 + breathHz, 'keys');
-      if (pass === 1 && (s === 6 || s === 22)) {
-        v.playVoice('sine', l * 2, 0.2, 0.017, swingSec + 0.012, 1650, true);
-      }
-      if (enraged && (s === 0 || s === 16 || s === 24)) {
-        v.playVoice('sine', l * 2, 0.16, 0.015, swingSec + 0.008, 1750, true);
-      }
-    }
-    if (s % 4 === 0 || s === 14 || s === 30) {
-      v.playKick(s % 2 === 1 ? swingSec : 0, s === 14 || s === 30 ? 0.8 : enraged ? 1.06 : 0.96);
-    }
-    if (s % 8 === 4) {
-      v.playSnare(0, enraged ? 1.0 : 0.9);
-    } else if (s % 2 === 1) {
-      v.playHat(swingSec, enraged ? 0.92 : 0.78);
-    }
-    if (enraged && (s === 2 || s === 10 || s === 18 || s === 26)) {
-      v.playBrush(0.008, jitterGain(0.013));
-    }
-    return;
+  const isCave = mode === 'cave';
+  const chord = (isCave ? CAVE_CHORDS : MAIN_CHORDS)[section][bar];
+  const root = (isCave ? CAVE_ROOTS : MAIN_ROOTS)[section][bar];
+  const enragedLift = enraged ? 280 : 0;
+  const filterOffset = (isCave ? -160 : 40) + (section === 3 ? 200 : isBridge ? -120 : 0) + enragedLift;
+  const swingDelaySec = barStep % 2 === 1 ? (enraged ? 0.002 : 0.004) : 0;
+  const sidechain = !isBridge && isBeat ? 0.72 : 1.0;
+
+  if (barStep === 0 && (bar === 0 || isBridge)) {
+    v.playVinylCrackle(enraged ? 0.6 : 0.8);
   }
 
-  if (section === 1) {
-    // Section B: Ebmaj9 -> Bb13 -> Fm9 -> G7#5 lift with warm echoed Rhodes arpeggio
-    const chords: Record<number, readonly number[]> = {
-      0: [N.Eb4, N.G4, N.Bb4, N.F5],
-      8: [N.Bb3, N.D4, N.G4, N.Ab4],
-      16: [N.F3, N.Ab3, N.C4, N.G4],
-      24: [N.G3, N.B3, N.Eb4, N.F4],
-    };
-    const bass: Record<number, number> = {
-      0: N.Eb3, 3: N.Bb2, 6: N.G2,
-      8: N.Bb2, 11: N.F2, 14: N.D3,
-      16: N.F2, 19: N.C3, 22: N.Ab2,
-      24: N.G2, 27: N.D3, 28: N.G2, 30: N.D3,
-    };
-    const lead = [
-      N.G5, 0, N.Ab5, N.G5, N.Eb5, 0, N.Bb5, 0,
-      N.F5, 0, N.D5, N.Eb5, N.F5, 0, N.D5, 0,
-      N.Ab5, 0, N.G5, N.F5, N.C5, 0, N.F5, N.Eb5,
-      N.D5, 0, N.G5, N.F5, N.D5, 0, N.B4, 0,
-    ];
-    const arp = [
-      N.Bb4, N.Eb5, N.G5, N.Eb5, N.Bb4, N.Eb5, N.G5, N.Eb5,
-      N.F4, N.Bb4, N.D5, N.Bb4, N.F4, N.Bb4, N.D5, N.Bb4,
-      N.Ab4, N.C5, N.F5, N.C5, N.Ab4, N.C5, N.F5, N.C5,
-      N.G4, N.B4, N.D5, N.B4, N.G4, N.B4, N.D5, N.G5,
-    ];
-    if (chords[s]) {
-      v.playChord(chords[s], 0.78, 0.021, 0, 980 + breathHz);
+  // Dramatic synth brass stabs / cavernous pads
+  if (isBarStart) {
+    if (isCave || isBridge) {
+      if (v.playSynthPad) v.playSynthPad(chord, 2.0, 0.024 * sidechain, 0, 1140 + filterOffset);
+      else v.playPad(chord, 2.0, 0.024, 0, 960 + filterOffset);
     }
-    if (bass[s]) {
-      v.playVoice('sine', bass[s], 0.34, jitterGain(0.075) * bassBoost, s % 2 === 1 ? swingSec : 0, 255, false);
+    if (!isBridge || enraged) {
+      if (v.playSynthBrass) v.playSynthBrass(chord, 0.54, 0.022 * sidechain, 0, 1600 + filterOffset);
+      else v.playChord(chord, 0.54, 0.022, 0, 1200 + filterOffset);
     }
-    const l = lead[s];
-    if (l > 0) {
-      v.playLead(l, 0.25, jitterGain(0.036), swingSec, 1260 + breathHz, 'keys');
-    }
-    if (s % 4 === 1 || s % 4 === 3) {
-      const a = arp[s] * (enraged && s % 8 === 7 ? 2 : 1);
-      v.playVoice('triangle', a, 0.2, jitterGain(enraged ? 0.024 : 0.02), swingSec, 1140 + breathHz, true);
-    }
-    if (s % 4 === 0 || s === 6 || s === 22) {
-      v.playKick(s % 2 === 1 ? swingSec : 0, s === 6 || s === 22 ? 0.8 : enraged ? 1.06 : 0.96);
-    }
-    if (s % 8 === 4 || s >= 29) {
-      v.playSnare(s % 2 === 1 ? swingSec : 0, s >= 29 ? 0.7 + (s - 29) * 0.14 : enraged ? 1.0 : 0.92);
-    } else if (s % 2 === 1) {
-      v.playHat(swingSec, enraged ? 0.92 : 0.8);
-    }
-    if (enraged && s % 4 === 2) {
-      v.playBrush(0.008, jitterGain(0.013));
-    }
-    return;
+  } else if ((barStep === 6 || (enraged && barStep === 12)) && !isBridge) {
+    if (v.playSynthBrass) v.playSynthBrass(chord, 0.22, 0.016, swingDelaySec, 1680 + filterOffset);
+    else v.playChord(chord, 0.22, 0.016, swingDelaySec, 1260 + filterOffset);
   }
 
-  if (section === 2) {
-    // Bridge: Lush half-time Lo-Fi pad breakdown (Abmaj9 -> Gm11 -> Fm9 -> G9sus4 -> G7alt)
-    const pads: Record<number, readonly number[]> = {
-      0: [N.Ab3, N.C4, N.Eb4, N.Bb4],
-      8: [N.G3, N.Bb3, N.C4, N.F4],
-      16: [N.F3, N.Ab3, N.C4, N.G4],
-      24: [N.G3, N.C4, N.D4, N.F4],
-      28: [N.G3, N.B3, N.Eb4, N.F4],
-    };
-    const bass: Record<number, number> = {
-      0: N.Ab2, 6: N.Eb3,
-      8: N.G2, 14: N.D3,
-      16: N.F2, 22: N.C3,
-      24: N.G2, 28: N.G2, 30: N.B2,
-    };
-    const motif = [
-      0, 0, N.G5, 0, N.Eb5, 0, N.C5, 0,
-      0, 0, N.F5, 0, N.D5, 0, N.Bb4, 0,
-      0, 0, N.Eb5, 0, N.C5, 0, N.Ab4, 0,
-      N.D5, 0, N.Eb5, 0, N.F5, 0, N.G5, 0,
-    ];
-    if (pads[s]) {
-      v.playPad(pads[s], s >= 24 ? 0.7 : 1.4, 0.022, 0, 820 + breathHz);
+  // Relentless 16th octave bass (or menacing Reese pulse in cave bridge)
+  if (!isBridge || barStep % 2 === 0 || enraged) {
+    const bassStyle: SynthBassStyle = isCave && isBridge && !enraged ? 'reese' : 'octave';
+    const oct = bassStyle === 'reese' ? 1 : barStep % 2 === 1 ? 2 : 1;
+    const bassGain = jitterGain(enraged ? 0.064 : 0.058) * sidechain;
+    if (v.playSynthBass) {
+      v.playSynthBass(
+        root * oct,
+        bassStyle === 'reese' ? 0.45 : enraged ? 0.11 : 0.13,
+        bassGain,
+        swingDelaySec,
+        (isCave ? 640 : 740) + filterOffset * 0.5,
+        bassStyle,
+      );
+    } else {
+      v.playVoice('triangle', root * oct, 0.14, bassGain, swingDelaySec, 360, false);
     }
-    if (bass[s]) {
-      v.playVoice('sine', bass[s], 0.42, jitterGain(0.074) * bassBoost, 0, 240, false);
-    }
-    if (motif[s] > 0) {
-      const freq = pass === 1 && s >= 24 ? motif[s] * 1.5 : motif[s];
-      v.playLead(freq, 0.34, jitterGain(0.032), swingSec, 1140 + breathHz, 'flute');
-    }
-    if (s === 0 || s === 8 || s === 16 || s === 24) v.playKick(0, 0.96);
-    if (s === 4 || s === 12 || s === 20) v.playBrush(0, jitterGain(0.017));
-    if (s >= 28) {
-      v.playSnare(s % 2 === 1 ? swingSec : 0, 0.58 + (s - 28) * 0.14);
-    } else if (s % 4 === 2) {
-      v.playHat(0, 0.68);
-    }
-    return;
   }
 
-  // Section 3 (Climax): Full driving dusty boom-bap Cm finale
-  const chords: Record<number, readonly number[]> = {
-    0: [N.C4, N.Eb4, N.G4, N.D5],
-    3: [N.C4, N.Eb4, N.Bb4, N.D5],
-    8: [N.Bb3, N.D4, N.G4, N.Ab4],
-    12: [N.Bb3, N.D4, N.F4, N.C5],
-    16: [N.Ab3, N.C4, N.Eb4, N.Bb4],
-    20: [N.F3, N.Ab3, N.C4, N.G4],
-    24: [N.G3, N.B3, N.Eb4, N.F4],
-    28: [N.G3, N.B3, N.D4, N.F4],
-  };
-  const bass: Record<number, number> = {
-    0: N.C3, 3: N.G2, 6: N.Bb2,
-    8: N.Bb2, 11: N.F2, 14: N.Ab2,
-    16: N.Ab2, 19: N.Eb3, 20: N.F2, 23: N.C3,
-    24: N.G2, 27: N.D3, 28: N.G2, 30: N.D3,
-  };
-  const lead = [
-    N.C5, N.D5, N.Eb5, 0, N.G5, 0, N.C6, 0,
-    N.Bb5, 0, N.G5, N.F5, N.D5, 0, N.F5, 0,
-    N.Eb5, N.F5, N.G5, 0, N.Ab5, 0, N.C6, N.Bb5,
-    N.G5, 0, N.F5, N.Eb5, N.D5, 0, N.G5, N.B5,
-  ];
-  if (chords[s]) {
-    const isStab = s === 3;
-    v.playChord(chords[s], isStab ? 0.36 : 0.62, 0.022, isStab ? swingSec : 0, 1020 + breathHz);
-  }
-  if (bass[s]) {
-    v.playVoice('sine', bass[s], 0.32, jitterGain(0.08) * bassBoost, s % 2 === 1 ? swingSec : 0, 265, false);
-  }
-  const l = lead[s];
-  if (l > 0) {
-    v.playLead(l, 0.25, jitterGain(0.04), swingSec, 1280 + breathHz, 'keys');
-    if (s === 4 || s === 6 || s === 22 || s === 31 || (pass === 1 && s % 8 === 0)) {
-      v.playLead(l * 0.749, 0.26, 0.024, swingSec + 0.01, 1140 + breathHz, 'rhodes');
+  // Arp frenzy when enraged or pulsing dark-synth 8ths
+  if (barStep % 2 === 0 || enraged || section === 3) {
+    const idx = [0, 2, 3, 1, 0, 3, 2, 1][barStep % 8];
+    const arpFreq = chord[idx % chord.length] * 2;
+    const timbre: SynthArpTimbre = isCave ? 'glass' : enraged ? 'pluck' : 'bell';
+    if (v.playSynthArp) {
+      v.playSynthArp(arpFreq, enraged ? 0.1 : 0.14, jitterGain(0.022), swingDelaySec, 1980 + filterOffset, timbre);
+    } else {
+      v.playVoice('triangle', arpFreq, 0.14, 0.022, swingDelaySec, 1320 + filterOffset, true);
     }
-    if (enraged && s % 4 === 0) {
-      v.playVoice('sine', l * 2, 0.16, 0.017, swingSec + 0.008, 1780, true);
-    }
-  }
-  if (s % 4 === 0 || s === 14 || s === 30) {
-    v.playKick(s % 2 === 1 ? swingSec : 0, s === 14 || s === 30 ? 0.86 : 1.06);
-  }
-  if (s % 8 === 4 || s === 15 || s === 29 || s === 31) {
-    v.playSnare(s % 2 === 1 ? swingSec : 0, s === 15 || s === 29 ? 0.78 : enraged ? 1.04 : 0.96);
-  } else if (s % 2 === 1 || enraged) {
-    v.playHat(swingSec, enraged ? 0.95 : 0.82);
-  }
-  if (enraged && s % 4 === 2) {
-    v.playBrush(0.008, jitterGain(0.014));
-  }
-}
-
-/**
- * CAVE BOSS ARENA: "Subterranean Lo-Fi Duel" (D Phrygian / D minor, 128 steps ~20.2s / ~18.2s Enraged).
- */
-function tickCaveBossStep(
-  section: 0 | 1 | 2 | 3,
-  s: number,
-  pass: number,
-  enraged: boolean,
-  swingSec: number,
-  breathHz: number,
-  v: BossMusicVoices,
-): void {
-  const bassBoost = enraged ? 1.1 : 1;
-
-  if (section === 0) {
-    // Section A: Dark hypnotic Dm9 -> Ebmaj7#11 -> C9 -> A7b9 subterranean boom-bap
-    const chords: Record<number, readonly number[]> = {
-      0: [N.D4, N.F4, N.A4, N.E5],   // Dm9
-      8: [N.Eb4, N.G4, N.A4, N.D5],  // Ebmaj7#11
-      16: [N.C4, N.E4, N.Bb4, N.D5], // C9
-      24: [N.A3, N.Cs4, N.G4, N.Bb4],// A7b9
-    };
-    const bass: Record<number, number> = {
-      0: N.D3, 3: N.A2, 6: N.D3,
-      8: N.Eb3, 11: N.Bb2, 14: N.Eb3,
-      16: N.C3, 19: N.G2, 22: N.C3,
-      24: N.A2, 27: N.E3, 28: N.A2, 30: N.G2,
-    };
-    const lead = [
-      N.D5, 0, N.Eb5, N.D5, N.A4, 0, N.F5, 0,
-      N.Eb5, 0, N.D5, N.C5, N.Bb4, 0, N.G5, 0,
-      N.F5, 0, N.E5, N.D5, N.C5, 0, N.E5, 0,
-      N.Cs5, 0, N.E5, N.G5, N.A5, 0, N.E5, 0,
-    ];
-    if (chords[s]) {
-      v.playChord(chords[s], 0.8, 0.021, 0, 880 + breathHz);
-    }
-    if (bass[s]) {
-      const bf = bass[s];
-      v.playVoice('sine', bf, 0.36, jitterGain(0.078) * bassBoost, s % 2 === 1 ? swingSec : 0, 235, false);
-      if (s % 8 === 0) {
-        // Warm sub-octave depth replacing the old sawtooth bass
-        v.playVoice('sine', bf * 0.5, 0.42, 0.032 * bassBoost, 0, 160, false);
-      }
-    }
-    const l = lead[s];
-    if (l > 0) {
-      v.playLead(l, 0.25, jitterGain(0.036), swingSec, 1140 + breathHz, 'keys');
-      if (pass === 1 && (s === 6 || s === 14 || s === 28)) {
-        v.playLead(l * 2, 0.24, 0.018, swingSec + 0.014, 1480 + breathHz, 'flute');
-      }
-      if (enraged && (s === 0 || s === 16 || s === 28)) {
-        v.playVoice('sine', l * 2, 0.16, 0.015, swingSec + 0.008, 1680, true);
-      }
-    }
-    if (s % 4 === 0 || s === 10 || s === 22) {
-      v.playKick(s % 2 === 1 ? swingSec : 0, s === 10 || s === 22 ? 0.82 : enraged ? 1.08 : 0.98);
-    }
-    if (s % 8 === 4) {
-      v.playSnare(0, enraged ? 1.02 : 0.92);
-    } else if (s % 2 === 1) {
-      v.playHat(swingSec, enraged ? 0.9 : 0.78);
-    }
-    if (enraged && s % 4 === 2) {
-      v.playBrush(0.008, jitterGain(0.013));
-    }
-    return;
   }
 
-  if (section === 1) {
-    // Section B: Climbing Gm9 -> Fmaj9 -> Ebmaj9 -> A7b9 cavern surge
-    const chords: Record<number, readonly number[]> = {
-      0: [N.G3, N.Bb3, N.D4, N.A4],
-      8: [N.F3, N.A3, N.C4, N.G4],
-      16: [N.Eb4, N.G4, N.Bb4, N.F5],
-      24: [N.A3, N.Cs4, N.G4, N.Bb4],
-    };
-    const bass: Record<number, number> = {
-      0: N.G2, 3: N.D3, 6: N.F3,
-      8: N.F2, 11: N.C3, 14: N.E3,
-      16: N.Eb3, 19: N.Bb2, 22: N.G3,
-      24: N.A2, 27: N.E3, 28: N.A2, 30: N.Cs3,
-    };
-    const lead = [
-      N.G5, 0, N.Bb5, 0, N.A5, N.G5, N.F5, 0,
-      N.F5, 0, N.A5, 0, N.G5, N.F5, N.E5, 0,
-      N.Eb5, 0, N.G5, N.F5, N.Eb5, 0, N.Bb5, 0,
-      N.A5, 0, N.G5, N.F5, N.E5, 0, N.Cs5, 0,
-    ];
-    if (chords[s]) {
-      v.playChord(chords[s], 0.78, 0.021, 0, 940 + breathHz);
+  // Lead riffs
+  const lf = (isCave ? CAVE_LEADS : MAIN_LEADS)[section][phraseStep];
+  if (lf) {
+    const timbre: SynthLeadTimbre = isCave
+      ? section === 3 || enraged ? 'analog' : 'fmBell'
+      : section === 3 || enraged ? 'brassLead' : 'analog';
+    if (v.playSynthLead) {
+      v.playSynthLead(lf, enraged ? 0.28 : 0.36, jitterGain(0.034), swingDelaySec, 1980 + filterOffset, timbre);
+    } else {
+      v.playLead(lf, 0.36, 0.034, swingDelaySec, 1460 + filterOffset, 'keys');
     }
-    if (bass[s]) {
-      v.playVoice('sine', bass[s], 0.34, jitterGain(0.076) * bassBoost, s % 2 === 1 ? swingSec : 0, 240, false);
-    }
-    const l = lead[s];
-    if (l > 0) {
-      v.playLead(l, 0.24, jitterGain(0.036), swingSec, 1180 + breathHz, 'keys');
-    }
-    if (s % 4 === 2 || (enraged && s % 4 === 1)) {
-      const bf = bass[s - (s % 4)] ?? N.D3;
-      v.playLead(bf * 4, 0.2, 0.017, swingSec + 0.012, 1180 + breathHz, 'flute');
-    }
-    if (s % 4 === 0 || s === 14) {
-      v.playKick(s % 2 === 1 ? swingSec : 0, s === 14 ? 0.82 : 1.0);
-    }
-    if (s % 8 === 4 || s >= 29) {
-      v.playSnare(s % 2 === 1 ? swingSec : 0, s >= 29 ? 0.72 + (s - 29) * 0.14 : enraged ? 1.0 : 0.9);
-    } else if (s % 2 === 1) {
-      v.playHat(swingSec, enraged ? 0.9 : 0.76);
-    }
-    return;
   }
 
-  if (section === 2) {
-    // Bridge: Subterranean chasm Lo-Fi pad breakdown (Bbmaj9 -> A7b9 -> Gm9 -> Ebmaj9 -> A7b9)
-    const pads: Record<number, readonly number[]> = {
-      0: [N.Bb3, N.D4, N.F4, N.C5],
-      8: [N.A3, N.Cs4, N.G4, N.Bb4],
-      16: [N.G3, N.Bb3, N.D4, N.A4],
-      24: [N.Eb4, N.G4, N.Bb4, N.F5],
-      28: [N.A3, N.Cs4, N.G4, N.Bb4],
-    };
-    const subBass: Record<number, number> = {
-      0: N.Bb2, 4: N.F3, 6: N.D3,
-      8: N.A2, 12: N.E3, 14: N.Cs3,
-      16: N.G2, 20: N.D3, 22: N.Bb2,
-      24: N.Eb3, 28: N.A2, 30: N.E3,
-    };
-    const chime = [
-      0, 0, N.F5, 0, 0, N.Eb5, 0, 0,
-      0, 0, N.E5, 0, 0, N.Cs5, 0, 0,
-      0, 0, N.D5, 0, 0, N.Bb4, 0, 0,
-      N.Eb5, 0, N.F5, 0, N.G5, 0, N.A5, 0,
-    ];
-    if (pads[s]) {
-      v.playPad(pads[s], s >= 24 ? 0.72 : 1.4, 0.022, 0, 800 + breathHz);
-    }
-    if (subBass[s]) {
-      v.playVoice('sine', subBass[s], 0.42, jitterGain(0.076) * bassBoost, 0, 225, false);
-    }
-    if (chime[s] > 0) {
-      const f = pass === 1 && s >= 24 ? chime[s] * 1.5 : chime[s];
-      v.playLead(f, 0.34, jitterGain(0.032), swingSec, 1120 + breathHz, 'flute');
-    }
-    if (s % 8 === 0) v.playKick(0, 1.02);
-    if (s >= 24) {
-      if (s % 2 === 0) v.playKick(0, 0.78 + (s - 24) * 0.04);
-      v.playSnare(s % 2 === 1 ? swingSec : 0, 0.56 + (s - 24) * 0.07);
-    } else if (s % 8 === 4) {
-      v.playBrush(0, jitterGain(0.017));
-    }
-    return;
-  }
-
-  // Section 3 (Climax): Intense warm Phrygian boom-bap rush
-  const chords: Record<number, readonly number[]> = {
-    0: [N.D4, N.F4, N.A4, N.E5],
-    8: [N.Eb4, N.G4, N.A4, N.D5],
-    12: [N.C4, N.E4, N.Bb4, N.D5],
-    16: [N.Bb3, N.D4, N.F4, N.C5],
-    20: [N.G3, N.Bb3, N.D4, N.A4],
-    24: [N.A3, N.Cs4, N.G4, N.Bb4],
-    28: [N.A3, N.Cs4, N.E4, N.G4],
-  };
-  const bass: Record<number, number> = {
-    0: N.D3, 3: N.A2, 6: N.Eb3,
-    8: N.Eb3, 11: N.Bb2, 12: N.C3, 15: N.E3,
-    16: N.Bb2, 19: N.F2, 20: N.G2, 23: N.D3,
-    24: N.A2, 27: N.E3, 28: N.A2, 30: N.E3,
-  };
-  const lead = [
-    N.D5, N.Eb5, N.F5, 0, N.A5, 0, N.D6, 0,
-    N.Bb5, 0, N.A5, N.G5, N.F5, 0, N.E5, 0,
-    N.D5, N.E5, N.F5, 0, N.G5, 0, N.Bb5, N.A5,
-    N.A5, 0, N.G5, N.F5, N.E5, 0, N.A5, N.Cs5 * 2,
-  ];
-  if (chords[s]) {
-    v.playChord(chords[s], 0.62, 0.022, 0, 960 + breathHz);
-  }
-  if (bass[s]) {
-    const bf = bass[s];
-    v.playVoice('sine', bf, 0.32, jitterGain(0.082) * bassBoost, s % 2 === 1 ? swingSec : 0, 245, false);
-    if (enraged && s % 8 === 0) {
-      v.playVoice('sine', bf * 0.5, 0.36, 0.034 * bassBoost, 0, 165, false);
+  // Heavy 4/4 kick & gated snare + fills
+  if ((!isBridge || enraged || bar >= 2) && isBeat) {
+    if (v.playFourOnFloorKick) {
+      v.playFourOnFloorKick(0, enraged ? 1.05 : 0.98, isCave ? 'deep' : 'punchy');
+    } else {
+      v.playKick(0, enraged ? 1.05 : 0.96);
     }
   }
-  const rawLead = lead[s];
-  if (rawLead > 0) {
-    v.playLead(rawLead, 0.25, jitterGain(0.038), swingSec, 1240 + breathHz, 'keys');
-    if (s === 4 || s === 6 || s === 22 || s === 30 || (pass === 1 && s % 4 === 0)) {
-      v.playLead(rawLead * 0.749, 0.25, 0.024, swingSec + 0.01, 1120 + breathHz, 'flute');
+  if ((barStep === 4 || barStep === 12) && (!isBridge || bar >= 1 || enraged)) {
+    if (v.playGatedSnare) {
+      v.playGatedSnare(0, enraged ? 1.05 : 0.96, isCave && barStep === 4 ? 'rim' : 'gated');
+    } else {
+      v.playSnare(0, enraged ? 1.05 : 0.94);
     }
-    if (enraged && s % 4 === 0) {
-      v.playVoice('sine', rawLead * 2, 0.16, 0.017, swingSec + 0.008, 1740, true);
+  } else if ((isFillBar && barStep >= 12) || (enraged && barStep === 14)) {
+    if (v.playGatedSnare) {
+      v.playGatedSnare(swingDelaySec, 0.56 + (barStep - 12) * 0.13, 'gated');
+    } else {
+      v.playBrush(swingDelaySec, 0.024);
     }
   }
-  if (s % 4 === 0 || s === 6 || s === 14 || s === 22 || s === 30) {
-    v.playKick(s % 2 === 1 ? swingSec : 0, s === 6 || s === 14 || s === 22 || s === 30 ? 0.86 : 1.06);
-  }
-  if (s % 8 === 4 || s === 7 || s === 15 || s === 29 || s === 31) {
-    v.playSnare(s % 2 === 1 ? swingSec : 0, s === 7 || s === 15 || s === 29 ? 0.8 : enraged ? 1.04 : 0.96);
-  } else if (s % 2 === 1 || enraged) {
-    v.playHat(swingSec, enraged ? 0.94 : 0.82);
-  }
-  if (enraged && s % 4 === 2) {
-    v.playBrush(0.008, jitterGain(0.014));
+  if (barStep % 2 === 0 || enraged || section >= 1) {
+    if (v.playSynthHat) {
+      v.playSynthHat(swingDelaySec, jitterGain(isOffBeat ? 0.78 : 0.4), isOffBeat);
+    } else {
+      v.playHat(swingDelaySec, isOffBeat ? 0.78 : 0.38);
+    }
   }
 }

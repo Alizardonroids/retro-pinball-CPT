@@ -175,7 +175,7 @@ export class SplashTitleModal {
     if (muted) {
       this.nowPlayingEl.textContent = '♪ MUSIC MUTED';
     } else if (!unlocked) {
-      this.nowPlayingEl.textContent = '♪ TAP FOR MUSIC — 5-TABLE LO-FI MEDLEY';
+      this.nowPlayingEl.textContent = '♪ TAP FOR MUSIC — 5-TABLE LO-FI SYNTH MEDLEY';
     } else {
       this.nowPlayingEl.textContent = `♪ ${np.tableLabel} · ${np.trackName}`;
     }

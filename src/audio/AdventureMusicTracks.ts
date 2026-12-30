@@ -1,4 +1,11 @@
-import { jitterGain } from './LofiArrangement';
+import {
+  jitterGain,
+  type FourOnFloorKickPunch,
+  type GatedSnareStyle,
+  type SynthArpTimbre,
+  type SynthBassStyle,
+  type SynthLeadTimbre,
+} from './LofiArrangement';
 
 export interface AdventureMusicVoices {
   playVoice: (
@@ -37,14 +44,59 @@ export interface AdventureMusicVoices {
   playHat: (delaySec?: number, gainScale?: number) => void;
   playBrush: (delaySec?: number, gainLevel?: number) => void;
   playVinylCrackle: (gainScale?: number) => void;
+  playSynthPad?: (
+    freqs: readonly number[],
+    durationSec: number,
+    peakGainPerNote: number,
+    delaySec?: number,
+    cutoffHz?: number,
+  ) => void;
+  playSynthBrass?: (
+    freqs: readonly number[],
+    durationSec: number,
+    peakGainPerNote: number,
+    delaySec?: number,
+    cutoffHz?: number,
+  ) => void;
+  playSynthBass?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    style?: SynthBassStyle,
+  ) => void;
+  playSynthArp?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    timbre?: SynthArpTimbre,
+  ) => void;
+  playSynthLead?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    timbre?: SynthLeadTimbre,
+  ) => void;
+  playFourOnFloorKick?: (
+    delaySec?: number,
+    gainScale?: number,
+    punch?: FourOnFloorKickPunch,
+  ) => void;
+  playGatedSnare?: (delaySec?: number, gainScale?: number, style?: GatedSnareStyle) => void;
+  playSynthHat?: (delaySec?: number, gainScale?: number, open?: boolean) => void;
 }
 
 export function getAdventureMusicStepIntervalMs(urgent: boolean): number {
-  // ~91.5 BPM Chillhop pocket normal -> ~102.7 BPM warm Lo-Fi lift when <= 8s
-  return urgent ? 146 : 164;
+  // ~112 BPM 16th-note fantasy synthwave quest -> ~123 BPM urgent lift (<= 8s)
+  return urgent ? 122 : 134;
 }
 
-// Equal temperament Hz table (G Major / E Minor warm Chillhop palette)
+// Equal temperament Hz table (G Major / E Minor fantasy synthwave palette)
 const N = {
   E2: 82.41,
   Fs2: 92.5,
@@ -73,242 +125,175 @@ const N = {
   A5: 880.0,
   B5: 987.77,
   C6: 1046.5,
-  D6: 1174.66,
 } as const;
 
+const CHORDS_A: readonly (readonly number[])[] = [
+  [N.G3, N.B3, N.D4, N.Fs4],  // Gmaj7
+  [N.E3, N.G3, N.B3, N.D4],   // Em7
+  [N.C3, N.G3, N.B3, N.E4],   // Cmaj7
+  [N.D3, N.A3, N.C4, N.E4],   // D9
+];
+const ROOTS_A = [N.G2, N.E2, N.C3, N.D3];
+
+const CHORDS_B: readonly (readonly number[])[] = [
+  [N.C3, N.G3, N.B3, N.D4],   // Cmaj9
+  [N.D3, N.A3, N.D4, N.Fs4],  // D
+  [N.B2, N.Fs3, N.A3, N.D4],  // Bm7
+  [N.E3, N.G3, N.B3, N.Fs4],  // Em9
+];
+const ROOTS_B = [N.C3, N.D3, N.B2, N.E2];
+
+const CHORDS_BRIDGE: readonly (readonly number[])[] = [
+  [N.A2, N.E3, N.G3, N.C4],   // Am7
+  [N.B2, N.Fs3, N.A3, N.D4],  // Bm7
+  [N.C3, N.G3, N.B3, N.E4],   // Cmaj7
+  [N.D3, N.G3, N.A3, N.C4],   // D11sus
+];
+const ROOTS_BRIDGE = [N.A2, N.B2, N.C3, N.D3];
+
+const LEAD_THEME_A: Record<number, number> = {
+  0: N.D5, 4: N.E5, 6: N.G5, 10: N.Fs5, 14: N.D5,
+  16: N.B4, 22: N.D5, 26: N.E5,
+  32: N.G5, 36: N.Fs5, 40: N.E5, 44: N.D5,
+  48: N.A5, 52: N.G5, 56: N.Fs5, 60: N.E5,
+};
+const LEAD_LIFT_B: Record<number, number> = {
+  0: N.E5, 4: N.G5, 8: N.A5, 12: N.B5,
+  16: N.A5, 20: N.G5, 24: N.Fs5, 28: N.D5,
+  32: N.Fs5, 36: N.G5, 40: N.A5, 44: N.D5,
+  48: N.G5, 52: N.Fs5, 56: N.E5, 60: N.B4,
+};
+const LEAD_BRIDGE: Record<number, number> = {
+  0: N.C5, 8: N.E5, 16: N.D5, 24: N.Fs5,
+  32: N.G5, 38: N.A5, 44: N.B5,
+  48: N.A5, 52: N.G5, 56: N.Fs5, 60: N.A5,
+};
+const LEAD_CLIMAX: Record<number, number> = {
+  0: N.B5, 4: N.A5, 8: N.G5, 12: N.Fs5,
+  16: N.G5, 20: N.A5, 24: N.B5, 28: N.C6,
+  32: N.B5, 36: N.G5, 40: N.A5, 44: N.Fs5,
+  48: N.G5, 54: N.Fs5, 58: N.E5, 62: N.D5,
+};
+
 /**
- * Shared 128-step (4 sections x 32 steps) upbeat Nujabes-style Lo-Fi Chillhop soundtrack
- * for Wild Capture Mode & Upgrade Mode (~21.0s normal / ~18.7s urgent).
- * Keeps recognizable G-Major / E-Minor adventure motifs re-harmonized with warm 7th/9th
- * Rhodes beds, swung boom-bap groove, subtle vinyl crackle, and warm filter/tempo lift.
+ * 256-step (4 sections x 64 steps, 16th-note resolution) uplifting 80s Fantasy Synthwave Quest
+ * / French-Electronica soundtrack for Wild Capture Mode & Upgrade Mode.
  */
 export function tickAdventureMusicStep(
   stepRaw: number,
   urgent: boolean,
   v: AdventureMusicVoices,
 ): void {
-  const step128 = ((stepRaw % 128) + 128) % 128;
-  const section = Math.floor(step128 / 32) as 0 | 1 | 2 | 3;
-  const s = step128 % 32;
-  const pass = Math.floor(stepRaw / 128) % 2;
+  const step256 = ((stepRaw % 256) + 256) % 256;
+  const section = Math.floor(step256 / 64) as 0 | 1 | 2 | 3;
+  const phraseStep = step256 % 64;
+  const bar = Math.floor(phraseStep / 16);
+  const barStep = phraseStep % 16;
+  const isBarStart = barStep === 0;
+  const isBeat = barStep % 4 === 0;
+  const isOffBeat = barStep % 4 === 2;
+  const isBridge = section === 2;
+  const isFillBar = bar === 3;
 
-  // Organic off-beat Dilla swing + slow filter breathing + warm urgent cutoff opening
-  const swingSec = s % 2 === 1 ? ((urgent ? 10 : 14) + (Math.random() - 0.5) * 4) / 1000 : 0;
-  const breathHz = Math.round(Math.sin((step128 / 64) * Math.PI * 2) * 90) + (urgent ? 200 : 0);
+  const urgentLift = urgent ? 260 : 0;
+  const filterOffset = (section === 3 ? 180 : section === 1 ? 100 : isBridge ? -120 : 0) + urgentLift;
+  const swingDelaySec = barStep % 2 === 1 ? (urgent ? 0.003 : 0.006) : 0;
 
-  if (s === 0 || s === 16 || (section === 2 && s === 24)) {
-    v.playVinylCrackle(0.7);
+  const chord = (isBridge ? CHORDS_BRIDGE : section === 1 ? CHORDS_B : CHORDS_A)[bar];
+  const root = (isBridge ? ROOTS_BRIDGE : section === 1 ? ROOTS_B : ROOTS_A)[bar];
+  const sidechain = !isBridge && isBeat ? 0.76 : 1.0;
+
+  if (barStep === 0 && (bar === 0 || isBridge)) {
+    v.playVinylCrackle(urgent ? 0.5 : 0.7);
   }
 
-  if (section === 0) {
-    // Section A (Sunlit Quest Groove): Gmaj9 -> D6/9 -> Em9 -> Cmaj9 -> D9sus4
-    const chords: Record<number, readonly number[]> = {
-      0: [N.G3, N.B3, N.Fs4, N.A4],  // Gmaj9
-      8: [N.Fs3, N.A3, N.B3, N.E4],  // D6/9 / F#
-      16: [N.E3, N.G3, N.B3, N.Fs4], // Em9
-      24: [N.C4, N.E4, N.G4, N.D5],  // Cmaj9
-      28: [N.D4, N.G4, N.A4, N.C5],  // D9sus4
-    };
-    const bass: Record<number, number> = {
-      0: N.G2, 3: N.D3, 6: N.G2,
-      8: N.Fs2, 11: N.D3, 14: N.A2,
-      16: N.E2, 19: N.B2, 22: N.G2,
-      24: N.C3, 27: N.G2, 28: N.D3, 30: N.A2,
-    };
-    const lead = [
-      N.D5, 0, N.G5, N.A5, N.B5, 0, N.A5, N.G5,
-      N.Fs5, 0, N.A5, 0, N.D5, 0, N.E5, N.Fs5,
-      N.G5, 0, N.B5, N.A5, N.G5, 0, N.E5, 0,
-      N.E5, N.Fs5, N.G5, 0, N.A5, 0, N.D6, 0,
-    ];
-    if (chords[s]) {
-      v.playChord(chords[s], s >= 24 ? 0.48 : 0.85, 0.022, 0, 960 + breathHz);
+  // Pads / French-electro synth brass
+  if (isBarStart) {
+    if (v.playSynthPad) {
+      v.playSynthPad(chord, 2.0, (isBridge ? 0.028 : 0.022) * sidechain, 0, 1320 + filterOffset);
+    } else {
+      v.playPad(chord, 2.0, 0.022, 0, 1080 + filterOffset);
     }
-    if (bass[s]) {
-      v.playVoice('sine', bass[s], 0.34, jitterGain(0.072), s % 2 === 1 ? swingSec : 0, 270, false);
-    }
-    const l = lead[s];
-    if (l > 0) {
-      v.playLead(l, 0.28, jitterGain(0.036), swingSec, 1260 + breathHz, 'rhodes');
-      if (pass === 1 && (s === 4 || s === 18 || s === 30)) {
-        v.playVoice('triangle', l * 0.749, 0.26, 0.02, swingSec + 0.014, 1080 + breathHz, true);
-      }
-      if (urgent && (s === 0 || s === 4 || s === 16 || s === 30)) {
-        v.playVoice('sine', l * 2, 0.18, 0.015, swingSec + 0.01, 1750, true);
+    if (!isBridge || urgent) {
+      if (v.playSynthBrass) {
+        v.playSynthBrass(chord, 0.45, 0.017 * sidechain, 0, 1580 + filterOffset);
+      } else {
+        v.playChord(chord, 0.45, 0.018, 0, 1180 + filterOffset);
       }
     }
-    if (s === 0 || s === 6 || s === 14 || s === 16 || s === 22 || s === 30) {
-      v.playKick(s % 2 === 1 ? swingSec : 0, s === 6 || s === 22 || s === 30 ? 0.78 : urgent ? 1.04 : 0.94);
+  } else if (!isBridge && barStep === 8 && (section === 1 || section === 3 || urgent)) {
+    if (v.playSynthBrass) {
+      v.playSynthBrass(chord, 0.28, 0.014, 0, 1620 + filterOffset);
+    } else {
+      v.playChord(chord, 0.28, 0.014, 0, 1220 + filterOffset);
     }
-    if (s === 4 || s === 12 || s === 20 || s === 28) {
-      v.playSnare(0, urgent ? 0.92 : 0.84);
-    } else if (s % 2 === 1) {
-      v.playHat(swingSec, urgent ? 0.9 : 0.76);
-    }
-    if (urgent && (s === 2 || s === 10 || s === 18 || s === 26)) {
-      v.playBrush(0.01, jitterGain(0.012));
-    }
-    return;
   }
 
-  if (section === 1) {
-    // Section B (Quest Lift): Cmaj9 -> D13 -> Bm11 -> Em9 -> Am9 -> Cmaj9 -> D9 -> D13
-    const chords: Record<number, readonly number[]> = {
-      0: [N.C4, N.E4, N.G4, N.D5],
-      4: [N.D4, N.Fs4, N.B4, N.C5],
-      8: [N.B3, N.D4, N.E4, N.Fs4],
-      12: [N.E3, N.G3, N.B3, N.Fs4],
-      16: [N.A3, N.C4, N.E4, N.B4],
-      20: [N.C4, N.E4, N.G4, N.B4],
-      24: [N.D4, N.Fs4, N.A4, N.C5],
-      28: [N.D4, N.Fs4, N.B4, N.C5],
-    };
-    const bass: Record<number, number> = {
-      0: N.C3, 3: N.G2, 4: N.D3, 7: N.A2,
-      8: N.B2, 11: N.Fs2, 12: N.E2, 15: N.B2,
-      16: N.A2, 19: N.E2, 20: N.C3, 23: N.G2,
-      24: N.D3, 27: N.A2, 28: N.D3, 30: N.A2,
-    };
-    const lead = [
-      N.E5, 0, N.G5, N.A5, N.Fs5, 0, N.A5, N.D6,
-      N.D6, 0, N.B5, N.A5, N.G5, 0, N.E5, 0,
-      N.A5, 0, N.G5, N.Fs5, N.E5, 0, N.G5, N.A5,
-      N.A5, 0, N.Fs5, 0, N.D5, 0, N.Fs5, N.A5,
-    ];
-    const arp = [
-      N.E4, N.G4, N.C5, N.G4, N.Fs4, N.A4, N.D5, N.A4,
-      N.Fs4, N.B4, N.D5, N.B4, N.G4, N.B4, N.E5, N.B4,
-      N.E4, N.A4, N.C5, N.A4, N.G4, N.C5, N.E5, N.C5,
-      N.Fs4, N.A4, N.D5, N.A4, N.Fs4, N.A4, N.D5, N.Fs5,
-    ];
-    if (chords[s]) {
-      v.playChord(chords[s], 0.56, 0.022, 0, 1020 + breathHz);
+  // Bouncy octave/analog synth bass
+  if (barStep % 2 === 0 || urgent) {
+    const oct = barStep % 2 === 1 ? 2 : barStep % 4 === 2 ? 2 : 1;
+    const bassGain = jitterGain(isBridge && !urgent ? 0.036 : 0.058) * sidechain;
+    const bassStyle: SynthBassStyle = urgent || section === 3 ? 'octave' : 'analog';
+    if (v.playSynthBass) {
+      v.playSynthBass(root * oct, urgent ? 0.14 : 0.18, bassGain, swingDelaySec, 660 + filterOffset * 0.45, bassStyle);
+    } else {
+      v.playVoice('triangle', root * oct, 0.18, bassGain, swingDelaySec, 340, false);
     }
-    if (bass[s]) {
-      v.playVoice('sine', bass[s], 0.32, jitterGain(0.072), s % 2 === 1 ? swingSec : 0, 275, false);
-    }
-    const l = lead[s];
-    if (l > 0) {
-      v.playLead(l, 0.27, jitterGain(0.036), swingSec, 1300 + breathHz, 'rhodes');
-      if (urgent && (s === 0 || s === 7 || s === 16 || s === 24)) {
-        v.playVoice('sine', l * 2, 0.16, 0.014, swingSec + 0.008, 1750, true);
-      }
-    }
-    if (s % 4 === 1 || s % 4 === 3) {
-      const a = arp[s] * (urgent && s % 8 === 7 ? 2 : 1);
-      v.playVoice('triangle', a, 0.22, jitterGain(urgent ? 0.024 : 0.02), swingSec, 1120 + breathHz, true);
-    }
-    if (s === 0 || s === 6 || s === 12 || s === 16 || s === 22 || s === 24) {
-      v.playKick(s % 2 === 1 ? swingSec : 0, s === 6 || s === 22 ? 0.78 : urgent ? 1.04 : 0.94);
-    }
-    if (s === 4 || s === 12 || s === 20 || s >= 29) {
-      v.playSnare(s % 2 === 1 ? swingSec : 0, s >= 29 ? 0.65 + (s - 29) * 0.12 : urgent ? 0.92 : 0.84);
-    } else if (s % 2 === 1) {
-      v.playHat(swingSec, urgent ? 0.88 : 0.74);
-    }
-    if (urgent && s % 4 === 2) {
-      v.playBrush(0.008, jitterGain(0.012));
-    }
-    return;
   }
 
-  if (section === 2) {
-    // Bridge (Dreamy Breakdown & Build): slow-attack Em9 -> Cmaj9 -> Am9 -> D9sus4 -> D13 pads
-    const pads: Record<number, readonly number[]> = {
-      0: [N.E3, N.G3, N.B3, N.Fs4],
-      8: [N.C4, N.E4, N.G4, N.D5],
-      16: [N.A3, N.C4, N.E4, N.B4],
-      24: [N.D4, N.G4, N.A4, N.C5],
-      28: [N.D4, N.Fs4, N.B4, N.C5],
-    };
-    const bass: Record<number, number> = {
-      0: N.E2, 6: N.B2,
-      8: N.C3, 14: N.G2,
-      16: N.A2, 22: N.E2,
-      24: N.D3, 28: N.D3, 30: N.Fs3,
-    };
-    const motif = [
-      0, 0, N.B5, 0, N.G5, 0, N.E5, 0,
-      0, 0, N.B5, 0, N.G5, 0, N.E5, 0,
-      0, 0, N.A5, 0, N.E5, 0, N.C5, 0,
-      N.D5, 0, N.E5, 0, N.Fs5, 0, N.A5, 0,
-    ];
-    if (pads[s]) {
-      v.playPad(pads[s], s >= 24 ? 0.72 : 1.45, 0.022, 0, 840 + breathHz);
+  // Shimmering 16th-note quest arp (doubles sparkle when urgent)
+  if (barStep % 2 === 0 || urgent || section === 3 || section === 1) {
+    const arpIdx = [0, 2, 1, 3, 2, 3, 1, 2][barStep % 8];
+    const octMul = urgent && barStep % 2 === 1 ? 4 : 2;
+    const arpFreq = chord[arpIdx % chord.length] * octMul;
+    const timbre: SynthArpTimbre = section === 2 ? 'glass' : barStep % 4 === 2 ? 'bell' : 'pluck';
+    if (v.playSynthArp) {
+      v.playSynthArp(arpFreq, urgent ? 0.12 : 0.16, jitterGain(0.022), swingDelaySec, 1920 + filterOffset, timbre);
+    } else {
+      v.playVoice('triangle', arpFreq, 0.16, 0.022, swingDelaySec, 1320 + filterOffset, true);
     }
-    if (bass[s]) {
-      v.playVoice('sine', bass[s], 0.42, jitterGain(0.07), 0, 250, false);
-    }
-    if (motif[s] > 0) {
-      const freq = pass === 1 && s >= 24 ? motif[s] * 1.5 : motif[s];
-      v.playLead(freq, 0.36, jitterGain(0.032), swingSec, 1180 + breathHz, 'flute');
-    }
-    if (s === 0 || s === 8 || s === 16 || s === 24) {
-      v.playKick(0, 0.9);
-    }
-    if (s === 4 || s === 12 || s === 20) {
-      v.playBrush(0, jitterGain(0.016));
-    }
-    if (s >= 28) {
-      v.playSnare(s % 2 === 1 ? swingSec : 0, 0.52 + (s - 28) * 0.12);
-    } else if (s % 4 === 2) {
-      v.playHat(0, 0.62);
-    }
-    if (urgent && s >= 24 && s % 2 === 1) {
-      v.playBrush(swingSec, jitterGain(0.014));
-    }
-    return;
   }
 
-  // Section 3 (Climax — Upbeat Lo-Fi Chorus): Syncopated Rhodes stabs + warm harmonized melody
-  const chords: Record<number, readonly number[]> = {
-    0: [N.G3, N.B3, N.Fs4, N.A4],  // Gmaj9
-    3: [N.G3, N.B3, N.D4, N.A4],   // G6/9 stab
-    8: [N.Fs3, N.A3, N.B3, N.E4],  // D6/9 / F#
-    11: [N.D4, N.Fs4, N.A4, N.E5], // Dadd9 stab
-    16: [N.E3, N.G3, N.B3, N.Fs4], // Em9
-    20: [N.C4, N.E4, N.G4, N.D5],  // Cmaj9
-    24: [N.D4, N.Fs4, N.A4, N.C5], // D9
-    28: [N.D4, N.G4, N.A4, N.C5],  // D9sus4
-  };
-  const bass: Record<number, number> = {
-    0: N.G2, 3: N.D3, 6: N.B2,
-    8: N.Fs2, 11: N.D3, 14: N.A2,
-    16: N.E2, 19: N.B2, 20: N.C3, 23: N.G2,
-    24: N.D3, 27: N.A2, 28: N.D3, 30: N.A2,
-  };
-  const lead = [
-    N.G5, N.A5, N.B5, 0, N.D6, 0, N.B5, 0,
-    N.A5, 0, N.Fs5, N.G5, N.A5, 0, N.D5, 0,
-    N.E5, N.Fs5, N.G5, 0, N.C6, 0, N.B5, N.A5,
-    N.A5, 0, N.G5, N.Fs5, N.D5, 0, N.G5, N.A5,
-  ];
-  if (chords[s]) {
-    const isStab = s === 3 || s === 11;
-    v.playChord(chords[s], isStab ? 0.36 : 0.65, 0.022, isStab ? swingSec : 0, 1060 + breathHz);
-  }
-  if (bass[s]) {
-    v.playVoice('sine', bass[s], 0.3, jitterGain(0.076), s % 2 === 1 ? swingSec : 0, 285, false);
-  }
-  const l = lead[s];
-  if (l > 0) {
-    v.playLead(l, 0.28, jitterGain(0.038), swingSec, 1340 + breathHz, 'rhodes');
-    if (s === 4 || s === 20 || s === 30 || (pass === 1 && s % 8 === 0)) {
-      v.playLead(l * 0.749, 0.28, 0.022, swingSec + 0.012, 1160 + breathHz, 'flute');
-    }
-    if (urgent && s % 4 === 0) {
-      v.playVoice('sine', l * 2, 0.16, 0.016, swingSec + 0.008, 1800, true);
+  // Heroic quest melody across 4 evolving sections
+  const leadMap =
+    section === 0 ? LEAD_THEME_A : section === 1 ? LEAD_LIFT_B : section === 2 ? LEAD_BRIDGE : LEAD_CLIMAX;
+  const lf = leadMap[phraseStep];
+  if (lf) {
+    const timbre: SynthLeadTimbre = section === 3 ? 'brassLead' : section === 2 ? 'fantasy' : 'analog';
+    if (v.playSynthLead) {
+      v.playSynthLead(lf, urgent ? 0.3 : 0.38, jitterGain(0.032), swingDelaySec, 1920 + filterOffset, timbre);
+    } else {
+      v.playLead(lf, 0.38, 0.032, swingDelaySec, 1420 + filterOffset, section === 2 ? 'flute' : 'keys');
     }
   }
-  if (s === 0 || s === 6 || s === 14 || s === 16 || s === 22 || s === 30) {
-    v.playKick(s % 2 === 1 ? swingSec : 0, s === 6 || s === 14 || s === 22 || s === 30 ? 0.84 : 1.02);
+
+  // Four-on-the-floor kick, clap/gated snare, off-beat hats
+  const dropKick = isBridge && bar < 2 && !urgent;
+  if (!dropKick && isBeat) {
+    if (v.playFourOnFloorKick) {
+      v.playFourOnFloorKick(0, urgent ? 1.0 : 0.94, urgent ? 'punchy' : 'soft');
+    } else {
+      v.playKick(0, urgent ? 1.0 : 0.92);
+    }
   }
-  if (s === 4 || s === 12 || s === 20 || s === 28 || s === 31) {
-    v.playSnare(s % 2 === 1 ? swingSec : 0, s === 31 ? 0.75 : urgent ? 0.96 : 0.88);
-  } else if (s % 2 === 1 || urgent) {
-    v.playHat(swingSec, urgent ? 0.92 : 0.78);
+  if ((barStep === 4 || barStep === 12) && (!isBridge || bar >= 2 || urgent)) {
+    if (v.playGatedSnare) {
+      v.playGatedSnare(0, urgent ? 0.94 : 0.86, section === 3 || urgent ? 'gated' : 'clap');
+    } else {
+      v.playSnare(0, urgent ? 0.92 : 0.82);
+    }
+  } else if (isFillBar && (barStep === 14 || barStep === 15 || (urgent && barStep === 13))) {
+    if (v.playGatedSnare) {
+      v.playGatedSnare(swingDelaySec, 0.58 + (barStep - 13) * 0.14, urgent ? 'gated' : 'clap');
+    } else {
+      v.playBrush(swingDelaySec, 0.02);
+    }
   }
-  if (urgent && s % 4 === 2) {
-    v.playBrush(0.008, jitterGain(0.013));
+  if (isOffBeat) {
+    if (v.playSynthHat) v.playSynthHat(swingDelaySec, jitterGain(urgent ? 0.82 : 0.68), true);
+    else v.playHat(swingDelaySec, 0.72);
+  } else if (barStep % 2 === 1 && (urgent || section >= 1)) {
+    if (v.playSynthHat) v.playSynthHat(swingDelaySec, jitterGain(0.36), false);
+    else v.playHat(swingDelaySec, 0.36);
   }
 }

@@ -748,14 +748,14 @@ export class PauseModal {
     const jukeboxLv = this.state.shopStore.getModLevelForTable(activeTable, 'soundJukebox');
     const jukeboxName =
       activeTable === 'table2'
-        ? 'CORE JUKEBOX'
+        ? 'PENTEST JUKEBOX'
         : activeTable === 'table3'
-          ? 'TESLA JUKEBOX'
+          ? 'IR JUKEBOX'
           : activeTable === 'table4'
-            ? 'CANOPY JUKEBOX'
+            ? 'SYNTH JUKEBOX'
             : activeTable === 'table5'
-              ? 'FORGE JUKEBOX'
-              : 'Sound Jukebox';
+              ? 'OT / ICS JUKEBOX'
+              : 'THREAT HUNT JUKEBOX';
 
     const trackGrid = document.createElement('div');
     trackGrid.className = 'pause-jukebox-grid';

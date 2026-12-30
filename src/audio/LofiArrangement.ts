@@ -1,4 +1,20 @@
-export type MoodTextureType = 'ocean' | 'hearth' | 'rain' | 'breeze' | 'harbor';
+export type MoodTextureType =
+  | 'ocean'
+  | 'hearth'
+  | 'rain'
+  | 'breeze'
+  | 'harbor'
+  | 'tape'
+  | 'telemetry'
+  | 'neonRain'
+  | 'starlight'
+  | 'turbine';
+
+export type SynthBassStyle = 'analog' | 'octave' | 'reese';
+export type SynthArpTimbre = 'pluck' | 'bell' | 'glass';
+export type SynthLeadTimbre = 'analog' | 'fantasy' | 'fmBell' | 'brassLead';
+export type FourOnFloorKickPunch = 'soft' | 'punchy' | 'deep';
+export type GatedSnareStyle = 'gated' | 'clap' | 'rim';
 
 export interface LofiVoices {
   playLofiVoice: (
@@ -27,6 +43,55 @@ export interface LofiVoices {
   playLofiKick: (delaySec?: number, gainScale?: number) => void;
   playLofiBrush: (delaySec?: number, gainLevel?: number) => void;
   playMoodTexture?: (mood: MoodTextureType, gainScale?: number) => void;
+  playSynthPad?: (
+    freqs: readonly number[],
+    durationSec: number,
+    peakGainPerNote: number,
+    delaySec?: number,
+    cutoffHz?: number,
+  ) => void;
+  playSynthBrass?: (
+    freqs: readonly number[],
+    durationSec: number,
+    peakGainPerNote: number,
+    delaySec?: number,
+    cutoffHz?: number,
+  ) => void;
+  playSynthBass?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    style?: SynthBassStyle,
+  ) => void;
+  playSynthArp?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    timbre?: SynthArpTimbre,
+  ) => void;
+  playSynthLead?: (
+    freq: number,
+    durationSec: number,
+    peakGain: number,
+    delaySec?: number,
+    cutoffHz?: number,
+    timbre?: SynthLeadTimbre,
+  ) => void;
+  playFourOnFloorKick?: (
+    delaySec?: number,
+    gainScale?: number,
+    punch?: FourOnFloorKickPunch,
+  ) => void;
+  playGatedSnare?: (
+    delaySec?: number,
+    gainScale?: number,
+    style?: GatedSnareStyle,
+  ) => void;
+  playSynthHat?: (delaySec?: number, gainScale?: number, open?: boolean) => void;
 }
 
 export interface ArrangementState {
@@ -117,4 +182,115 @@ export function getArrangementState(stepRaw: number, swingMs = 18): ArrangementS
 /** Subtle ±spread velocity humanization so repeated notes never sound robotic. */
 export function jitterGain(base: number, spread = 0.12): number {
   return base * (1 + (Math.random() * 2 - 1) * spread);
+}
+
+export interface SynthArrangementState {
+  /** 0..511 step across 32 bars (16 steps per bar = 16th-note resolution) */
+  step512: number;
+  /** 0..31 bar index */
+  bar: number;
+  /** 0..15 step within the current bar */
+  barStep: number;
+  /** 0..63 step within the current 4-bar phrase */
+  phraseStep: number;
+  /** 0..3 beat index within the bar */
+  beat: number;
+  /** True on quarter-note beats (0, 4, 8, 12) */
+  isBeat: boolean;
+  /** True on eighth-note off-beats (2, 6, 10, 14) */
+  isOffBeat: boolean;
+  /**
+   * 32-bar evolving VHS synthwave song form (~65–89s per full cycle):
+   * - 0 (Bars 0–7): Warm VHS Intro (pads/arps/bass enter; drums kick in at Bar 4)
+   * - 1 (Bars 8–15): Groove A (full groove + melody)
+   * - 2 (Bars 16–23): Section B Lift (harmonic progression B, brighter filter +240 Hz, fuller arps/counter-melody)
+   * - 3 (Bars 24–31): Breakdown (Bars 24–27: kick drops, pads/echo/arps shine) & Return Lift (Bars 28–31)
+   */
+  section: 0 | 1 | 2 | 3;
+  /** True during Section B (Bars 16–23) and second half of Breakdown/Outro (Bars 28–31) */
+  useSectionB: boolean;
+  /** 0..3 chord slot within the active 4-bar progression */
+  chordSlot: number;
+  /** True on the first step of each bar (barStep === 0) */
+  isBarStart: boolean;
+  /** True during the 4-bar atmospheric breakdown (Bars 24–27) */
+  isBreakdown: boolean;
+  /** True on phrase transition fill bars (7, 15, 23, 31) */
+  isFillBar: boolean;
+  /** True when four-on-the-floor or heartbeat kick should be active */
+  kickEnabled: boolean;
+  /** True when gated snare / clap / rim should be active */
+  snareEnabled: boolean;
+  /** True when synth hi-hat should be active */
+  hatEnabled: boolean;
+  /** True when 16th-note arpeggiator should be active */
+  arpEnabled: boolean;
+  /** True when lead melody should play */
+  leadEnabled: boolean;
+  /** Slow sinusoidal analog filter sweep + Section B lift / breakdown dip */
+  cutoffOffsetHz: number;
+  /** Subtle sidechain ducking scale on kick beats when kick is active */
+  sidechainScale: number;
+  /** Subtle analog pocket swing delay in seconds for odd 16th steps */
+  swingDelaySec: number;
+}
+
+/**
+ * Computes the 32-bar (512-step, 16th-note) evolving VHS Lo-Fi Synthwave arrangement state.
+ */
+export function getSynthArrangementState(stepRaw: number, swingMs = 7): SynthArrangementState {
+  const step512 = ((stepRaw % 512) + 512) % 512;
+  const bar = Math.floor(step512 / 16);
+  const barStep = step512 % 16;
+  const phraseStep = step512 % 64;
+  const beat = Math.floor(barStep / 4);
+  const isBeat = barStep % 4 === 0;
+  const isOffBeat = barStep % 4 === 2;
+  const section = Math.floor(bar / 8) as 0 | 1 | 2 | 3;
+  const useSectionB = section === 2 || (section === 3 && bar >= 28);
+  const chordSlot = bar % 4;
+  const isBarStart = barStep === 0;
+  const isBreakdown = section === 3 && bar < 28;
+  const isFillBar = bar === 7 || bar === 15 || bar === 23 || bar === 31;
+
+  const kickEnabled =
+    (section === 0 && bar >= 4) || section === 1 || section === 2 || (section === 3 && bar >= 30);
+  const snareEnabled =
+    (section === 0 && bar >= 4) || section === 1 || section === 2 || (section === 3 && bar >= 28);
+  const hatEnabled =
+    (section === 0 && bar >= 2) || section === 1 || section === 2 || (section === 3 && bar >= 26);
+  const arpEnabled = !(section === 0 && bar < 1);
+  const leadEnabled = !(section === 0 && bar < 2) && !(section === 3 && bar < 26);
+
+  const sweep = Math.round(Math.sin((step512 / 256) * Math.PI * 2) * 140);
+  const sectionLift = section === 2 ? 240 : isBreakdown ? -180 : 0;
+  const cutoffOffsetHz = sweep + sectionLift;
+
+  const sidechainScale = kickEnabled && isBeat ? 0.72 : 1.0;
+  const swingDelaySec =
+    barStep % 2 === 1 ? Math.max(0, (swingMs + (Math.random() - 0.5) * 4) / 1000) : 0;
+
+  return {
+    step512,
+    bar,
+    barStep,
+    phraseStep,
+    beat,
+    isBeat,
+    isOffBeat,
+    section,
+    useSectionB,
+    chordSlot,
+    isBarStart,
+    isBreakdown,
+    isFillBar,
+    kickEnabled,
+    snareEnabled,
+    hatEnabled,
+    arpEnabled,
+    leadEnabled,
+    cutoffOffsetHz,
+    sidechainScale,
+    swingDelaySec,
+  };
 }
