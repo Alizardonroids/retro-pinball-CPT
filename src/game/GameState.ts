@@ -989,7 +989,7 @@ export class GameState {
       if (this.theme === 'table1') {
         this.showBanner('RAIL-COIL ARMED!', 'H & T EMP KICKBACK ON', PALETTE.WHITE, t.accentPrimary, 1500);
       } else if (this.theme === 'table2') {
-        this.showBanner('T2N02 ARMED!', 'P & E FIRE-JETS ON', PALETTE.WHITE, t.accentPrimary, 1500);
+        this.showBanner('PROXY ARMED!', 'V & N PROXY ON', PALETTE.WHITE, t.accentPrimary, 1500);
       } else {
         this.showBanner('CHARGE FULL!', 'P & E STATIC ARMED', PALETTE.WHITE, PALETTE.YELLOW_DARK, 1500);
       }
@@ -1010,7 +1010,7 @@ export class GameState {
     if (this.theme === 'table1') {
       this.showBanner('EMP KICKBACK!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
     } else if (this.theme === 'table2') {
-      this.showBanner('T2N02 SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
+      this.showBanner('PROXY SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
     } else {
       this.showBanner('STATIC SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, PALETTE.YELLOW_DARK, 1250);
     }
@@ -1036,10 +1036,10 @@ export class GameState {
     this.shopStore.addCredits(CREDIT_REWARDS.APEX_LANES_COMPLETE);
     const pts = this.addScore(SCORE_VALUES.APEX_COMPLETE, true, x, y, '#FF6B35');
     this.showBanner(
-      'CORE OPEN!',
-      'AIM CENTER pinball',
+      'C2 VORTEX OPEN!',
+      'AIM CENTER TARGET',
       PALETTE.WHITE,
-      '#FF6B35',
+      '#F2643B',
       2000,
     );
     return pts;
@@ -1126,8 +1126,8 @@ export class GameState {
       this.spinnerCharge = 100;
       const pts = this.addScore(1500, true, x, y - 10, PALETTE.GREEN);
       if (this.activeTableId === 'table2') {
-        this.showBanner('HEAT MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, '#FF9F1C', 1900);
-        return { title: 'HEAT MAXED!', subtitle: `KICKBACK 100% +${pts}`, points: pts };
+        this.showBanner('PWR MAXED!', `PROXY 100% +${pts}`, PALETTE.WHITE, '#F2643B', 1900);
+        return { title: 'PWR MAXED!', subtitle: `PROXY 100% +${pts}`, points: pts };
       }
       if (this.activeTableId === 'table3') {
         this.showBanner('VOLT MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, '#126E82', 1900);
@@ -1151,8 +1151,8 @@ export class GameState {
 
     if (bonusId === 'abyssalBoss') {
       if (this.activeTableId === 'table2') {
-        this.showBanner('MAGMA CAVERN!', 'ENTER BOSS2CORE BOSS!', PALETTE.WHITE, '#FF6B35', 1600);
-        return { title: 'MAGMA CAVERN!', subtitle: 'BOSS BATTLE!', points: 0 };
+        this.showBanner('FIN7 BREACH LAB!', 'ENTER FIN7 BOSS!', PALETTE.WHITE, '#F2643B', 1600);
+        return { title: 'FIN7 BREACH LAB!', subtitle: 'BOSS BATTLE!', points: 0 };
       }
       if (this.activeTableId === 'table3') {
         this.showBanner('TESLA VAULT!', 'ENTER BOSS3CORE BOSS!', '#FFF8CC', '#B57C12', 1600);

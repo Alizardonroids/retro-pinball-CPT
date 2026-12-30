@@ -114,9 +114,9 @@ export interface FireBerryEntity {
 }
 
 const FIRE_BERRY_SEQUENCE: readonly { kind: FireBerryEntity['kind']; name: string }[] = [
-  { kind: 'cheri', name: 'CHERI BERRY' },
-  { kind: 'rawst', name: 'RAWST BERRY' },
-  { kind: 'tamato', name: 'TAMATO BERRY' },
+  { kind: 'cheri', name: 'SSH KEY' },
+  { kind: 'rawst', name: 'NTLM HASH' },
+  { kind: 'tamato', name: 'TGT TICKET' },
 ];
 
 const FIRE_BERRY_SPAWN_SPOTS: readonly { x: number; y: number }[] = [
@@ -196,11 +196,11 @@ export const FIRE_ROULETTE_OPTIONS: readonly FireRouletteOption[] = [
   { id: 'credits', label: '+350P HAUL', shortLabel: '350P', color: '#D69A1E' },
   { id: 'ballUpgrade', label: 'BALL UP!', shortLabel: 'UP', color: '#2F78C4' },
   { id: 'ballSaver', label: 'SAVER MAX', shortLabel: 'SVR', color: '#39A3B0' },
-  { id: 'hydroFull', label: 'HEAT 100%', shortLabel: 'HEAT', color: '#E86C28' },
+  { id: 'hydroFull', label: 'PWR 100%', shortLabel: 'PWR', color: '#E86C28' },
   { id: 'extraBall', label: '+1 BALL!', shortLabel: '1UP', color: '#8F54D9' },
   { id: 'catchMode', label: 'CAPTURE MODE!', shortLabel: 'IDX', color: '#D6457A' },
   { id: 'itemShop', label: 'ARMORY!', shortLabel: 'ARM', color: '#2455A6' },
-  { id: 'abyssalBoss', label: 'MAGMA BOSS!', shortLabel: 'BOSS', color: '#8E38B8' },
+  { id: 'abyssalBoss', label: 'FIN7 BOSS!', shortLabel: 'FIN7', color: '#8E38B8' },
 ] as const;
 
 export type FireCatchPhase = 'IDLE' | 'APPEARING' | 'ACTIVE' | 'WOBBLING' | 'CAUGHT' | 'FLEEING';
@@ -1718,7 +1718,7 @@ export class Table2Engine {
       this.audio.playBallSaved();
       this.camera.triggerShake(1.5, 95);
       this.triggerHaptic(20);
-      this.state.showBanner('BALL SAVED!', 'EMBER AUTO-LAUNCH!', PALETTE.WHITE, '#FF9F1C', 1600);
+      this.state.showBanner('BALL SAVED!', 'COIL AUTO-LAUNCH!', PALETTE.WHITE, '#FF9F1C', 1600);
       this.spawnBallInPlunger();
       this.state.phase = 'PLAYING';
       this.ballSaverAutoLaunchMs = GAME_RULES.BALL_SAVER_AUTO_LAUNCH_MS;
@@ -1787,7 +1787,7 @@ export class Table2Engine {
     this.audio.playRouletteWin();
     this.camera.triggerShake(3.0, 180);
     this.triggerHaptic(32);
-    this.state.showBanner('CORE MULTIBALL!', '2-BALL ERUPTION!', PALETTE.WHITE, '#FF6B35', 2200);
+    this.state.showBanner('C2 MULTIBALL!', '2-BALL EXPLOIT!', PALETTE.WHITE, '#F2643B', 2200);
   }
 
   private removeBallAt(index: number): void {
@@ -1978,10 +1978,10 @@ export class Table2Engine {
     this.camera.triggerShake(2.6, 160);
     this.triggerHaptic(28);
     this.state.showBanner(
-      fb.species === 't2_13' ? 'RARE CRESTNODE APPEARS!' : 'TABLEBOSS2 BOSS!',
-      '8 HP · 40S SKYWAY DUEL!',
+      fb.species === 't2_13' ? 'RARE CRACKMAPEXEC!' : 'BLOODHOUND BOSS!',
+      '8 HP · 40S UPLINK DUEL!',
       PALETTE.WHITE,
-      fb.species === 't2_13' ? '#FFE066' : '#FF6B35',
+      fb.species === 't2_13' ? '#FFE066' : '#F2643B',
       2200,
     );
   }
@@ -2003,10 +2003,10 @@ export class Table2Engine {
       fb.active = false;
       this.audio.stopBossMusic();
       this.state.showBanner(
-        fb.species === 't2_13' ? 'CRESTNODE FLEW AWAY!' : 'TABLEBOSS2 FLEW AWAY!',
-        'SKYWAY TRIPS RESET',
+        fb.species === 't2_13' ? 'CRACKMAPEXEC EVADED!' : 'BLOODHOUND EVADED!',
+        'C2 UPLINK RESET',
         PALETTE.WHITE,
-        '#FF6B35',
+        '#F2643B',
         1800,
       );
       return;
@@ -2088,7 +2088,7 @@ export class Table2Engine {
                 : ''
             : '';
           this.state.showBanner(
-            `${fb.isVariant ? 'PRISMATIC ' : ''}${fb.species === 't2_13' ? 'CRESTNODE' : 'TABLEBOSS2'} DEFEATED!`,
+            `${fb.isVariant ? 'PRISMATIC ' : ''}${fb.species === 't2_13' ? 'CRACKMAPEXEC' : 'BLOODHOUND'} PWNED!`,
             `+${rewardPts.toLocaleString()} PTS  +${rewardP.toLocaleString()}P${dexTag}`,
             PALETTE.WHITE,
             '#FFE066',
@@ -2195,7 +2195,7 @@ export class Table2Engine {
     this.audio.stopCaptureModeMusic();
     this.audio.setAmbientMusicDucked(false);
     if (showEscapeBanner) {
-      this.state.showBanner(`${name} FLED!`, 'CLIMB MAGMA RAMP 3X', PALETTE.WHITE, '#FF6B35', 1600);
+      this.state.showBanner(`${name} FLED!`, 'RIDE EXPLOIT RAMP 3X', PALETTE.WHITE, '#F2643B', 1600);
     }
     if (
       allowResumeDeferred &&
@@ -2540,8 +2540,8 @@ export class Table2Engine {
             this.camera.triggerShake(2.6, 150);
             this.triggerHaptic(26);
             this.state.showBanner(
-              'KICKERALT BLAZE!',
-              `+${SCORE_VALUES.MINI_BOSS_HIT.toLocaleString()} PTS · +${CREDIT_REWARDS.MINI_BOSS_HIT}P · +50% HEAT`,
+              'MSF OVERCLOCK!',
+              `+${SCORE_VALUES.MINI_BOSS_HIT.toLocaleString()} PTS · +${CREDIT_REWARDS.MINI_BOSS_HIT}P · +50% PWR`,
               PALETTE.WHITE,
               '#FFE066',
               2100,
@@ -2609,7 +2609,7 @@ export class Table2Engine {
               this.triggerHaptic(30);
               const dexTag = catchRes.isNewEntry ? ' · NEW IDX!' : ' · CAUGHT!';
               this.state.showBanner(
-                'WILL-O-WISP JACKPOT!',
+                'DOMAIN ADMIN JACKPOT!',
                 `+${SCORE_VALUES.MINI_BOSS_HIT.toLocaleString()} PTS · +${CREDIT_REWARDS.MINI_BOSS_HIT}P · +6S 2X${dexTag}`,
                 PALETTE.WHITE,
                 '#FFE066',
@@ -3016,7 +3016,7 @@ export class Table2Engine {
         this.volcanoCrater.launchArmed = true;
         this.audio.playRescueBoostImpact();
         this.camera.triggerShake(2.4, 120);
-        this.state.showBanner('EMBER BLAST!', 'MID-AIR BOOST!', PALETTE.WHITE, '#FF6B35', 1100);
+        this.state.showBanner('INJECT BOOST!', 'RAIL INTERCEPT!', PALETTE.WHITE, '#F2643B', 1100);
       } else if (oz.orbY < 165) {
         oz.orbActive = false;
       }
@@ -3299,10 +3299,10 @@ export class Table2Engine {
             this.enterBossArena();
           } else {
             this.state.showBanner(
-              'CAVENODE ERUPTS!',
+              'MSF SHELL POPPED!',
               `+${(SCORE_VALUES.CAVE_ENTRY * mult).toLocaleString()} PTS  +${CREDIT_REWARDS.CAVE_ENTRY}P (${c.caveNodeSpawns}/3 BOSS)`,
               PALETTE.WHITE,
-              '#FF6B35',
+              '#F2643B',
               1600,
             );
           }
@@ -3372,8 +3372,8 @@ export class Table2Engine {
             this.state.upgradeModeQueued = true;
             this.audio.playTopLanesComplete();
             this.state.showBanner(
-              'KICKERUNIT UPG SURGE!',
-              'CHOOSE A specimen TO UPGRADE!',
+              'MSF UPG SURGE!',
+              'CHOOSE A TOOL TO UPGRADE!',
               PALETTE.WHITE,
               '#FFE066',
               1800,
@@ -3405,7 +3405,7 @@ export class Table2Engine {
           if (this.fireCatch.phase !== 'IDLE' || this.state.upgradeModeActive) {
             this.fireBossDeferredByCatch = true;
             this.state.showBanner(
-              'SKYWAY BOSS QUEUED!',
+              'UPLINK BOSS QUEUED!',
               this.state.upgradeModeActive ? 'AFTER UPG MODE' : 'AFTER CAPTURE MODE',
               PALETTE.WHITE,
               '#FFE066',
@@ -3583,14 +3583,14 @@ export class Table2Engine {
           this.triggerHaptic(24);
           this.camera.triggerShake(1.8, 120);
           this.spawnRampCrestSparks(eg.x, eg.y, 14);
-          this.state.showBanner('RAMPCREST GATE OPEN!', 'CLIMB CLIFF RAMP TO ARMORY!', PALETTE.WHITE, '#FFE066', 1900);
+          this.state.showBanner('AIR-GAP OPEN!', 'ENTER RAMP TO ARMORY!', PALETTE.WHITE, '#FFE066', 1900);
         } else {
           eg.berryRespawnDelayMs = 180;
           this.audio.playTopLaneLit(eg.berriesCollected);
           this.triggerHaptic(12);
           this.state.showBanner(
             `${berry.name} ${eg.berriesCollected}/${eg.berriesRequired}!`,
-            `FEED RAMPCREST +${pts} +${CREDIT_REWARDS.BONUS_PICKUP}P`,
+            `KEY ACCEPTED +${pts} +${CREDIT_REWARDS.BONUS_PICKUP}P`,
             PALETTE.WHITE,
             '#FF9F1C',
             1250,
@@ -3634,7 +3634,7 @@ export class Table2Engine {
       const full = this.state.addSpinnerCharge(turns * gain);
       if (full) {
         this.audio.playElectricChargeFull();
-        this.state.showBanner('OVERHEAT!', 'T2N02 JETS ARMED!', PALETTE.WHITE, '#FF9F1C', 1500);
+        this.state.showBanner('OVERCLOCK!', 'V & N PROXY ARMED!', PALETTE.WHITE, '#F2643B', 1500);
       }
       const mult = this.getGuardianNodeMultiplier();
       this.state.addScore(
@@ -4720,7 +4720,7 @@ export class Table2Engine {
           this.state.popups.push({
             x: ejectX + 26,
             y: ejectY - 26,
-            text: 'SKYWAY SPIT!',
+            text: 'UPLINK SPIT!',
             color: target.isVariant ? '#FFE066' : '#FFB84D',
             lifeMs: 950,
             maxLifeMs: 950,
@@ -5203,7 +5203,7 @@ export class Table2Engine {
               this.camera.triggerShake(2.2, 120);
               this.state.addSpinnerCharge(15);
               this.state.addScore(500 * mult, true, 161, 636, '#FFF29C');
-              this.state.showBanner('MAGMA SURGE!', '+500 PTS · +15% HEAT', PALETTE.WHITE, '#FF9F1C', 1350);
+              this.state.showBanner('PAYLOAD ARC!', '+500 PTS · +15% PWR', PALETTE.WHITE, '#F2643B', 1350);
             } else {
               const angleJitter = (Math.random() - 0.5) * 0.17;
               const cosA = Math.cos(angleJitter);
@@ -5358,7 +5358,7 @@ export class Table2Engine {
                 this.state.shopStore.addCredits(CREDIT_REWARDS.SKILL_SHOT);
                 this.audio.playRouletteWin();
                 this.state.showBanner(
-                  'CORE SKILL SHOT!',
+                  'NMAP SKILL SHOT!',
                   `+${SCORE_VALUES.SKILL_SHOT.toLocaleString()} PTS  +${CREDIT_REWARDS.SKILL_SHOT}P`,
                   PALETTE.WHITE,
                   '#FFE066',
@@ -5449,7 +5449,7 @@ export class Table2Engine {
               this.camera.triggerShake(2.6, 160);
               this.triggerHaptic(28);
               this.state.awardBankClear(60, 412);
-              this.state.showBanner('GUARDIANNODE FRENZY!', '12S 2X FLAME SCORE!', PALETTE.WHITE, '#FFE066', 2000);
+              this.state.showBanner('PRIV-ESC FRENZY!', '12S 2X OPS SCORE!', PALETTE.WHITE, '#FFE066', 2000);
             }
           }
         } else if (lbl.startsWith('dropNode-hole:')) {
@@ -5491,7 +5491,7 @@ export class Table2Engine {
           this.state.popups.push({
             x: eg.x,
             y: eg.y - 22,
-            text: `NEED ${rem} BERR${rem === 1 ? 'Y' : 'IES'}!`,
+            text: `NEED ${rem} KEY${rem === 1 ? '' : 'S'}!`,
             color: PALETTE.YELLOW,
             lifeMs: 850,
             maxLifeMs: 850,
@@ -5512,7 +5512,7 @@ export class Table2Engine {
               this.state.popups.push({
                 x: eg.x,
                 y: eg.y - 22,
-                text: `NEED ${rem} BERR${rem === 1 ? 'Y' : 'IES'}!`,
+                text: `NEED ${rem} KEY${rem === 1 ? '' : 'S'}!`,
                 color: PALETTE.YELLOW,
                 lifeMs: 850,
                 maxLifeMs: 850,
@@ -5629,7 +5629,7 @@ export class Table2Engine {
               const pts = this.state.addScore(1000 * mult, true, c.x, c.y - 22, '#FFE066');
               this.state.shopStore.addCredits(50);
               this.state.showBanner(
-                'BOSS2CORE CAVE OPEN!',
+                'FIREWALL BREACHED!',
                 `+${pts.toLocaleString()} PTS · ENTER FOR MULTIBALL & BOSS!`,
                 PALETTE.WHITE,
                 '#FFE066',
@@ -5644,7 +5644,7 @@ export class Table2Engine {
               this.state.popups.push({
                 x: c.x,
                 y: c.y - 24,
-                text: `ROCK ${c.rockHits}/${c.rockHitsRequired}!`,
+                text: `LOCK ${c.rockHits}/${c.rockHitsRequired}!`,
                 color: '#FFE066',
                 lifeMs: 850,
                 maxLifeMs: 850,

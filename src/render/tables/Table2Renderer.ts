@@ -14,6 +14,11 @@ import { drawEmblemBallSaver } from '../EmblemSaverRenderer';
 import { drawPixelText, formatTimerClock } from '../PixelFont';
 import { drawArcLetterPanel } from '../ArcLetterRenderer';
 import {
+  drawTable2ApronOverlay,
+  drawTable2BackdropOverlay,
+  preloadTable2Overlays,
+} from './Table2OverlayAssets';
+import {
   drawTable2SpriteFrame,
   resolveTable2FrameIndex,
   type Table2SpriteId,
@@ -55,8 +60,12 @@ export class Table2Renderer {
 
     ctx.translate(Math.round(camera.shakeX), HUD_HEIGHT - Math.round(camera.cameraY) + Math.round(camera.shakeY));
 
-    // 1. Cached Volcanic Obsidian Sanctuary backdrop + lightweight dynamic floor overlays + Emblem Ball Saver
-    ctx.drawImage(this.getStaticBackdropCanvas(), 0, 0);
+    // 1. Hybrid Nano Banana 16-bit SNES Exploit Foundry backdrop (procedural fallback while decoding)
+    preloadTable2Overlays();
+    const hasBackdrop = drawTable2BackdropOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
+    if (!hasBackdrop) {
+      ctx.drawImage(this.getStaticBackdropCanvas(), 0, 0);
+    }
     this.drawVolcanicFloorDynamic(ctx, now, t, reducedMotion);
     drawEmblemBallSaver(ctx, { tableId: 'table2', state, nowMs: now });
 
@@ -76,8 +85,9 @@ export class Table2Renderer {
     this.drawBasaltSmelterChute(ctx, engine, now);
     this.drawGateCrestBlastDoor(ctx, engine, now);
 
-    // 5. Outer volcanic walls, dome arch, & lava-rimmed lower flipper inlanes/apron + A-P-E-X Pinball stage arc
+    // 5. Outer walls, dome arch, & alpha-masked lower apron + V-U-L-N stage arc
     this.drawWallsAndApron(ctx, engine, t, now);
+    drawTable2ApronOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
     this.drawSlingshotsAndArcLanes(ctx, engine, now);
     this.drawMagmaSurgeFX(ctx, engine, now);
 
@@ -660,12 +670,12 @@ export class Table2Renderer {
       ctx.stroke();
     }
 
-    // Capped drifting ambient ember sparks (paused under prefers-reduced-motion)
+    // Capped drifting ambient circuit spark motes (paused under prefers-reduced-motion)
     if (!reducedMotion) {
-      for (let i = 0; i < 16; i++) {
+      for (let i = 0; i < 14; i++) {
         const ex = 22 + ((i * 51 + Math.sin(now * 0.0018 + i) * 12) % 284);
         const ey = WORLD_HEIGHT - ((now * (0.02 + (i % 3) * 0.008) + i * 62) % (WORLD_HEIGHT - 64));
-        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 224, 102, 0.38)' : 'rgba(255, 107, 43, 0.28)';
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 224, 102, 0.34)' : 'rgba(242, 100, 59, 0.26)';
         ctx.fillRect(Math.round(ex), Math.round(ey), 2, 2);
       }
     }
@@ -684,7 +694,7 @@ export class Table2Renderer {
     ctx.save();
     ctx.translate(w.x, w.y);
 
-    // Outer forged-bronze caldera bezel with 8 rotating ember studs (keeps HEAT GAUGE at y=544 clear)
+    // Outer armored bezel with 8 rotating amber studs (keeps EXPLOIT PWR at y=544 clear)
     const stageR = 50;
     const studR = stageR + 5.5;
     ctx.fillStyle = '#120504';
@@ -757,10 +767,10 @@ export class Table2Renderer {
     ctx.fillRect(mx + mw - 0.5, my + mh - 0.5, 2, 2);
     drawPixelText(
       ctx,
-      isFull ? 'OVERHEAT!' : 'HEAT GAUGE',
+      isFull ? 'OVERCLOCK!' : 'EXPLOIT PWR',
       161,
       my + 19,
-      isFull ? '#FFE066' : '#FFB84D',
+      isFull ? '#FFE066' : '#F2643B',
       1,
       'center',
       PALETTE.BLACK,
@@ -780,80 +790,88 @@ export class Table2Renderer {
     const flowPulse = rumbling || erupting ? 1.18 : 0.72 + Math.sin(now * 0.008) * 0.2;
     const flowScroll = (now * (rumbling ? 0.065 : 0.03)) % 16;
 
-    // === GRAND TOP-ARCH CORE (shifted +28px right to vc.x=220) & 4 LOWERED 26PX-WIDE LAVA RIVERS ===
+    // === HERO ANIMATION 4: NMAP TARGET-MATRIX ROUTER HUB & 4 FIBER PACKET BUSES ===
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    const summitGlow = ctx.createRadialGradient(vc.x, vc.y, 8, vc.x, vc.y + 12, rumbling || erupting ? 104 : 88);
-    summitGlow.addColorStop(0, `rgba(255, 236, 130, ${Math.min(0.85, 0.45 * flowPulse)})`);
-    summitGlow.addColorStop(0.45, `rgba(255, 86, 34, ${Math.min(0.68, 0.32 * flowPulse)})`);
+    const summitGlow = ctx.createRadialGradient(vc.x, vc.y, 8, vc.x, vc.y + 12, rumbling || erupting ? 102 : 82);
+    summitGlow.addColorStop(0, `rgba(255, 224, 102, ${Math.min(0.75, 0.36 * flowPulse)})`);
+    summitGlow.addColorStop(0.48, `rgba(242, 100, 59, ${Math.min(0.55, 0.24 * flowPulse)})`);
     summitGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = summitGlow;
-    ctx.fillRect(vc.x - 106, 16, 214, 166);
+    ctx.fillRect(vc.x - 104, 16, 210, 164);
 
-    // Smoothly sculpted obsidian volcanic sanctuary cone centered on vc.x (clears plunger divider cleanly on right)
-    ctx.fillStyle = rumbling ? '#47201B' : '#2C1311';
-    ctx.strokeStyle = '#120504';
-    ctx.lineWidth = 2.6;
+    // Armored crimson-steel router chassis bay centered on vc.x
+    ctx.fillStyle = rumbling ? '#4D1A12' : '#2A0D0A';
+    ctx.strokeStyle = '#140504';
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(vc.x - 90, 168);
-    ctx.quadraticCurveTo(vc.x - 70, 118, vc.x - 40, 62);
-    ctx.quadraticCurveTo(vc.x - 30, 46, vc.x - 18, 51);
-    ctx.quadraticCurveTo(vc.x, 46, vc.x + 18, 51);
-    ctx.quadraticCurveTo(vc.x + 30, 46, vc.x + 40, 62);
-    ctx.quadraticCurveTo(vc.x + 70, 118, vc.x + 88, 168);
-    ctx.quadraticCurveTo(vc.x, 154, vc.x - 90, 168);
+    ctx.moveTo(vc.x - 86, 162);
+    ctx.lineTo(vc.x - 42, 56);
+    ctx.lineTo(vc.x - 24, 42);
+    ctx.lineTo(vc.x + 24, 42);
+    ctx.lineTo(vc.x + 42, 56);
+    ctx.lineTo(vc.x + 86, 162);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Soft sculpted basalt shoulder ridges & forged-bronze trim inlay
-    ctx.strokeStyle = '#592920';
-    ctx.lineWidth = 2.2;
+    // Brushed corner bevel traces
+    ctx.strokeStyle = 'rgba(255, 224, 102, 0.38)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.moveTo(vc.x - 36, 62);
-    ctx.quadraticCurveTo(vc.x - 56, 108, vc.x - 74, 148);
-    ctx.moveTo(vc.x + 36, 62);
-    ctx.quadraticCurveTo(vc.x + 56, 108, vc.x + 72, 148);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(232, 168, 76, 0.42)';
-    ctx.lineWidth = 1.1;
+    ctx.moveTo(vc.x - 36, 56);
+    ctx.lineTo(vc.x - 74, 146);
+    ctx.moveTo(vc.x + 36, 56);
+    ctx.lineTo(vc.x + 74, 146);
     ctx.stroke();
 
-    // Wide smoking molten caldera cauldron at summit (vc.x, 56) with forged-bronze rim
+    // Circular Nmap Target-Matrix Router Core at (vc.x, 56) with sweeping radar line
     ctx.fillStyle = '#120504';
     ctx.beginPath();
-    ctx.ellipse(vc.x, vc.y, 31.5, 11.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(vc.x, vc.y, 31.5, 11.4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#B86B2E';
+    ctx.strokeStyle = erupting ? '#FFFFFF' : '#FFE066';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.ellipse(vc.x, vc.y, 30, 10.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(vc.x, vc.y, 29.5, 10.2, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = erupting ? '#FFFFFF' : rumbling ? '#FF9F1C' : '#E64622';
+    ctx.fillStyle = erupting ? '#FFE066' : rumbling ? '#F2643B' : '#3D120C';
     ctx.beginPath();
-    ctx.ellipse(vc.x, vc.y, rumbling ? 28 : 26, rumbling ? 9.5 : 8.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(vc.x, vc.y, 26, 8.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = rumbling || erupting ? '#FFFFFF' : '#FFE066';
+    // Sweeping scanline pulse across hub lens
+    const sweepX = Math.sin(now * (rumbling ? 0.012 : 0.005)) * 18;
+    ctx.strokeStyle = rumbling || erupting ? '#FFFFFF' : '#FFE066';
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.ellipse(vc.x, vc.y - 0.5, rumbling ? 18 : 15, rumbling ? 5 : 4, 0, 0, Math.PI * 2);
+    ctx.moveTo(vc.x + sweepX, vc.y - 6);
+    ctx.lineTo(vc.x + sweepX, vc.y + 6);
+    ctx.stroke();
+    // Central optic core dot
+    ctx.fillStyle = erupting ? '#FFFFFF' : '#F2643B';
+    ctx.beginPath();
+    ctx.arc(vc.x, vc.y, rumbling ? 4.8 : 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFE066';
+    ctx.beginPath();
+    ctx.arc(vc.x, vc.y, 1.8, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rising volcanic sparks & ash puffs above caldera
-    const sparkCount = rumbling || erupting ? 10 : 5;
+    // Synchronized packet pulse rings radiating from router core
+    const sparkCount = rumbling || erupting ? 8 : 4;
     for (let i = 0; i < sparkCount; i++) {
       const p = ((now * (rumbling ? 0.0032 : 0.0014) + i * (1 / sparkCount)) % 1);
-      ctx.fillStyle = `rgba(255, 232, 128, ${(1 - p) * 0.9})`;
+      ctx.fillStyle = `rgba(255, 224, 102, ${(1 - p) * 0.9})`;
       ctx.fillRect(
-        Math.round(vc.x - 24 + (i * 48) / sparkCount + Math.sin(p * 6 + i) * 4),
-        Math.round(48 - p * (rumbling ? 22 : 16)),
+        Math.round(vc.x - 24 + (i * 48) / sparkCount + Math.sin(p * 6 + i) * 3),
+        Math.round(48 - p * (rumbling ? 20 : 14)),
         2,
         2,
       );
     }
 
-    // 4 DISTINCT 3-TONE ANIMATED LAVA RIVERS carved down the Grand Core slopes through F / I / R / E
-    // Indicator tracks the exact lane the ball will enter: live plunger pull -> committed targetLaneIndex -> idle Skill Shot target
+    // 4 FIBER-OPTIC PACKET BUSES connecting Nmap router hub to the ML / CL / NA / HA lanes
     const isCommitted = vc.launchArmed || vc.active || vc.eruptFlashMs > 0;
     const isAimingPlunger =
       !isCommitted &&
@@ -883,36 +901,31 @@ export class Table2Renderer {
       const endX = lane.x;
       const endY = lane.y + 18;
 
-      // Layer 1: Dark charred riverbed trench
-      ctx.strokeStyle = '#120403';
-      ctx.lineWidth = isHot ? 15.5 : 13.5;
+      // Dark carbon fiber conduit bed
+      ctx.strokeStyle = '#120504';
+      ctx.lineWidth = isHot ? 11.5 : 9.5;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
       ctx.quadraticCurveTo(ctrlX, ctrlY, endX, endY);
       ctx.stroke();
 
-      // Layer 2: Deep crimson-orange molten lava banks
-      ctx.strokeStyle = isBlinkingNow
-        ? '#FF9F1C'
-        : isHot
-          ? '#FF5E24'
-          : '#B8341A';
-      ctx.lineWidth = isHot ? 11.2 : 9.4;
+      // Crimson-steel bus jacket
+      ctx.strokeStyle = isBlinkingNow ? '#F2643B' : isHot ? '#8C2D1B' : '#3D120C';
+      ctx.lineWidth = isHot ? 7.6 : 6.0;
       ctx.stroke();
 
-      // Layer 3: Bright animated orange-gold flowing magma core
-      ctx.strokeStyle = isBlinkingNow ? '#FFF6B8' : isHot ? '#FFE066' : '#FF8C32';
-      ctx.lineWidth = isHot ? 5.2 : 3.8;
-      ctx.setLineDash([8, 8]);
+      // Animated high-speed fiber packet pulses
+      ctx.strokeStyle = isBlinkingNow ? '#FFF6B8' : isHot ? '#FFE066' : '#F2643B';
+      ctx.lineWidth = isHot ? 3.2 : 2.2;
+      ctx.setLineDash([6, 6]);
       ctx.lineDashOffset = -flowScroll;
       ctx.stroke();
 
-      // Layer 4: Incandescent white-gold hot streak when lit or blinking target
       if (isHot) {
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.8;
-        ctx.setLineDash([4, 12]);
-        ctx.lineDashOffset = -flowScroll * 1.4;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 9]);
+        ctx.lineDashOffset = -flowScroll * 1.45;
         ctx.stroke();
       }
       ctx.setLineDash([]);
@@ -1173,28 +1186,16 @@ export class Table2Renderer {
     const bottomY = 860;
     const pull = Math.max(0, Math.min(1, engine.plunger.visualPullRatio));
 
-    // Pressurized obsidian-and-bronze smelter chamber
-    const chamberGrad = ctx.createLinearGradient(leftX, topY, rightX, topY);
-    chamberGrad.addColorStop(0, '#140808');
-    chamberGrad.addColorStop(0.35, '#2C1311');
-    chamberGrad.addColorStop(0.55, '#381816');
-    chamberGrad.addColorStop(1, '#140808');
-    ctx.fillStyle = chamberGrad;
+    // Coilgun magnetic rail chute tint (semi-transparent so Nano Banana rail bed shines through)
+    ctx.fillStyle = 'rgba(20, 7, 6, 0.28)';
     ctx.fillRect(leftX, topY, rightX - leftX, bottomY - topY);
 
-    // Subtle glass specular highlight strip
-    ctx.fillStyle = 'rgba(232, 168, 76, 0.08)';
-    ctx.fillRect(leftX + 5, topY + 6, 4, bottomY - topY - 12);
-
-    // Rising magma bubbles inside the pressurized tube (paused under reduced motion)
+    // Subtle rising magnetic coil rail pulses inside the chute (paused under reduced motion)
     if (!this.prefersReducedMotion()) {
       for (let i = 0; i < 6; i++) {
-        const bx = leftX + 7 + ((i * 7) % 14);
-        const by = bottomY - 40 - ((now * (0.045 + (i % 3) * 0.015) + i * 110) % (bottomY - topY - 70));
-        ctx.fillStyle = 'rgba(255, 168, 76, 0.32)';
-        ctx.beginPath();
-        ctx.arc(bx, by, 1.5 + (i % 2), 0, Math.PI * 2);
-        ctx.fill();
+        const by = bottomY - 40 - ((now * (0.04 + (i % 3) * 0.015) + i * 110) % (bottomY - topY - 70));
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 224, 102, 0.26)' : 'rgba(242, 100, 59, 0.22)';
+        ctx.fillRect(leftX + 5, Math.round(by), rightX - leftX - 10, 2);
       }
     }
 
@@ -1570,95 +1571,38 @@ export class Table2Renderer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    // Warm volcanic caldera glow framing the unified Lab Mart & CaveNode Cave cliff massif
-    ctx.fillStyle = unlocked ? 'rgba(255, 224, 102, 0.22)' : 'rgba(255, 118, 42, 0.16)';
+    // Compact armored deck shadow & steel foundation (preserves Nano Banana backdrop plates)
+    ctx.fillStyle = unlocked ? 'rgba(255, 224, 102, 0.20)' : 'rgba(242, 100, 59, 0.14)';
     ctx.beginPath();
-    ctx.ellipse(8, 36, 48, 56, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 6, 36, 26, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Grounded drop shadow under the unified basalt cliff massif
-    ctx.fillStyle = 'rgba(12, 3, 2, 0.58)';
+    // Subtle armored radar deck pad beneath Armory Bunker
+    ctx.fillStyle = flash ? '#5E241A' : '#260C09';
+    ctx.strokeStyle = unlocked ? '#FFE066' : '#B86B2E';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(8, 106, 52, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Grand unified volcanic obsidian cliff massif: Lab Mart summit -> left RampCrest face -> lower-right Boss Cave arch
-    ctx.fillStyle = flash ? '#6A2E20' : '#2C1311';
-    ctx.strokeStyle = '#120504';
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(-29, 14);
-    ctx.quadraticCurveTo(-36, 44, -36, 86);
-    ctx.quadraticCurveTo(-36, 114, -22, 122);
-    ctx.quadraticCurveTo(-8, 116, 4, 104);
-    ctx.quadraticCurveTo(18, 114, 38, 112);
-    ctx.quadraticCurveTo(56, 108, 58, 88);
-    ctx.quadraticCurveTo(58, 62, 42, 40);
-    ctx.quadraticCurveTo(33, 25, 29, 14);
-    ctx.closePath();
+    ctx.roundRect(-30, -18, 60, 40, 4);
     ctx.fill();
     ctx.stroke();
 
-    // Layered obsidian crag shelves & rocky cliff facets across summit and lower-right shoulder
-    ctx.fillStyle = '#47201B';
-    ctx.beginPath();
-    ctx.moveTo(-27, 16);
-    ctx.lineTo(-12, 24);
-    ctx.lineTo(-22, 68);
-    ctx.lineTo(-32, 62);
-    ctx.closePath();
-    ctx.moveTo(27, 16);
-    ctx.lineTo(10, 26);
-    ctx.lineTo(14, 54);
-    ctx.lineTo(36, 56);
-    ctx.lineTo(44, 42);
-    ctx.closePath();
-    ctx.moveTo(6, 58);
-    ctx.quadraticCurveTo(30, 50, 52, 66);
-    ctx.quadraticCurveTo(40, 74, 24, 72);
-    ctx.closePath();
-    ctx.fill();
-
-    // Cliff ledge rim & forged-bronze shelf trim highlights
-    ctx.strokeStyle = '#B86B2E';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-26, 17);
-    ctx.quadraticCurveTo(0, 21, 26, 17);
-    ctx.moveTo(-29, 44);
-    ctx.lineTo(-18, 48);
-    ctx.moveTo(14, 34);
-    ctx.quadraticCurveTo(31, 40, 40, 52);
-    ctx.moveTo(4, 62);
-    ctx.quadraticCurveTo(30, 54, 50, 68);
-    ctx.stroke();
-
-    // Glowing magma fissure veins running down from beneath Lab Mart toward the cave shoulder
-    const veinAlpha = 0.48 + Math.sin(now * 0.005) * 0.2;
-    ctx.strokeStyle = `rgba(255, 130, 42, ${veinAlpha})`;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-22, 24);
-    ctx.lineTo(-25, 48);
-    ctx.lineTo(-29, 76);
-    ctx.moveTo(18, 22);
-    ctx.lineTo(26, 38);
-    ctx.lineTo(42, 56);
-    ctx.stroke();
-
-    // Stone chimney + drifting smoke puffs perched on the cliff roof
-    ctx.fillStyle = '#3B1B17';
-    ctx.strokeStyle = '#140605';
+    // Glowing roof antenna / radar beacon dish
+    ctx.strokeStyle = '#FFE066';
     ctx.lineWidth = 1.3;
-    ctx.fillRect(11, -34, 7, 14);
-    ctx.strokeRect(11, -34, 7, 14);
-    for (let i = 0; i < 3; i++) {
-      const phase = ((now * 0.0012 + i * 0.33) % 1);
-      ctx.fillStyle = `rgba(220, 175, 155, ${0.42 * (1 - phase)})`;
-      ctx.beginPath();
-      ctx.arc(14.5 + Math.sin(phase * 4) * 2.5, -36 - phase * 12, 2.2 + phase * 2.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    ctx.beginPath();
+    ctx.moveTo(14, -18);
+    ctx.lineTo(14, -30);
+    ctx.stroke();
+    const ping = ((now * 0.0022) % 1);
+    ctx.strokeStyle = `rgba(242, 100, 59, ${(1 - ping) * 0.7})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(14, -30, 3 + ping * 8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = unlocked ? '#7CFFB2' : '#FFE066';
+    ctx.beginPath();
+    ctx.arc(14, -30, 2.1, 0, Math.PI * 2);
+    ctx.fill();
 
     // Obsidian stone cliffside Lab Mart building walls + forged-bronze pilasters
     ctx.fillStyle = flash ? '#FFF2B2' : '#3B1B18';
@@ -1771,24 +1715,18 @@ export class Table2Renderer {
       ctx.restore();
     }
 
-    // 2. Twin blazing flame pillars parting when RampCrest unlocks the Cliff Ramp
+    // 2. Twin laser tripwire pylons parting when Air-Gap Blast Door unlocks
     if (openFrac > 0.05) {
-      const flicker = Math.sin(now * 0.025) * 2.2;
-      const pH = (12 + flicker * 0.6) * openFrac;
+      const pH = 12 * openFrac;
       ctx.save();
       for (const sx of [-13, 13]) {
-        ctx.fillStyle = '#FF5722';
-        ctx.beginPath();
-        ctx.moveTo(eg.x + sx - 4, eg.y + 4);
-        ctx.quadraticCurveTo(eg.x + sx, eg.y - pH - 4, eg.x + sx + 4, eg.y + 4);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#FFF6B8';
-        ctx.beginPath();
-        ctx.moveTo(eg.x + sx - 2, eg.y + 3);
-        ctx.quadraticCurveTo(eg.x + sx, eg.y - pH * 0.55, eg.x + sx + 2, eg.y + 3);
-        ctx.closePath();
-        ctx.fill();
+        ctx.fillStyle = '#3D120C';
+        ctx.strokeStyle = '#FFE066';
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(eg.x + sx - 3, eg.y - pH, 6, pH + 4);
+        ctx.strokeRect(eg.x + sx - 3, eg.y - pH, 6, pH + 4);
+        ctx.fillStyle = '#F2643B';
+        ctx.fillRect(eg.x + sx - 1.5, eg.y - pH + 1, 3, 3);
       }
 
       // Pulsing upward ramp chevrons when open
@@ -1893,10 +1831,10 @@ export class Table2Renderer {
     ctx.translate(Math.round(berry.x), Math.round(berry.y + bobY));
     ctx.scale(scale, scale);
 
-    // Glowing Fire Berry pickup ring
+    // Glowing Red-Team Cyber Key Pickup ring
     ctx.strokeStyle =
-      berry.kind === 'cheri' ? '#FF5E7E' : berry.kind === 'rawst' ? '#62E8D8' : '#FFA938';
-    ctx.globalAlpha = 0.5 + pulse * 0.4;
+      berry.kind === 'cheri' ? '#FFE066' : berry.kind === 'rawst' ? '#62E8D8' : '#F2643B';
+    ctx.globalAlpha = 0.55 + pulse * 0.4;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(0, 1, 12 + pulse * 2.5, 0, Math.PI * 2);
@@ -1904,74 +1842,61 @@ export class Table2Renderer {
     ctx.globalAlpha = 1;
 
     if (berry.kind === 'cheri') {
-      // Twin crimson Cheri Berries with curved stems
-      ctx.strokeStyle = '#3DA64C';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-3.5, 0);
-      ctx.quadraticCurveTo(0, -8, 1, -9);
-      ctx.moveTo(4, 1);
-      ctx.quadraticCurveTo(2, -7, 1, -9);
-      ctx.stroke();
-
-      for (const [cx, cy] of [
-        [-3.6, 2.6],
-        [3.6, 3.2],
-      ] as const) {
-        ctx.fillStyle = '#5E0E14';
-        ctx.beginPath();
-        ctx.arc(cx, cy, 5.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#E82C3C';
-        ctx.beginPath();
-        ctx.arc(cx, cy, 4.1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#FF9EA8';
-        ctx.beginPath();
-        ctx.arc(cx - 1.3, cy - 1.3, 1.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (berry.kind === 'rawst') {
-      // Cool mint-teal Rawst Berry (cures burns!)
-      ctx.fillStyle = '#154F52';
-      ctx.beginPath();
-      ctx.arc(0, 2, 8.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#47C9BA';
-      ctx.beginPath();
-      ctx.arc(0, 2, 6.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#B8FFF5';
-      ctx.beginPath();
-      ctx.arc(-2.2, -0.4, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#2CA358';
-      ctx.beginPath();
-      ctx.ellipse(-3, -6.5, 3.4, 1.8, -0.4, 0, Math.PI * 2);
-      ctx.ellipse(3, -6.5, 3.4, 1.8, 0.4, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      // Spicy fiery-orange Tamato Berry
-      ctx.fillStyle = '#6B180B';
-      ctx.beginPath();
-      ctx.ellipse(0, 2.5, 8.0, 6.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#F2542D';
-      ctx.beginPath();
-      ctx.ellipse(0, 2.5, 6.6, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // SSH KEY: gold hardware access keycard / crypto key
+      ctx.fillStyle = '#1C0806';
+      ctx.fillRect(-8, -5, 16, 11);
+      ctx.strokeStyle = '#FFE066';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(-7.5, -4.5, 15, 10);
+      // Key bow + teeth silhouette
       ctx.fillStyle = '#FFE066';
       ctx.beginPath();
-      ctx.arc(-2.4, 0.5, 2.1, 0, Math.PI * 2);
+      ctx.arc(-3.5, 1, 3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#48C262';
+      ctx.fillStyle = '#1C0806';
       ctx.beginPath();
-      ctx.moveTo(-5, -3);
-      ctx.lineTo(0, -8);
-      ctx.lineTo(5, -3);
-      ctx.lineTo(0, -1);
+      ctx.arc(-3.5, 1, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFE066';
+      ctx.fillRect(-0.5, 0, 7, 2);
+      ctx.fillRect(3.2, 2, 1.4, 2);
+      ctx.fillRect(5.2, 2, 1.4, 1.4);
+    } else if (berry.kind === 'rawst') {
+      // NTLM HASH: hexagonal cyan-amber token chip
+      ctx.fillStyle = '#120504';
+      ctx.beginPath();
+      ctx.moveTo(0, -8);
+      ctx.lineTo(8, -3);
+      ctx.lineTo(8, 5);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-8, 5);
+      ctx.lineTo(-8, -3);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = '#62E8D8';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#62E8D8';
+      ctx.fillRect(-4, -3, 8, 2);
+      ctx.fillStyle = '#FFE066';
+      ctx.fillRect(-3, 0.5, 6, 2);
+      ctx.fillStyle = '#F2643B';
+      ctx.fillRect(-2, 3.5, 4, 2);
+    } else {
+      // TGT TICKET: crimson-gold Kerberos pass ticket
+      ctx.fillStyle = '#3D120C';
+      ctx.beginPath();
+      ctx.roundRect(-8.5, -5.5, 17, 11, 2);
+      ctx.fill();
+      ctx.strokeStyle = '#F2643B';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#FFE066';
+      ctx.fillRect(-6, -3, 5, 6);
+      ctx.fillStyle = '#FFF6B8';
+      ctx.fillRect(1, -2.5, 5.5, 1.8);
+      ctx.fillStyle = '#F2643B';
+      ctx.fillRect(1, 0.8, 4.5, 1.8);
     }
 
     // Twinkling pixel sparkle
@@ -2074,66 +1999,62 @@ export class Table2Renderer {
     ctx.fill();
 
     if (isSealed) {
-      // === 3-HIT CRACKED VOLCANIC BOULDER SEAL ===
+      // === HERO ANIMATION 3: 3-HIT ARMORED FIREWALL ENCRYPTION LOCK ===
       ctx.save();
       ctx.translate(rockJitter, Math.abs(rockJitter) * 0.35);
 
-      // Craggy dark basalt boulder wedged in cavern mouth
-      ctx.fillStyle = rockFlash ? '#9E462C' : '#3E1812';
+      // Octagonal crimson-steel blast door plate
+      ctx.fillStyle = rockFlash ? '#9E3A24' : '#3D120C';
       ctx.strokeStyle = '#140504';
       ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(-16, 13);
-      ctx.quadraticCurveTo(-18, 1, -13, -8);
-      ctx.quadraticCurveTo(-4, -14, 4, -12);
-      ctx.quadraticCurveTo(15, -10, 17, 1);
-      ctx.quadraticCurveTo(17, 12, 11, 16);
-      ctx.quadraticCurveTo(0, 18, -11, 16);
+      ctx.moveTo(-10, -14);
+      ctx.lineTo(10, -14);
+      ctx.lineTo(16, -7);
+      ctx.lineTo(16, 11);
+      ctx.lineTo(10, 17);
+      ctx.lineTo(-10, 17);
+      ctx.lineTo(-16, 11);
+      ctx.lineTo(-16, -7);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Facet highlight on upper-left boulder ridge
-      ctx.fillStyle = rockFlash ? '#FFF0B8' : '#6A2A1E';
-      ctx.beginPath();
-      ctx.moveTo(-12, -4);
-      ctx.quadraticCurveTo(-4, -11, 6, -9);
-      ctx.quadraticCurveTo(2, -3, -8, 1);
-      ctx.closePath();
-      ctx.fill();
+      // Segmented steel lock bars (dimming as locks break)
+      const barsRemaining = Math.max(0, 3 - c.rockHits);
+      for (let i = 0; i < 3; i++) {
+        const by = -8 + i * 7;
+        ctx.fillStyle = i < barsRemaining ? '#1C0806' : '#F2643B';
+        ctx.fillRect(-11, by, 22, 4.5);
+        ctx.strokeStyle = i < barsRemaining ? '#FFE066' : '#FFF6B8';
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(-11, by, 22, 4.5);
+      }
 
-      // Escalating glowing magma cracks inside boulder (1/3 -> 2/3)
+      // Escalating digital breach fractures / hex glow (1/3 -> 2/3)
       if (c.rockHits >= 1) {
-        const crackPulse = 0.72 + Math.sin(now * 0.012) * 0.28;
-        ctx.strokeStyle = c.rockHits >= 2 ? '#FF5E24' : '#E06428';
-        ctx.lineWidth = c.rockHits >= 2 ? 3.2 : 1.8;
+        const pulseCrack = 0.72 + Math.sin(now * 0.014) * 0.28;
+        ctx.strokeStyle = c.rockHits >= 2 ? '#FFE066' : '#F2643B';
+        ctx.lineWidth = c.rockHits >= 2 ? 2.4 : 1.5;
         ctx.beginPath();
-        ctx.moveTo(-2, -10);
-        ctx.lineTo(2, -2);
-        ctx.lineTo(-4, 4);
-        ctx.lineTo(1, 13);
+        ctx.moveTo(-12, -10);
+        ctx.lineTo(0, -1);
+        ctx.lineTo(12, 8);
         if (c.rockHits >= 2) {
-          ctx.moveTo(2, -2);
-          ctx.lineTo(11, 2);
-          ctx.moveTo(-4, 4);
-          ctx.lineTo(-12, 7);
+          ctx.moveTo(10, -9);
+          ctx.lineTo(0, -1);
+          ctx.lineTo(-11, 9);
         }
         ctx.stroke();
-
-        ctx.strokeStyle = c.rockHits >= 2 ? `rgba(255, 246, 184, ${crackPulse})` : '#FFE066';
-        ctx.lineWidth = c.rockHits >= 2 ? 1.5 : 0.9;
-        ctx.stroke();
-
-        // At 2/3 cracks, Table2Boss's glowing fiery eyes peek through the fissure!
         if (c.rockHits >= 2) {
-          ctx.fillStyle = '#FFF6B8';
-          ctx.fillRect(-5.5, 0, 3.2, 2.2);
-          ctx.fillRect(2.5, 0, 3.2, 2.2);
+          ctx.fillStyle = `rgba(255, 224, 102, ${pulseCrack})`;
+          ctx.fillRect(-6, -2, 4, 3);
+          ctx.fillRect(2, -2, 4, 3);
         }
       }
       ctx.restore();
     } else {
-      // === OPEN BOSS2CORE CAVE MOUTH ===
+      // === OPEN MSF EXPLOIT TERMINAL ===
       // Charge-up pulsing rings inside cavern mouth
       if (isCharge || isSwallow) {
         const rPulse = isCharge ? 14 - chargeProg * 7 : 12;
@@ -2283,7 +2204,7 @@ export class Table2Renderer {
       }
       drawPixelText(
         ctx,
-        isCatchPaused ? 'PAUSED' : rockCount >= 2 ? 'CRACK 2/3' : `ROCK ${rockCount}/3`,
+        isCatchPaused ? 'PAUSED' : rockCount >= 2 ? 'CRACK 2/3' : `LOCK ${rockCount}/3`,
         0,
         36,
         isCatchPaused ? '#B89A82' : rockCount >= 2 ? '#FFF29C' : '#FFB84D',
@@ -2343,10 +2264,10 @@ export class Table2Renderer {
 
       drawPixelText(
         ctx,
-        isCatchPaused ? 'PAUSED' : isBossNext ? 'BOSS NEXT' : 'BOSS2CORE',
+        isCatchPaused ? 'PAUSED' : isBossNext ? 'BOSS NEXT' : 'MSF BREACH',
         0,
         36,
-        isCatchPaused ? '#B89A82' : isBossNext ? (beaconPulse > 0.6 ? '#FFF29C' : '#FF8C3B') : '#FFD28A',
+        isCatchPaused ? '#B89A82' : isBossNext ? (beaconPulse > 0.6 ? '#FFF29C' : '#F2643B') : '#FFE066',
         1,
         'center',
         PALETTE.BLACK,
@@ -2734,7 +2655,7 @@ export class Table2Renderer {
     }
 
     if (!frenzyActive) {
-      drawPixelText(ctx, '3X DROPNODE', 58, 494, '#FFE066', 1, 'center', PALETTE.BLACK);
+      drawPixelText(ctx, '3X NODES', 58, 494, '#FFE066', 1, 'center', PALETTE.BLACK);
     }
     ctx.restore();
   }
@@ -2756,7 +2677,7 @@ export class Table2Renderer {
 
     if (nf.phase === 'emerge') {
       const t = Math.min(1, nf.phagliderAapsedMs / nf.emergeDurationMs);
-      // Phase 1 (0..45%): 3 converging amber flame ribbons from the 3 slanted DropNode slots
+      // Phase 1 (0..45%): 3 converging red laser uplinks from the 3 bastion node slots
       if (t < 0.55) {
         const ribP = Math.min(1, t / 0.45);
         ctx.save();
@@ -2768,16 +2689,18 @@ export class Table2Renderer {
         ] as const) {
           const tipX = sx + (cx - sx) * ribP;
           const tipY = sy + (cy - sy) * ribP;
-          ctx.strokeStyle = 'rgba(255, 110, 40, 0.72)';
-          ctx.lineWidth = 4.5 * (1 - ribP * 0.3);
+          ctx.strokeStyle = 'rgba(242, 100, 59, 0.78)';
+          ctx.lineWidth = 3.2 * (1 - ribP * 0.3);
+          ctx.setLineDash([5, 3]);
           ctx.beginPath();
           ctx.moveTo(sx, sy);
-          ctx.quadraticCurveTo((sx + cx) * 0.5 + 14, (sy + cy) * 0.5, tipX, tipY);
+          ctx.lineTo(tipX, tipY);
           ctx.stroke();
 
-          ctx.strokeStyle = '#FFF6B8';
-          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = '#FFE066';
+          ctx.lineWidth = 1.4;
           ctx.stroke();
+          ctx.setLineDash([]);
         }
         ctx.restore();
       }
@@ -2856,19 +2779,20 @@ export class Table2Renderer {
         ctx.fill();
       }
 
-      // 6 orbiting Will-O-Wisp golden flame orbs
+      // 6 orbiting packet beacons + faint laser link ring
+      ctx.strokeStyle = 'rgba(242, 100, 59, 0.32)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + hoverY, 24, 27, 0, 0, Math.PI * 2);
+      ctx.stroke();
       for (let i = 0; i < 6; i++) {
         const ang = now * 0.0028 + (i * Math.PI * 2) / 6;
         const wx = cx + Math.cos(ang) * 24;
         const wy = cy + hoverY + Math.sin(ang) * 27;
-        ctx.fillStyle = 'rgba(255, 110, 40, 0.55)';
-        ctx.beginPath();
-        ctx.arc(wx, wy, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#FFF6B8';
-        ctx.beginPath();
-        ctx.arc(wx, wy, 1.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = 'rgba(242, 100, 59, 0.7)';
+        ctx.fillRect(Math.round(wx - 3), Math.round(wy - 3), 6, 6);
+        ctx.fillStyle = '#FFE066';
+        ctx.fillRect(Math.round(wx - 1.5), Math.round(wy - 1.5), 3, 3);
       }
     } else if (nf.phase === 'vanish') {
       const t = Math.min(1, nf.phagliderAapsedMs / nf.vanishDurationMs);
@@ -2893,10 +2817,10 @@ export class Table2Renderer {
       ctx.globalAlpha = 1;
     }
 
-    // Crisp 2X/3X GUARDIANNODE countdown readout below den
+    // Crisp 2X/3X PRIV-ESC countdown readout below den
     const secs = Math.max(0, Math.ceil(nf.remainingMs / 1000));
     const urgentBlink = secs <= 3 && Math.floor(now / 120) % 2 === 0;
-    const label = nf.phase === 'vanish' ? 'GUARDIANNODE!' : `${nf.scoreMult}X GUARDIANNODE ${formatTimerClock(nf.remainingMs, 0)}`;
+    const label = nf.phase === 'vanish' ? 'PRIV-ESC!' : `${nf.scoreMult}X PRIV-ESC ${formatTimerClock(nf.remainingMs, 0)}`;
     drawPixelText(
       ctx,
       label,
@@ -3128,10 +3052,10 @@ export class Table2Renderer {
     ctx.restore();
     drawPixelText(
       ctx,
-      isOverheat ? 'TIERA2 MAX' : 'FLAME WHEEL',
+      isOverheat ? 'CRACK MAX' : 'HASH CRACKER',
       sp.x - 10,
       sp.y + 27,
-      isOverheat ? (Math.floor(now / 150) % 2 === 0 ? '#FFF6B8' : '#72F2FF') : '#FFD28A',
+      isOverheat ? (Math.floor(now / 150) % 2 === 0 ? '#FFF6B8' : '#72F2FF') : '#FFE066',
       1,
       'center',
       PALETTE.BLACK,
@@ -3215,117 +3139,86 @@ export class Table2Renderer {
     ctx.fillStyle = stage3 ? '#8F341A' : '#4E1D14';
     ctx.fillRect(ox - 9.5, baseY - 1, 19, 3);
 
-    // 2. Dynamic 3-Tone Flame Cradle rising from PlungerUnit up to the Pinball (compresses & intensifies on pull!)
+    // 2. Dynamic Coilgun Magnetic Rail Capacitor Arcs rising up to the ball (compresses & charges on pull!)
     const mouthY = baseY - 24 + pull * 4;
     const ballBottomY = tipY - 2;
     if (activeBurst === 0) {
-      const flameH = Math.max(10, mouthY - ballBottomY + 4);
-      const widthScale = 1 + pull * 0.55;
-      const baseW = (6.2 + Math.sin(now * 0.02) * 0.6) * widthScale;
-      const sway = Math.sin(now * 0.015) * (1.4 - pull * 0.7);
+      const railH = Math.max(10, mouthY - ballBottomY + 4);
       const cradleY = Math.min(mouthY - 6, ballBottomY);
-
-      // Soft warm glow around the flame column & Pinball cradle
       const colMidY = (mouthY + cradleY) * 0.5;
-      const glowR = Math.max(14, flameH * 0.65);
+      const glowR = Math.max(14, railH * 0.65);
       const colGlow = ctx.createRadialGradient(ox, colMidY, 2, ox, colMidY, glowR);
-      colGlow.addColorStop(0, stage3 ? 'rgba(255, 240, 150, 0.45)' : 'rgba(255, 168, 66, 0.30)');
-      colGlow.addColorStop(0.6, 'rgba(230, 72, 34, 0.14)');
+      colGlow.addColorStop(0, stage3 ? 'rgba(255, 224, 102, 0.45)' : 'rgba(242, 100, 59, 0.28)');
+      colGlow.addColorStop(0.65, 'rgba(61, 18, 12, 0.14)');
       colGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = colGlow;
       ctx.beginPath();
       ctx.arc(ox, colMidY, glowR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Outer crimson-orange flame column from PlungerUnit up to Pinball underside
-      ctx.fillStyle = stage3 ? '#FF5E24' : '#E6392E';
+      // Twin magnetic rail guides flanking ball cradle
+      ctx.strokeStyle = stage3 ? '#FFE066' : stage2 ? '#F2643B' : '#8C321F';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(ox - baseW * 0.85, mouthY + 2);
-      ctx.quadraticCurveTo(ox - baseW * 1.15 + sway * 0.4, colMidY, ox - baseW * 0.82, cradleY - 1);
-      ctx.quadraticCurveTo(ox, cradleY + 5, ox + baseW * 0.82, cradleY - 1);
-      ctx.quadraticCurveTo(ox + baseW * 1.15 + sway * 0.4, colMidY, ox + baseW * 0.85, mouthY + 2);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(ox - 9, mouthY + 2);
+      ctx.lineTo(ox - 9, cradleY + 1);
+      ctx.moveTo(ox + 9, mouthY + 2);
+      ctx.lineTo(ox + 9, cradleY + 1);
+      ctx.stroke();
 
-      // Mid bright orange-amber flame core
-      ctx.fillStyle = stage3 ? '#FFE066' : '#FF9F1C';
-      ctx.beginPath();
-      ctx.moveTo(ox - baseW * 0.56, mouthY + 1);
-      ctx.quadraticCurveTo(ox - baseW * 0.72 + sway * 0.6, colMidY, ox - baseW * 0.52, cradleY + 1);
-      ctx.quadraticCurveTo(ox, cradleY + 5.5, ox + baseW * 0.52, cradleY + 1);
-      ctx.quadraticCurveTo(ox + baseW * 0.72 + sway * 0.6, colMidY, ox + baseW * 0.56, mouthY + 1);
-      ctx.closePath();
-      ctx.fill();
-
-      // Inner incandescent golden-white core
-      ctx.fillStyle = stage3 ? '#FFFFFF' : '#FFF6C4';
-      ctx.beginPath();
-      ctx.moveTo(ox - baseW * 0.28, mouthY);
-      ctx.quadraticCurveTo(ox - baseW * 0.34 + sway * 0.3, colMidY + 2, ox, cradleY + 4);
-      ctx.quadraticCurveTo(ox + baseW * 0.34 + sway * 0.3, colMidY + 2, ox + baseW * 0.28, mouthY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle rising flame wisps curling around the Pinball rim
-      for (let i = 0; i < (stage2 ? 4 : 2); i++) {
-        const p = ((now * (stage2 ? 0.0028 : 0.0016) + i * 0.33) % 1);
-        const wx = ox + Math.sin(p * 7 + i * 2.1) * (5 + pull * 3);
-        const wy = mouthY - p * (flameH + 8);
-        ctx.fillStyle = `rgba(255, 232, 128, ${(1 - p) * 0.85})`;
-        ctx.fillRect(Math.round(wx), Math.round(wy), 2, 2);
+      // Stacked pulsing capacitor charge bars climbing from launcher to ball
+      const barCount = stage3 ? 5 : stage2 ? 4 : 3;
+      for (let i = 0; i < barCount; i++) {
+        const frac = (i + 0.5) / barCount;
+        const by = mouthY - frac * (railH - 2);
+        const bw = 5 + (1 - frac) * 4 + (stage3 ? Math.sin(now * 0.04 + i) * 1.4 : 0);
+        const activeBar = ((now * 0.004 + i * 0.28) % 1) < (0.45 + pull * 0.5);
+        ctx.fillStyle = stage3 && activeBar ? '#FFFFFF' : activeBar ? '#FFE066' : '#F2643B';
+        ctx.fillRect(Math.round(ox - bw), Math.round(by - 1), Math.round(bw * 2), 2);
+      }
+      // Subtle electric jump arcs at stage 2/3
+      if (stage2) {
+        ctx.strokeStyle = stage3 ? '#FFF6B8' : '#FFE066';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        const jOff = Math.sin(now * 0.07) * 3;
+        ctx.moveTo(ox - 8, colMidY - 4);
+        ctx.lineTo(ox + jOff, colMidY);
+        ctx.lineTo(ox + 8, colMidY + 4);
+        ctx.stroke();
       }
     }
 
-    // 3. Layered Flamethrower Plume + Expanding Shockwave Ring on Release / TAP! EMBER!
+    // 3. Magnetic Rail Discharge Flash + Expanding EMP Ring on Release / TAP! INJECT!
     if (activeBurst > 0) {
-      const plumeH = (34 + blastPower * 54) * (0.45 + activeBurst * 0.55);
-      const plumeW = (6.5 + blastPower * 4.5) * activeBurst;
-      const flicker = Math.sin(now * 0.05) * 1.8;
+      const beamH = (36 + blastPower * 54) * (0.45 + activeBurst * 0.55);
+      const beamW = (5.0 + blastPower * 3.8) * activeBurst;
       const burstMouthY = baseY - 24;
 
-      // Expanding heat shockwave ring
+      // Expanding gold capacitor shock ring
       const ringR = 5 + (1 - activeBurst) * 16;
       ctx.save();
-      ctx.globalAlpha = activeBurst * 0.85;
-      ctx.strokeStyle = '#FFF29C';
-      ctx.lineWidth = 2;
+      ctx.globalAlpha = activeBurst * 0.9;
+      ctx.strokeStyle = '#FFE066';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.ellipse(ox, burstMouthY - 10 - (1 - activeBurst) * 22, ringR, ringR * 0.45, 0, 0, Math.PI * 2);
+      ctx.ellipse(ox, burstMouthY - 10 - (1 - activeBurst) * 24, ringR, ringR * 0.42, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Outer crimson fire-breath plume
-      ctx.fillStyle = `rgba(230, 57, 46, ${activeBurst * 0.9})`;
-      ctx.beginPath();
-      ctx.moveTo(ox - plumeW * 0.6, burstMouthY);
-      ctx.quadraticCurveTo(ox - plumeW * 1.2, burstMouthY - plumeH * 0.55, ox + flicker, burstMouthY - plumeH);
-      ctx.quadraticCurveTo(ox + plumeW * 1.2, burstMouthY - plumeH * 0.55, ox + plumeW * 0.6, burstMouthY);
-      ctx.closePath();
-      ctx.fill();
+      // Core plasma payload rail beam
+      ctx.fillStyle = `rgba(242, 100, 59, ${activeBurst * 0.85})`;
+      ctx.fillRect(ox - beamW, burstMouthY - beamH, beamW * 2, beamH);
+      ctx.fillStyle = `rgba(255, 224, 102, ${activeBurst * 0.95})`;
+      ctx.fillRect(ox - beamW * 0.55, burstMouthY - beamH * 0.86, beamW * 1.1, beamH * 0.86);
+      ctx.fillStyle = `rgba(255, 255, 255, ${activeBurst})`;
+      ctx.fillRect(ox - beamW * 0.22, burstMouthY - beamH * 0.6, beamW * 0.44, beamH * 0.6);
 
-      // Mid orange fire core
-      ctx.fillStyle = `rgba(255, 159, 28, ${activeBurst * 0.95})`;
-      ctx.beginPath();
-      ctx.moveTo(ox - plumeW * 0.42, burstMouthY);
-      ctx.quadraticCurveTo(ox - plumeW * 0.78, burstMouthY - plumeH * 0.48, ox + flicker * 0.6, burstMouthY - plumeH * 0.82);
-      ctx.quadraticCurveTo(ox + plumeW * 0.78, burstMouthY - plumeH * 0.48, ox + plumeW * 0.42, burstMouthY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Inner white-gold core jet
-      ctx.fillStyle = `rgba(255, 248, 200, ${activeBurst})`;
-      ctx.beginPath();
-      ctx.moveTo(ox - plumeW * 0.22, burstMouthY);
-      ctx.quadraticCurveTo(ox - plumeW * 0.35, burstMouthY - plumeH * 0.32, ox, burstMouthY - plumeH * 0.52);
-      ctx.quadraticCurveTo(ox + plumeW * 0.35, burstMouthY - plumeH * 0.32, ox + plumeW * 0.22, burstMouthY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Rising launch ember sparks
+      // Rising rail discharge sparks
       for (let i = 0; i < 6; i++) {
         const sx = ox + Math.sin(i * 2.1 + now * 0.03) * (4 + (1 - activeBurst) * 6);
-        const sy = burstMouthY - (1 - activeBurst) * (plumeH * 0.9 + i * 7) - i * 4;
-        ctx.fillStyle = i % 2 === 0 ? '#FFF6B8' : '#FF7B25';
+        const sy = burstMouthY - (1 - activeBurst) * (beamH * 0.9 + i * 7) - i * 4;
+        ctx.fillStyle = i % 2 === 0 ? '#FFE066' : '#F2643B';
         ctx.fillRect(Math.round(sx), Math.round(sy), 2, 2);
       }
     }
@@ -3685,7 +3578,7 @@ export class Table2Renderer {
       ctx.stroke();
     }
 
-    drawPixelText(ctx, rapid ? 'KICKERALT' : 'KICKERUNIT', ex, ey + 24, '#FFE066', 1, 'center', PALETTE.BLACK);
+    drawPixelText(ctx, rapid ? 'MSF BOOST' : 'PAYLOAD', ex, ey + 24, '#FFE066', 1, 'center', PALETTE.BLACK);
     ctx.restore();
 
     // 3. KickerUnit -> KickerAlt Ramp-Kicker Equine Sprite & Hoof-Impact Flame Sparks
@@ -4069,17 +3962,17 @@ export class Table2Renderer {
     ctx.lineCap = 'round';
 
     if (vr.phase === 'ACTIVE' || vr.phase === 'MELTING' || vr.phase === 'ERUPTING') {
-      // === BUBBLING CORE CALDERA IN THE CENTERPIECE EMBLEM ===
+      // === HERO ANIMATION 1: EXPLOIT FOUNDRY C2 TERMINAL VORTEX ===
       if (vr.phase === 'ACTIVE' && vr.pullActive) {
         const pullWave = 58 + ((now * 0.06) % 28);
         ctx.strokeStyle = '#FFE066';
         ctx.lineWidth = 1.8;
-        ctx.globalAlpha = 0.25 + vr.pullStrength * 0.5;
+        ctx.globalAlpha = 0.3 + vr.pullStrength * 0.5;
         ctx.beginPath();
         ctx.arc(cx, cy, pullWave, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Twin curved molten lava-pull wake streams tethering the captured trajectory into the caldera
+        // Twin curved encrypted packet-tether streams pulling the ball into the C2 terminal
         const bx = vr.pullBallX;
         const by = vr.pullBallY;
         const midX1 = (bx + cx) * 0.5 + (by - cy) * 0.16;
@@ -4087,16 +3980,16 @@ export class Table2Renderer {
         const midX2 = (bx + cx) * 0.5 - (by - cy) * 0.12;
         const midY2 = (by + cy) * 0.5 + (bx - cx) * 0.12;
         ctx.save();
-        ctx.globalAlpha = 0.4 + vr.pullStrength * 0.52;
-        ctx.setLineDash([5, 5]);
-        ctx.lineDashOffset = -(now * 0.08);
-        ctx.strokeStyle = '#FF9F1C';
+        ctx.globalAlpha = 0.48 + vr.pullStrength * 0.48;
+        ctx.setLineDash([4, 4]);
+        ctx.lineDashOffset = -(now * 0.09);
+        ctx.strokeStyle = '#F2643B';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.moveTo(bx, by);
         ctx.quadraticCurveTo(midX1, midY1, cx, cy);
         ctx.stroke();
-        ctx.strokeStyle = '#FFF6B8';
+        ctx.strokeStyle = '#FFE066';
         ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.moveTo(bx, by);
@@ -4104,15 +3997,15 @@ export class Table2Renderer {
         ctx.stroke();
         ctx.restore();
       }
-      ctx.strokeStyle = pulse ? '#FFF6B8' : '#FF6B35';
-      ctx.lineWidth = vr.phase === 'ACTIVE' ? 2.8 : 3.6;
-      ctx.globalAlpha = vr.phase === 'ACTIVE' ? 0.88 : 1;
+      ctx.strokeStyle = pulse ? '#FFE066' : '#F2643B';
+      ctx.lineWidth = vr.phase === 'ACTIVE' ? 2.6 : 3.4;
+      ctx.globalAlpha = vr.phase === 'ACTIVE' ? 0.9 : 1;
       ctx.beginPath();
       ctx.arc(cx, cy, r + 4, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // Craggy dark basalt core crater rim ring
+      // Armored octagonal bezel rim
       ctx.fillStyle = '#140504';
       ctx.beginPath();
       ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
@@ -4123,30 +4016,53 @@ export class Table2Renderer {
       ctx.arc(cx, cy, r, 0, Math.PI * 2);
       ctx.clip();
 
-      // Deep molten caldera backdrop
-      ctx.fillStyle = vr.flashMs > 0 ? '#7A200E' : '#3B0D06';
+      // Deep C2 CRT radar backdrop
+      ctx.fillStyle = vr.flashMs > 0 ? '#5C1B12' : '#1C0806';
       ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
 
-      // Concentric glowing magma rings
-      const lavaRings = [46, 36, 25, 14];
-      const lavaColors = ['#66160A', '#A82810', '#D9411A', '#FF7A22'];
-      for (let i = 0; i < lavaRings.length; i++) {
-        const wobble = Math.sin(vr.spinPhase * 2.1 + i * 1.5) * 1.6;
-        ctx.fillStyle = lavaColors[i];
-        ctx.beginPath();
-        ctx.arc(cx, cy, lavaRings[i] + wobble, 0, Math.PI * 2);
-        ctx.fill();
+      // Subtle horizontal CRT scanlines
+      ctx.fillStyle = 'rgba(242, 100, 59, 0.08)';
+      for (let sy = cy - r; sy < cy + r; sy += 4) {
+        ctx.fillRect(cx - r, sy, r * 2, 1);
       }
 
-      // 4 Rotating Convection Magma Currents spiraling into caldera core
+      // Concentric target-lock rings
+      const vortexRings = [46, 36, 25, 14];
+      const vortexColors = ['#3D120C', '#6E1E14', '#A8321A', '#F2643B'];
+      for (let i = 0; i < vortexRings.length; i++) {
+        const wobble = Math.sin(vr.spinPhase * 2.1 + i * 1.5) * 1.2;
+        ctx.strokeStyle = vortexColors[i];
+        ctx.lineWidth = i === 3 ? 2.4 : 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, vortexRings[i] + wobble, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Rotating crosshair reticle ticks
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(vr.spinPhase * 0.7);
+      ctx.strokeStyle = 'rgba(255, 224, 102, 0.55)';
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(14, 0);
+        ctx.lineTo(r - 4, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 4 Hex Packet-Spiral capture arms
       for (let arm = 0; arm < 4; arm++) {
         const baseAng = vr.spinPhase + (arm * Math.PI) / 2;
         const isMain = arm % 2 === 0;
-        ctx.strokeStyle = isMain ? '#FFA93A' : '#E04D1F';
-        ctx.lineWidth = isMain ? 4.0 : 2.8;
+        ctx.strokeStyle = isMain ? '#FFE066' : '#F2643B';
+        ctx.lineWidth = isMain ? 2.8 : 2.0;
+        ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        for (let step = 0; step <= 20; step++) {
-          const f = step / 20;
+        for (let step = 0; step <= 18; step++) {
+          const f = step / 18;
           const rad = 7 + f * (r - 7);
           const ang = baseAng - f * 2.35;
           const px = cx + Math.cos(ang) * rad;
@@ -4155,53 +4071,20 @@ export class Table2Renderer {
           else ctx.lineTo(px, py);
         }
         ctx.stroke();
-
-        if (isMain) {
-          ctx.strokeStyle = '#FFF6B8';
-          ctx.globalAlpha = 0.65;
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          for (let step = 3; step <= 16; step++) {
-            const f = step / 20;
-            const rad = 7 + f * (r - 7);
-            const ang = baseAng + 0.14 - f * 2.35;
-            const px = cx + Math.cos(ang) * rad;
-            const py = cy + Math.sin(ang) * rad;
-            if (step === 3) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
-          }
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-        }
+        ctx.setLineDash([]);
       }
 
-      // Bubbling magma blisters popping across the lava surface
-      for (let b = 0; b < 6; b++) {
-        const bPhase = ((now * 0.0014 + b * 0.19) % 1);
-        const bAng = b * 1.05 + vr.spinPhase * 0.35;
-        const bDist = 14 + ((b * 13) % 28);
-        const bx = cx + Math.cos(bAng) * bDist;
-        const by = cy + Math.sin(bAng) * bDist;
-        const bRad = 2.0 + Math.sin(bPhase * Math.PI) * 3.4;
-        ctx.fillStyle = bPhase > 0.72 ? '#FFF6B8' : '#FFB84D';
-        ctx.globalAlpha = (1 - bPhase * 0.65) * 0.85;
-        ctx.beginPath();
-        ctx.arc(bx, by, bRad, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-
-      // Incandescent molten core core eye
+      // Central payload injection core
       const coreGrad = ctx.createRadialGradient(cx, cy, 1, cx, cy, 13);
       coreGrad.addColorStop(0, '#FFFCE0');
-      coreGrad.addColorStop(0.55, '#FFD147');
-      coreGrad.addColorStop(1, '#FF5A1F');
+      coreGrad.addColorStop(0.55, '#FFE066');
+      coreGrad.addColorStop(1, '#F2643B');
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, 11.5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 11.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Pinball spiraling down and melting into incandescent lava!
+      // Ball spiraling into the C2 terminal reticle
       const capBody = vr.ballBody ?? engine.ball;
       if (vr.ballCaptured && (vr.phase === 'MELTING' || vr.phase === 'ERUPTING')) {
         const capInst = engine.balls.find((b) => b.body === capBody);
@@ -4222,8 +4105,7 @@ export class Table2Renderer {
           elevatedOnRamp: false,
         });
         if (vr.ballDepth > 0.08) {
-          // Molten orange-gold heat melt wash submerging the Pinball into the magma
-          ctx.fillStyle = vr.ballDepth > 0.68 ? '#FF9F1C' : '#FF5A1F';
+          ctx.fillStyle = vr.ballDepth > 0.68 ? '#FFE066' : '#F2643B';
           ctx.globalAlpha = Math.min(0.84, vr.ballDepth * 0.84);
           ctx.beginPath();
           ctx.arc(bx, by, 9, 0, Math.PI * 2);
@@ -4239,20 +4121,18 @@ export class Table2Renderer {
         ctx.restore();
       }
 
-      // Flying core ember sparks
+      // Flying hex spark motes
       for (const em of vr.embers) {
         ctx.globalAlpha = Math.max(0, Math.min(1, em.lifeMs / em.maxLifeMs));
         ctx.fillStyle = em.color;
-        ctx.beginPath();
-        ctx.arc(em.x, em.y, em.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(Math.round(em.x - em.r), Math.round(em.y - em.r), em.r * 2, em.r * 2);
       }
       ctx.globalAlpha = 1;
 
-      // Explosive white-gold lava geyser burst ring on ERUPTING!
+      // Crimson-gold payload injection burst ring on launch
       if (vr.phase === 'ERUPTING') {
         const burstProg = Math.min(1, vr.timerMs / 240);
-        ctx.strokeStyle = '#FFF6B8';
+        ctx.strokeStyle = '#FFE066';
         ctx.lineWidth = 3.8 * (1 - burstProg * 0.45);
         ctx.globalAlpha = 1 - burstProg * 0.45;
         ctx.beginPath();
@@ -4266,7 +4146,7 @@ export class Table2Renderer {
       if (vr.phase === 'ACTIVE') {
         drawPixelText(
           ctx,
-          pulse ? 'ROULETTE' : 'CORE',
+          pulse ? 'ROULETTE' : 'C2 VORTEX',
           cx,
           cy - 32,
           pulse ? PALETTE.WHITE : '#FFE066',
@@ -4499,7 +4379,7 @@ export class Table2Renderer {
     const barY = -34;
     const clock = formatTimerClock(fb.timeRemainingMs, 0);
     const titlePrefix = fb.isVariant ? '* ' : '';
-    const title = `${titlePrefix}${isCrestNode ? 'CRESTNODE' : 'TABLEBOSS2'} ${clock}`;
+    const title = `${titlePrefix}${isCrestNode ? 'CRACKMAPEXEC' : 'BLOODHOUND'} ${clock}`;
 
     drawPixelText(
       ctx,
@@ -4549,7 +4429,7 @@ export class Table2Renderer {
       ctx.fill();
       ctx.stroke();
       drawPixelText(ctx, 'TAP!', 274, py - 9, '#FFF29C', 1, 'center', PALETTE.BLACK);
-      drawPixelText(ctx, 'EMBER!', 274, py + 1, '#FF9F1C', 1, 'center', PALETTE.BLACK);
+      drawPixelText(ctx, 'INJECT!', 274, py + 1, '#F2643B', 1, 'center', PALETTE.BLACK);
     }
     if (oz.orbActive) {
       ctx.fillStyle = '#FF6B35';

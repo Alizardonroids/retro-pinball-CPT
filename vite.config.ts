@@ -202,7 +202,12 @@ export default defineConfig({
           ) {
             return 'table-1';
           }
-          if (norm.includes('/Table2Engine') || norm.includes('/Table2Renderer') || norm.includes('/Table2SpriteSheets')) {
+          if (
+            norm.includes('/Table2Engine') ||
+            norm.includes('/Table2Renderer') ||
+            norm.includes('/Table2SpriteSheets') ||
+            norm.includes('/Table2OverlayAssets')
+          ) {
             return 'table-2';
           }
           if (norm.includes('/Table3Engine') || norm.includes('/Table3Renderer') || norm.includes('/Table3SpriteSheets')) {

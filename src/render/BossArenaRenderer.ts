@@ -1479,7 +1479,7 @@ export class BossArenaRenderer {
     ctx.closePath();
     ctx.fill();
 
-    // 4. Twin Animated Molten Lava Waterfalls + Glowing Splash Pools + Floor Crack + Steam Wisps
+    // 4. Twin Animated Crimson-Amber Data/Packet Streams + glowing bus splash nodes
     const drawLavaStream = (
       xTop: number,
       yTop: number,
@@ -1491,41 +1491,40 @@ export class BossArenaRenderer {
       phase: number,
     ): void => {
       ctx.save();
-      ctx.strokeStyle = `rgba(255, 110, 24, ${(0.24 + surge * 0.28).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(242, 100, 59, ${(0.24 + surge * 0.28).toFixed(3)})`;
       ctx.lineWidth = wBot + 8 + surge * 4;
-      ctx.lineCap = 'round';
+      ctx.lineCap = 'butt';
       ctx.beginPath();
       ctx.moveTo(xTop, yTop);
       ctx.lineTo(xBot, yBot);
       ctx.stroke();
 
-      const lGrad = ctx.createLinearGradient(xTop, yTop, xBot, yBot);
-      lGrad.addColorStop(0, surge > 0.2 ? '#FFF5B8' : '#FFD166');
-      lGrad.addColorStop(0.4, '#FF7B24');
-      lGrad.addColorStop(1, '#E63E14');
-      ctx.fillStyle = lGrad;
+      // Recessed dark server conduit
+      ctx.fillStyle = '#1C0806';
       ctx.beginPath();
-      ctx.moveTo(xTop - wTop * 0.5, yTop);
-      ctx.lineTo(xTop + wTop * 0.5, yTop);
-      ctx.lineTo(xBot + wBot * 0.5, yBot);
-      ctx.lineTo(xBot - wBot * 0.5, yBot);
+      ctx.moveTo(xTop - wTop * 0.58, yTop);
+      ctx.lineTo(xTop + wTop * 0.58, yTop);
+      ctx.lineTo(xBot + wBot * 0.58, yBot);
+      ctx.lineTo(xBot - wBot * 0.58, yBot);
       ctx.closePath();
       ctx.fill();
 
-      const spd = 0.0018 + surge * 0.0024;
+      // Streaming glowing amber/gold packet bars
+      const spd = 0.0022 + surge * 0.0028;
       const len = yBot - yTop;
-      for (let s = 0; s < 4; s++) {
-        const t0 = ((tNow * spd + s * 0.26 + phase) % 1);
-        const t1 = Math.min(1, t0 + 0.22);
-        const sx0 = xTop + (xBot - xTop) * t0 + Math.sin(s * 2.1) * (wTop * 0.18);
+      for (let s = 0; s < 5; s++) {
+        const t0 = ((tNow * spd + s * 0.2 + phase) % 1);
+        const t1 = Math.min(1, t0 + 0.14);
+        const sx0 = xTop + (xBot - xTop) * t0;
         const sy0 = yTop + len * t0;
-        const sx1 = xTop + (xBot - xTop) * t1 + Math.sin(s * 2.1) * (wBot * 0.18);
+        const sx1 = xTop + (xBot - xTop) * t1;
         const sy1 = yTop + len * t1;
-        ctx.strokeStyle = s % 2 === 0 ? '#FFF6C2' : '#FFE066';
-        ctx.lineWidth = 1.6 + (s % 2) * 0.7;
+        const laneOff = ((s % 3) - 1) * (wTop * 0.28);
+        ctx.strokeStyle = s % 2 === 0 ? '#FFE066' : '#F2643B';
+        ctx.lineWidth = 2.0 + (s % 2) * 0.6;
         ctx.beginPath();
-        ctx.moveTo(sx0, sy0);
-        ctx.lineTo(sx1, sy1);
+        ctx.moveTo(sx0 + laneOff, sy0);
+        ctx.lineTo(sx1 + laneOff, sy1);
         ctx.stroke();
       }
       ctx.restore();
@@ -1533,47 +1532,33 @@ export class BossArenaRenderer {
 
     const drawLavaPool = (px: number, py: number, rx: number, ry: number, surge: number, phase: number): void => {
       const pulse = reduced ? 0.9 : 0.8 + Math.sin(tNow * 0.008 + phase) * 0.2;
-      ctx.fillStyle = `rgba(255, 118, 28, ${((0.32 + surge * 0.28) * pulse).toFixed(3)})`;
+      // Glowing server bus junction pad
+      ctx.fillStyle = `rgba(242, 100, 59, ${((0.26 + surge * 0.28) * pulse).toFixed(3)})`;
       ctx.beginPath();
-      ctx.ellipse(px, py, rx * 1.45, ry * 1.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(px, py, rx * 1.4, ry * 1.5, 0, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.fillStyle = surge > 0.2 ? '#FF9F28' : '#E64515';
+      ctx.fillStyle = '#1C0806';
+      ctx.strokeStyle = surge > 0.2 ? '#FFE066' : '#F2643B';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+      ctx.rect(px - rx, py - ry, rx * 2, ry * 2);
       ctx.fill();
-
+      ctx.stroke();
       ctx.fillStyle = surge > 0.2 ? '#FFF7C2' : '#FFE066';
-      ctx.beginPath();
-      ctx.ellipse(px, py - 0.5, rx * 0.55 * pulse, ry * 0.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (!reduced) {
-        for (let d = 0; d < 3; d++) {
-          const dt = (tNow * (0.003 + surge * 0.002) + d * 0.33 + phase) % 1;
-          const dx = px + (d - 1) * 5 + Math.sin(dt * 4 + d) * 2.5;
-          const dy = py - Math.sin(dt * Math.PI) * (6 + surge * 5);
-          ctx.fillStyle = dt < 0.5 ? '#FFF5B8' : '#FF8C24';
-          ctx.beginPath();
-          ctx.arc(dx, dy, 1.3 * (1 - dt * 0.4), 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+      ctx.fillRect(px - rx * 0.55 * pulse, py - 1.2, rx * 1.1 * pulse, 2.4);
     };
 
     const drawSteamWisps = (sx: number, sy: number, count: number, surge: number, phase: number): void => {
       if (reduced) return;
+      // Rising digital spark motes above bus junction pads
       for (let i = 0; i < count; i++) {
-        const prog = (tNow * (0.00055 + surge * 0.0004) + i / count + phase) % 1;
+        const prog = (tNow * (0.0008 + surge * 0.0005) + i / count + phase) % 1;
         const wx = sx + Math.sin(prog * 5.2 + i * 1.7 + phase) * 6;
-        const wy = sy - prog * (28 + surge * 10);
-        const r = 4.2 + prog * 7.5;
+        const wy = sy - prog * (26 + surge * 10);
         ctx.save();
-        ctx.globalAlpha = Math.sin(prog * Math.PI) * (0.14 + surge * 0.12);
-        ctx.fillStyle = i % 2 === 0 ? '#D9B8A3' : '#A68374';
-        ctx.beginPath();
-        ctx.arc(wx, wy, r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = Math.sin(prog * Math.PI) * (0.4 + surge * 0.35);
+        ctx.fillStyle = i % 2 === 0 ? '#FFE066' : '#F2643B';
+        ctx.fillRect(Math.round(wx - 1), Math.round(wy - 1), 2, 2);
         ctx.restore();
       }
     };
@@ -1625,60 +1610,36 @@ export class BossArenaRenderer {
     drawGrateUnderglow(54, 514, leftVentFlare, multiActive);
     drawGrateUnderglow(306, 514, rightVentFlare, arena.relaunchTimerMs > 0);
 
-    // 6. Hit-reactive Twin Faceted Amber/Gold Crystal Clusters perched on baked plinths
+    // 6. Hit-reactive Twin Armored Server Rack Nodes flanking (48, 250) and (314, 256)
     const drawAmberCrystalCluster = (cx: number, cy: number, flip: 1 | -1, surge: number, phase: number): void => {
       const shimmer = reduced ? 0.85 : 0.72 + Math.sin(tNow * 0.005 + phase) * 0.28;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(flip, 1);
 
-      ctx.fillStyle = `rgba(255, 148, 38, ${((0.22 + surge * 0.32) * shimmer).toFixed(3)})`;
+      ctx.fillStyle = `rgba(242, 100, 59, ${((0.2 + surge * 0.3) * shimmer).toFixed(3)})`;
       ctx.beginPath();
-      ctx.ellipse(0, -6, 19 + surge * 4, 16 + surge * 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -6, 18 + surge * 4, 15 + surge * 3, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const shards: readonly [number, number, number, number, number][] = [
-        [-9, 3, -13, -11, 5.5],
-        [7, 4, 11, -12, 5.5],
-        [-1, 5, 0, -21, 7.2],
-      ];
-      for (const [bx, by, tx, ty, hw] of shards) {
-        const dx = tx - bx;
-        const dy = ty - by;
-        const len = Math.hypot(dx, dy) || 1;
-        const px = (-dy / len) * hw;
-        const py = (dx / len) * hw;
-        const mx = bx + dx * 0.62;
-        const my = by + dy * 0.62;
-
-        ctx.fillStyle = surge > 0.2 ? '#FFB838' : '#E86A17';
-        ctx.strokeStyle = '#120504';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(bx - px * 0.7, by - py * 0.7);
-        ctx.lineTo(mx - px * 0.85, my - py * 0.85);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(bx, by + 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = surge > 0.2 ? '#FFF5B8' : '#FFC847';
-        ctx.beginPath();
-        ctx.moveTo(bx + px * 0.7, by + py * 0.7);
-        ctx.lineTo(mx + px * 0.85, my + py * 0.85);
-        ctx.lineTo(tx, ty);
-        ctx.lineTo(bx, by + 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.strokeStyle = '#FFF8CC';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(mx + px * 0.2, my + py * 0.2);
-        ctx.lineTo(tx - dx * 0.14, ty - dy * 0.14);
-        ctx.stroke();
+      // Armored server rack cabinet
+      ctx.fillStyle = '#2A0D0A';
+      ctx.strokeStyle = '#120504';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-12, -20, 24, 26);
+      ctx.strokeRect(-12, -20, 24, 26);
+      ctx.strokeStyle = surge > 0.2 ? '#FFE066' : '#B86B2E';
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(-10, -18, 20, 22);
+      // Rack LED strips
+      for (let r = 0; r < 4; r++) {
+        const ly = -15 + r * 5;
+        ctx.fillStyle = '#120504';
+        ctx.fillRect(-8, ly, 16, 3);
+        ctx.fillStyle = surge > 0.2 || r === Math.floor((tNow / 240) % 4) ? '#FFE066' : '#F2643B';
+        ctx.fillRect(-6, ly + 0.7, 5, 1.6);
+        ctx.fillStyle = '#F2643B';
+        ctx.fillRect(1, ly + 0.7, 5, 1.6);
       }
       ctx.restore();
     };
@@ -1873,8 +1834,8 @@ export class BossArenaRenderer {
       ctx.stroke();
     }
 
-    // 5. Jagged Obsidian Ceiling Stalactites flanking the chimney opening
-    const stalactites: readonly [number, number, number, number, boolean][] = [
+    // 5. Overhead Downward Laser Emitters flanking the FIN7 server-vault aperture
+    const emitters: readonly [number, number, number, number, boolean][] = [
       [56, 146, 11, 24, false],
       [78, 128, 14, 30, true],
       [104, 114, 12, 26, true],
@@ -1884,31 +1845,27 @@ export class BossArenaRenderer {
       [284, 129, 13, 28, false],
       [308, 148, 10, 22, false],
     ];
-    for (const [sx, sy, sw, sh, litRight] of stalactites) {
-      ctx.fillStyle = '#24100E';
+    for (const [sx, sy, sw, sh, litRight] of emitters) {
+      // Armored emitter housing
+      ctx.fillStyle = '#3D120C';
       ctx.strokeStyle = '#120504';
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(sx - sw * 0.45, sy, sw * 0.9, Math.min(10, sh * 0.42));
+      ctx.strokeRect(sx - sw * 0.45, sy, sw * 0.9, Math.min(10, sh * 0.42));
+      // Gold nozzle lens
+      const nozzleY = sy + Math.min(10, sh * 0.42);
+      ctx.fillStyle = '#FFE066';
+      ctx.fillRect(sx - 2.5, nozzleY - 1, 5, 2.5);
+      // Faint downward crimson-amber scanning beam
+      const beamAlpha = reduced ? 0.24 : (0.18 + Math.sin(tNow * 0.008 + sx * 0.1) * 0.1);
+      ctx.strokeStyle = `rgba(242, 100, 59, ${beamAlpha.toFixed(3)})`;
+      ctx.lineWidth = litRight ? 2.4 : 1.6;
       ctx.beginPath();
-      ctx.moveTo(sx - sw * 0.55, sy);
-      ctx.lineTo(sx + sw * 0.55, sy);
-      ctx.lineTo(sx + 0.5, sy + sh);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(sx, nozzleY + 1);
+      ctx.lineTo(sx, sy + sh + 10);
       ctx.stroke();
-
-      ctx.fillStyle = litRight ? '#6E321B' : '#4C2115';
-      ctx.beginPath();
-      ctx.moveTo(sx, sy + 1);
-      ctx.lineTo(sx + sw * (litRight ? 0.45 : -0.45), sy + 1);
-      ctx.lineTo(sx + 0.5, sy + sh - 1);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = '#E8A84C';
-      ctx.lineWidth = 0.75;
-      ctx.beginPath();
-      ctx.moveTo(sx + sw * (litRight ? 0.36 : -0.36), sy + 3);
-      ctx.lineTo(sx + 0.5, sy + sh - 2);
+      ctx.strokeStyle = `rgba(255, 224, 102, ${(beamAlpha * 0.9).toFixed(3)})`;
+      ctx.lineWidth = 0.8;
       ctx.stroke();
     }
 
@@ -2002,17 +1959,6 @@ export class BossArenaRenderer {
     now: number,
   ): void {
     const reduced = this.isReducedMotion();
-    const drawPentagon = (r: number): void => {
-      ctx.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
-        const px = Math.cos(a) * r;
-        const py = Math.sin(a) * r;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-    };
 
     for (const pil of arena.pillars) {
       const scale = pil.recoilMs > 0 ? 1 + (pil.recoilMs / 180) * 0.16 : 1;
@@ -2078,48 +2024,37 @@ export class BossArenaRenderer {
         ctx.fill();
       }
 
-      // Pentagonal cracked obsidian magma core
-      const coreGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 15.5);
-      coreGrad.addColorStop(0, isFlash || isLit ? '#FFFBE0' : '#FFE066');
-      coreGrad.addColorStop(0.55, isFlash || isLit ? '#FFAE2B' : '#FF7B24');
-      coreGrad.addColorStop(1, '#D93B0E');
-      ctx.fillStyle = coreGrad;
-      ctx.strokeStyle = '#120504';
-      ctx.lineWidth = 1.8;
-      drawPentagon(15.2);
+      // Armored octagonal encrypted firewall node core
+      const drawOctagon = (r: number): void => {
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = Math.PI / 8 + (i * Math.PI * 2) / 8;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      };
+      ctx.fillStyle = isFlash ? '#FFFFFF' : '#1C0806';
+      ctx.strokeStyle = isFlash ? '#FFFFFF' : isLit ? '#FFE066' : '#F2643B';
+      ctx.lineWidth = isLit ? 2.2 : 1.6;
+      drawOctagon(15.2);
       ctx.fill();
       ctx.stroke();
 
-      // Clip angular dark obsidian plates inside pentagon so molten amber veins show between cracks
-      ctx.save();
-      drawPentagon(14.0);
-      ctx.clip();
-      const plates: readonly [number, number][][] = [
-        [[-3.2, -13], [3.4, -12.5], [2.4, -5.8], [-3.8, -5.2]],
-        [[-13, -5.2], [-5.4, -4.4], [-4.8, 2.2], [-11.8, 3.0]],
-        [[4.6, -4.6], [13.2, -5.2], [11.8, 3.4], [4.2, 2.0]],
-        [[-2.2, -3.4], [2.6, -3.2], [3.4, 3.2], [-3.0, 3.8]],
-        [[-10.8, 4.6], [-4.4, 4.8], [-2.0, 13.0], [-8.8, 12.6]],
-        [[4.2, 4.6], [10.8, 4.8], [8.8, 12.8], [2.2, 13.0]],
-      ];
-      for (let i = 0; i < plates.length; i++) {
-        const pl = plates[i];
-        ctx.fillStyle = isFlash ? '#593326' : i === 3 ? '#2B1413' : '#1B0C0C';
-        ctx.beginPath();
-        ctx.moveTo(pl[0][0], pl[0][1]);
-        for (let k = 1; k < pl.length; k++) ctx.lineTo(pl[k][0], pl[k][1]);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = '#120504';
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      ctx.strokeStyle = isLit ? '#FFE066' : '#120504';
-      ctx.lineWidth = isLit ? 1.3 : 1.5;
-      drawPentagon(15.2);
+      // Inner crimson armor bezel + glowing hex firewall ring
+      ctx.fillStyle = isLit ? '#5C1B12' : '#3D120C';
+      drawOctagon(11.6);
+      ctx.fill();
+      ctx.strokeStyle = isLit ? '#FFF6B8' : '#FFE066';
+      ctx.lineWidth = isLit ? 1.8 : 1.2;
+      drawOctagon(7.8);
       ctx.stroke();
+      ctx.fillStyle = isLit ? '#FFE066' : '#F2643B';
+      ctx.beginPath();
+      ctx.arc(0, 0, isLit ? 3.8 : 2.8, 0, Math.PI * 2);
+      ctx.fill();
 
       if (isLit) {
         drawPixelText(ctx, 'LIT', 0, 26, '#FFE875', 1, 'center', '#120504');
@@ -3280,7 +3215,7 @@ export class BossArenaRenderer {
     ctx.save();
     ctx.translate(b.x + pose.offsetX, b.y + pose.offsetY);
 
-    // MAGMA GUARD bronze-flame crescent shield arc when guarding
+    // FIREWALL GUARD amber hex shield arc when guarding
     if (isGuarding) {
       ctx.strokeStyle = 'rgba(255, 138, 36, 0.34)';
       ctx.lineWidth = 6.4;
@@ -3349,7 +3284,7 @@ export class BossArenaRenderer {
     } else if (isStunned) {
       drawPixelText(ctx, 'STUNNED!', 0, -58, '#FFAE42', 1, 'center', PALETTE.BLACK);
     } else if (isGuarding) {
-      drawPixelText(ctx, 'MAGMA GUARD', 0, -58, '#FFE08A', 1, 'center', PALETTE.BLACK);
+      drawPixelText(ctx, 'FIREWALL GUARD', 0, -58, '#FFE066', 1, 'center', PALETTE.BLACK);
     }
 
     ctx.restore();

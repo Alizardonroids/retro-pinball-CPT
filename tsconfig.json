@@ -19,6 +19,7 @@
   "exclude": [
     "src/game/__tests__/CleanBaseline.test.ts",
     "src/game/__tests__/CrewSyncAssets.test.ts",
-    "src/render/__tests__/Table1OverlayAssets.test.ts"
+    "src/render/__tests__/Table1OverlayAssets.test.ts",
+    "src/render/__tests__/Table2OverlayAssets.test.ts"
   ]
 }

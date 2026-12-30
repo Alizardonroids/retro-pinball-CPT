@@ -1,4 +1,4 @@
-import table2BossSheetUrl from '../assets/sprites/table2-boss-sheet.png';
+import table2BossSheetUrl from '../assets/sprites/table2-fin7-boss-sheet.png';
 import type { BossArenaPhase } from '../game/BossArenaEngine';
 
 export const TABLE2_BOSS_COLS = 4;
@@ -15,11 +15,11 @@ const CANNON_MUZZLE_FLASH_MAX_MS = 360;
 const RECOIL_DURATION_REF_MS = 210;
 const RECOIL_VISUAL_SCALE = 0.65;
 
-/** Normalized twin-cannon hotspots calibrated from the 1344x756 (336x378 cell) Table2Boss sheet. */
-export const TABLE2_BOSS_TELEGRAPH_LEFT_CANNON = { x: 0.234, y: 0.547 } as const;
-export const TABLE2_BOSS_TELEGRAPH_RIGHT_CANNON = { x: 0.711, y: 0.528 } as const;
-export const TABLE2_BOSS_ATTACK_LEFT_MUZZLE = { x: 0.204, y: 0.481 } as const;
-export const TABLE2_BOSS_ATTACK_RIGHT_MUZZLE = { x: 0.821, y: 0.480 } as const;
+/** Normalized twin-cannon hotspots calibrated from the 1344x756 (336x378 cell) FIN7 Intrusion sheet. */
+export const TABLE2_BOSS_TELEGRAPH_LEFT_CANNON = { x: 0.145, y: 0.515 } as const;
+export const TABLE2_BOSS_TELEGRAPH_RIGHT_CANNON = { x: 0.855, y: 0.515 } as const;
+export const TABLE2_BOSS_ATTACK_LEFT_MUZZLE = { x: 0.235, y: 0.505 } as const;
+export const TABLE2_BOSS_ATTACK_RIGHT_MUZZLE = { x: 0.840, y: 0.505 } as const;
 
 export type Table2BossAnimState =
   | 'IDLE'
@@ -55,19 +55,19 @@ export interface Table2BossCellAnchor {
 }
 
 /**
- * Per-frame calibrated anchors derived from red-body torso centroids of the
- * 1344x756 (336x378 cell) transparent Table2Boss sheet so the torso stays locked
- * onto the Matter.js collider (boss.x, boss.y, radius = 34) across all 8 poses.
+ * Per-frame calibrated anchors derived from opaque sprite centroids of the
+ * 1344x756 (336x378 cell) transparent FIN7 Intrusion sheet so the mech torso
+ * stays locked onto the Matter.js collider (boss.x, boss.y, radius = 34) across all 8 poses.
  */
 export const TABLE2_BOSS_CELL_ANCHORS: Readonly<Record<number, Table2BossCellAnchor>> = {
-  0: { ax: 0.484, ay: 0.578 }, // Idle A (identical to Idle B for zero-jitter 2.5 FPS loop)
-  1: { ax: 0.484, ay: 0.578 }, // Idle B
-  2: { ax: 0.532, ay: 0.583 }, // Telegraph (twin cannons charging)
-  3: { ax: 0.537, ay: 0.601 }, // Attack (twin cannons firing)
-  4: { ax: 0.494, ay: 0.580 }, // Hurt (recoil wince)
-  5: { ax: 0.460, ay: 0.562 }, // Stunned (dazed slouch)
-  6: { ax: 0.508, ay: 0.585 }, // Guard (cannons crossed over upper belly)
-  7: { ax: 0.482, ay: 0.590 }, // Defeated (collapsed on knees)
+  0: { ax: 0.486, ay: 0.468 }, // Idle A (matched with Idle B for zero-jitter 2.5 FPS loop)
+  1: { ax: 0.486, ay: 0.468 }, // Idle B
+  2: { ax: 0.484, ay: 0.449 }, // Telegraph (twin payload cannons charging)
+  3: { ax: 0.420, ay: 0.454 }, // Attack (twin payload cannons firing)
+  4: { ax: 0.448, ay: 0.472 }, // Hurt (recoil sparks)
+  5: { ax: 0.526, ay: 0.535 }, // Stunned (overloaded chassis)
+  6: { ax: 0.513, ay: 0.473 }, // Guard (firewall hex barrier raised)
+  7: { ax: 0.477, ay: 0.571 }, // Defeated (shutdown core)
 };
 
 export function frameIndexToGrid(frameIndex: number): { col: number; row: number } {
@@ -526,7 +526,7 @@ interface CalderaEmber {
   color: string;
 }
 
-const CALDERA_EMBER_COLORS = ['#FFB84D', '#FF7A24', '#FFE07D', '#FF5722'] as const;
+const CALDERA_EMBER_COLORS = ['#FFE066', '#F2643B', '#FFB84D', '#FF784F'] as const;
 
 export class ArenaEmberField {
   static readonly MAX_EMBERS = 22;
