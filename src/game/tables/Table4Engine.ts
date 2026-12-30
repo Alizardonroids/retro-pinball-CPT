@@ -232,7 +232,7 @@ const PETAL_ROULETTE_OPTIONS = [
   { id: 'hydroFull', label: 'POLLEN 100%', color: '#3BB06A' },
   { id: 'extraBall', label: '+1 BALL!', color: '#8F54D9' },
   { id: 'catchMode', label: 'CATCH', color: '#D6457A' },
-  { id: 'itemShop', label: 'MART', color: '#2455A6' },
+  { id: 'itemShop', label: 'ARMORY', color: '#2455A6' },
   { id: 'abyssalBoss', label: 'BOSS', color: '#B5384B' },
 ] as const;
 
@@ -2278,7 +2278,7 @@ export class Table4Engine {
         this.state.addScore(SCORE_VALUES.SHOP_DOOR_HIT, true, this.greenhouseMartPos.x, this.greenhouseMartPos.y, '#8CE673');
         this.state.shopStore.addCredits(CREDIT_REWARDS.SHOP_DOOR_HIT);
         this.state.showBanner(
-          'ITEM SHOP',
+          'ARMORY',
           `FRONT DOOR ${this.martDoorHits}/3`,
           PALETTE.WHITE,
           '#8CE673',

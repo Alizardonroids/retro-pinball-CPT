@@ -5,6 +5,7 @@ import { TABLE_CATALOG, type TableSlotId, type TableSpec } from '../config/table
 import type { RetroAudio } from '../audio/RetroAudio';
 import type { GameState } from '../game/GameState';
 import { createMissionEmblemSvg } from '../render/MissionEmblemRenderer';
+import { getThreatIntelCaptureSummary } from './AchievementsModal';
 
 export interface SavedRunPreview {
   score: number;
@@ -21,7 +22,7 @@ export class TitleScreenModal {
   private readonly onPlayNewTable: (tableId: TableSlotId) => void;
   private readonly onOpenCompendium: (tableId: TableSlotId) => void;
   private readonly onOpenSound: (tableId: TableSlotId) => void;
-  private readonly onOpenAchievements?: () => void;
+  private readonly onOpenAchievements?: (tableId: TableSlotId) => void;
   private readonly onBackToTitle?: () => void;
   private readonly onOpenChangelog?: () => void;
   private readonly onOpenToolset?: (tableId: TableSlotId) => void;
@@ -53,7 +54,7 @@ export class TitleScreenModal {
     onPlayNewTable: (tableId: TableSlotId) => void,
     onOpenCompendium: (tableId: TableSlotId) => void,
     onOpenSound: (tableId: TableSlotId) => void,
-    onOpenAchievements?: () => void,
+    onOpenAchievements?: (tableId: TableSlotId) => void,
     onBackToTitle?: () => void,
     onOpenChangelog?: () => void,
     onOpenToolset?: (tableId: TableSlotId) => void,
@@ -515,6 +516,7 @@ export class TitleScreenModal {
       this.audio.playMenuTick?.();
       this.onOpenCompendium(spec.id);
     });
+    subRow.appendChild(dexBtn);
 
     const soundBtn = document.createElement('button');
     soundBtn.type = 'button';
@@ -525,6 +527,7 @@ export class TitleScreenModal {
       this.audio.playMenuTick?.();
       this.onOpenSound(spec.id);
     });
+    subRow.appendChild(soundBtn);
 
     if (this.onOpenToolset && isPlayable) {
       const eqCount = this.state.toolsetStore.getEquippedCount(spec.id);
@@ -532,7 +535,7 @@ export class TitleScreenModal {
       rackBtn.type = 'button';
       rackBtn.className = 'title-sec-btn';
       rackBtn.classList.add('title-grid-span-full');
-      rackBtn.textContent = `⚙ TOOLSET RACK (${eqCount}/4 LOCKED)`;
+      rackBtn.textContent = `⚙ PELICAN CASE TOOLSET (${eqCount}/4 LOCKED)`;
       rackBtn.addEventListener('click', () => {
         this.audio.unlock();
         this.audio.playMenuTick?.();
@@ -541,20 +544,17 @@ export class TitleScreenModal {
       subRow.appendChild(rackBtn);
     }
 
-    subRow.appendChild(dexBtn);
-    subRow.appendChild(soundBtn);
-
     if (this.onOpenAchievements) {
-      const achSummary = this.state.achievementStore.getSummary();
+      const cap = getThreatIntelCaptureSummary(this.state);
       const achBtn = document.createElement('button');
       achBtn.type = 'button';
       achBtn.className = 'title-sec-btn';
       achBtn.classList.add('title-grid-span-full');
-      achBtn.textContent = `★ THREAT INTEL (${achSummary.unlockedCount}/${achSummary.totalCount} · ${achSummary.percent}%)`;
+      achBtn.textContent = `★ THREAT INTEL (${cap.caught}/${cap.total} · ${cap.percent}%)`;
       achBtn.addEventListener('click', () => {
         this.audio.unlock();
         this.audio.playMenuTick?.();
-        this.onOpenAchievements?.();
+        this.onOpenAchievements?.(spec.id);
       });
       subRow.appendChild(achBtn);
     }

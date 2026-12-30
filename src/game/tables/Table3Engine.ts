@@ -160,7 +160,7 @@ export const TESLA_ROULETTE_OPTIONS: readonly TeslaRouletteOption[] = [
   { id: 'hydroFull', label: 'VOLT 100%', shortLabel: 'VOLT', color: '#3BB06A' },
   { id: 'extraBall', label: '+1 BALL!', shortLabel: '1UP', color: '#8F54D9' },
   { id: 'catchMode', label: 'CAPTURE MODE!', shortLabel: 'IDX', color: '#D6457A' },
-  { id: 'itemShop', label: 'ITEM SHOP!', shortLabel: 'SHOP', color: '#2455A6' },
+  { id: 'itemShop', label: 'ARMORY!', shortLabel: 'ARM', color: '#2455A6' },
   { id: 'abyssalBoss', label: 'TESLA BOSS!', shortLabel: 'BOSS', color: '#7A3EB8' },
 ] as const;
 
@@ -2116,7 +2116,7 @@ export class Table3Engine {
     Matter.Body.setPosition(this.ball, { x: this.voltMartGatePos.x - 10, y: this.voltMartGatePos.y + 24 });
     Matter.Body.setVelocity(this.ball, { x: -3.8, y: 6.4 });
     this.martFlashMs = 450;
-    this.state.showBanner('ITEM SHOP EXIT', 'FENCE RE-ELECTRIFIED!', PALETTE.WHITE, '#126E82', 1400);
+    this.state.showBanner('ARMORY EXIT', 'FENCE RE-ELECTRIFIED!', PALETTE.WHITE, '#126E82', 1400);
   }
 
   private registerCollisions(): void {
@@ -2734,7 +2734,7 @@ export class Table3Engine {
         this.state.shopStore.addCredits(CREDIT_REWARDS.SHOP_DOOR_HIT);
         this.spawnLightningArc(266, 248, 294, 246, '#FFE066');
         this.state.showBanner(
-          'ITEM SHOP GATE',
+          'ARMORY GATE',
           `FENCE LOCK ${this.martDoorHits}/3`,
           PALETTE.WHITE,
           '#126E82',

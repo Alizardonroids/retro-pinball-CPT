@@ -1024,7 +1024,7 @@ export class Table3Renderer {
     ctx.fillStyle = '#55657D';
     ctx.fillRect(bx + 28, by - 5, 11, 5);
     ctx.strokeRect(bx + 28, by - 5, 11, 5);
-    drawPixelText(ctx, 'MART', bx + 19, by + 6, '#FFE066', 1, 'center', '#070B14');
+    drawPixelText(ctx, 'ARMORY', bx + 19, by + 6.5, '#FFE066', 0.85, 'center', '#070B14');
 
     // Perimeter Electrified Fence segments matching engine martFenceBodies
     const drawFenceSeg = (x1: number, y1: number, x2: number, y2: number): void => {
@@ -4626,7 +4626,7 @@ export class Table3Renderer {
     const rows: { color: string; text: string }[] = [
       { color: '#5CE1E6', text: 'VAULT C2   - 4 SW OPEN CENTER DOOR' },
       { color: '#E88B2E', text: 'SCOUTNODE    - 2 HITS ZAP 1 SWITCH' },
-      { color: '#2C4975', text: 'ITEM SHOP  - PATH TO 3X GATE' },
+      { color: '#2C4975', text: 'ARMORY     - PATH TO 3X GATE' },
       { color: '#FFE066', text: 'SURGE RAMP - 360 LOOP -> ORB 1-3' },
       { color: '#2B7D94', text: 'SWEEPA     - 3X->EEL->SWEEPC' },
     ];

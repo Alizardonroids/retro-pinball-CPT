@@ -64,18 +64,19 @@ const ELEMENT_ORDER: readonly TableSlotId[] = ['table1', 'table2', 'table3', 'ta
 
 function buildMatrixColumns(): MatrixColumn[] {
   const cols: MatrixColumn[] = [];
-  const spacing = 22;
+  const spacing = 14;
   const count = Math.floor(CANVAS_WIDTH / spacing);
+  const colors = ['#38D4EC', '#38D98A', '#5CE1E6'];
   for (let i = 0; i < count; i++) {
     const seedA = ((i * 89 + 17) % 97) / 97;
     const seedB = ((i * 53 + 29) % 83) / 83;
     cols.push({
-      x: 11 + i * spacing,
-      y: seedA * (CANVAS_HEIGHT + 160) - 80,
-      speed: 18 + seedB * 24,
-      length: 7 + (i % 7),
+      x: 9 + i * spacing,
+      y: seedA * (CANVAS_HEIGHT + 220) - 110,
+      speed: 24 + seedB * 34,
+      length: 10 + (i % 8),
       seed: i * 131 + 17,
-      color: i % 2 === 0 ? '#38D4EC' : '#38D98A',
+      color: colors[i % colors.length],
     });
   }
   return cols;
@@ -83,21 +84,21 @@ function buildMatrixColumns(): MatrixColumn[] {
 
 function buildInitialParticles(): AttractParticle[] {
   const list: AttractParticle[] = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 20; i++) {
     const element = ELEMENT_ORDER[i % ELEMENT_ORDER.length];
     const spec = TABLE_CATALOG.find((t) => t.id === element) ?? TABLE_CATALOG[0];
-    // Deterministic seeded scatter across the 360x640 stage
+    // Deterministic seeded scatter across the 360x640 stage (4 miniature orb emblems per table)
     const seedA = ((i * 73 + 19) % 100) / 100;
     const seedB = ((i * 137 + 41) % 100) / 100;
     const seedC = ((i * 53 + 7) % 100) / 100;
     list.push({
       element,
       color: spec.accentColor,
-      x: 16 + seedA * (CANVAS_WIDTH - 32),
-      y: 20 + seedB * (CANVAS_HEIGHT - 40),
-      vx: (seedC - 0.5) * 14,
-      vy: element === 'table4' ? 14 + seedA * 12 : -(14 + seedB * 18),
-      size: 1.8 + (i % 3) * 0.9,
+      x: 20 + seedA * (CANVAS_WIDTH - 40),
+      y: 28 + seedB * (CANVAS_HEIGHT - 56),
+      vx: (seedC - 0.5) * 10,
+      vy: -(9 + seedA * 9),
+      size: 7.2 + (i % 4) * 1.1,
       phase: seedA * Math.PI * 2,
     });
   }
@@ -114,9 +115,10 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 /**
- * Pure 360x640 Canvas 2D arcade attract scene capturing all 5 tables:
- * 5 elemental radial auras & particles, 5 orbiting iconic Table Specimen,
- * a central 3D rolling Pinball cycling through ball stages, and snapping flippers.
+ * Pure 360x640 Canvas 2D arcade attract scene capturing all 5 CPT missions:
+ * pronounced Matrix binary rain, drifting miniature mission orb emblems,
+ * 5 orbiting tactical mission medallions, a central 3D rolling Crew Sync ball,
+ * and snapping retro flippers.
  */
 export class TitleAttractRenderer {
   private readonly particles: AttractParticle[] = buildInitialParticles();
@@ -204,7 +206,7 @@ export class TitleAttractRenderer {
       ctx.restore();
     }
 
-    // 3. Five-element particle field (bubbles, embers, sparks, leaves, steel glints)
+    // 3. Drifting miniature tactical orb emblems (4 per mission table)
     this.updateAndDrawParticles(ctx, nowMs, dtSec);
 
     // 4. Orbit ring track + 20 blinking chase LEDs cycling all 5 table accents
@@ -329,25 +331,33 @@ export class TitleAttractRenderer {
     nowMs: number,
     dtSec: number,
   ): void {
-    const stepY = 11;
-    const tick = Math.floor(nowMs / 240);
+    const stepY = 10;
+    const tick = Math.floor(nowMs / 200);
     ctx.save();
-    ctx.font = '700 8px monospace';
+    ctx.font = '700 9px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const col of this.matrixColumns) {
       col.y += col.speed * dtSec;
-      const maxSpan = CANVAS_HEIGHT + col.length * stepY + 24;
+      const maxSpan = CANVAS_HEIGHT + col.length * stepY + 28;
       if (col.y > maxSpan) {
         col.y = -stepY * 2;
       }
       for (let j = 0; j < col.length; j++) {
         const gy = col.y - j * stepY;
-        if (gy < -8 || gy > CANVAS_HEIGHT + 8) continue;
+        if (gy < -10 || gy > CANVAS_HEIGHT + 10) continue;
         const bit = ((col.seed + j * 13 + (j === 0 ? tick : Math.floor(tick / 2))) & 1) === 0 ? '0' : '1';
         const fade = 1 - j / col.length;
-        ctx.fillStyle = j === 0 ? '#D4FAFF' : col.color;
-        ctx.globalAlpha = 0.04 + fade * 0.11;
+        if (j === 0) {
+          ctx.fillStyle = '#E6FEFF';
+          ctx.globalAlpha = 0.58;
+        } else if (j === 1) {
+          ctx.fillStyle = '#9DF5FF';
+          ctx.globalAlpha = 0.42;
+        } else {
+          ctx.fillStyle = col.color;
+          ctx.globalAlpha = 0.09 + fade * 0.29;
+        }
         ctx.fillText(bit, col.x, Math.round(gy));
       }
     }
@@ -360,61 +370,36 @@ export class TitleAttractRenderer {
     dtSec: number,
   ): void {
     for (const p of this.particles) {
-      p.x += (p.vx + Math.sin(nowMs * 0.002 + p.phase) * 8) * dtSec;
+      p.x += (p.vx + Math.sin(nowMs * 0.0018 + p.phase) * 7) * dtSec;
       p.y += p.vy * dtSec;
 
-      if (p.y < -12) p.y = CANVAS_HEIGHT + 10;
-      if (p.y > CANVAS_HEIGHT + 12) p.y = -10;
-      if (p.x < 6) p.x = CANVAS_WIDTH - 6;
-      if (p.x > CANVAS_WIDTH - 6) p.x = 6;
+      const pad = p.size + 6;
+      if (p.y < -pad) p.y = CANVAS_HEIGHT + pad;
+      if (p.y > CANVAS_HEIGHT + pad) p.y = -pad;
+      if (p.x < -pad) p.x = CANVAS_WIDTH + pad;
+      if (p.x > CANVAS_WIDTH + pad) p.x = -pad;
 
-      const pulse = 0.45 + 0.4 * Math.sin(nowMs * 0.0045 + p.phase);
+      const pulse = 0.38 + 0.3 * Math.sin(nowMs * 0.0038 + p.phase);
       ctx.save();
       ctx.globalAlpha = pulse;
 
-      if (p.element === 'table1') {
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 1.4, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#E6FBFF';
-        ctx.fillRect(p.x - p.size * 0.5, p.y - p.size * 0.6, 1.2, 1.2);
-      } else if (p.element === 'table2') {
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 1.1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#FFE073';
-        ctx.fillRect(p.x - 0.6, p.y - 0.6, 1.4, 1.4);
-      } else if (p.element === 'table3') {
-        ctx.strokeStyle = p.color;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(p.x - 2, p.y - 3);
-        ctx.lineTo(p.x + 1.5, p.y);
-        ctx.lineTo(p.x - 1, p.y + 0.5);
-        ctx.lineTo(p.x + 2, p.y + 3.5);
-        ctx.stroke();
-      } else if (p.element === 'table4') {
-        ctx.translate(p.x, p.y);
-        ctx.rotate(nowMs * 0.002 + p.phase);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, p.size * 1.6, p.size * 0.75, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // steel 4-point glint
-        const r = p.size * 1.5;
-        ctx.strokeStyle = '#DCE8F5';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(p.x - r, p.y);
-        ctx.lineTo(p.x + r, p.y);
-        ctx.moveTo(p.x, p.y - r);
-        ctx.lineTo(p.x, p.y + r);
-        ctx.stroke();
-      }
+      // Soft outer halo ring
+      ctx.fillStyle = hexToRgba(p.color, 0.2);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size + 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dark miniature orb disc + crisp mission accent border
+      ctx.fillStyle = '#0A1322';
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Shared tactical mission emblem scaled cleanly inside the orb
+      drawMissionEmblemCanvas(ctx, p.element, p.x, p.y, p.size - 1.2, p.color, nowMs);
       ctx.restore();
     }
   }

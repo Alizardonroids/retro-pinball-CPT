@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { APP_VERSION } from '../../config/constants';
 import {
   buildMissionQueue,
   CREW_ROLE_LABELS,
@@ -9,7 +10,10 @@ import {
   OT_ICS_SITES,
 } from '../../config/cptConfig';
 import { MITRE_TTP_CATALOG } from '../../config/mitreCatalog';
+import { RELEASE_NOTES } from '../../config/releaseNotes';
 import { TABLE_CATALOG } from '../../config/tables';
+import { getThreatIntelCaptureSummary } from '../../ui/AchievementsModal';
+import { ItemShopModal } from '../../ui/ItemShopModal';
 import { ACHIEVEMENT_CATALOG } from '../AchievementData';
 import { BOSS_ARENA_CONFIGS } from '../BossArenaConfig';
 import { BALL_COLOR_THEMES, GameState } from '../GameState';
@@ -321,6 +325,130 @@ describe('CPT Retro Pinball systems', () => {
       for (const entry of roster) {
         expect(entry.name.startsWith('SPECIMEN ')).toBe(false);
         expect(entry.name.length).toBeLessThanOrEqual(18);
+      }
+    }
+  });
+
+  it('syncs v1.4.0 release notes chronologically with APP_VERSION', () => {
+    expect(APP_VERSION).toBe('1.4.0');
+    expect(RELEASE_NOTES[0]?.version).toBe('1.4.0');
+    expect(RELEASE_NOTES.map((r) => r.version)).toEqual([
+      '1.4.0',
+      '1.3.0',
+      '1.2.0',
+      '1.1.0',
+      '1.0.0',
+    ]);
+  });
+
+  it('aggregates Threat Intel capture compendium stats across all 4 active tables (111)', () => {
+    const state = new GameState();
+    const empty = getThreatIntelCaptureSummary(state);
+    expect(empty.total).toBe(111);
+    expect(empty.caught).toBe(0);
+
+    state.table1Compendium.markCaught('t1_01', false);
+    state.table2Compendium.markSeen('t2_01');
+    state.table3Compendium.markCaught('t3_01', true);
+    state.table5Compendium.markCaught('t5_01', false);
+
+    const updated = getThreatIntelCaptureSummary(state);
+    expect(updated.caught).toBe(3);
+    expect(updated.seen).toBe(4);
+    expect(updated.variants).toBe(1);
+    expect(updated.percent).toBe(Math.round((3 / 111) * 100));
+  });
+
+  it('gates Pelican Case Toolset purchasing strictly to the on-table Armory', () => {
+    const state = new GameState();
+    state.setActiveTable('table1');
+    state.shopStore.addCredits(5_000, true);
+
+    const noop = () => {};
+    const fakeRoot = {
+      classList: { add: noop, remove: noop },
+      addEventListener: noop,
+      removeEventListener: noop,
+      replaceChildren: noop,
+      appendChild: noop,
+    } as unknown as HTMLElement;
+    const origDoc = (globalThis as { document?: unknown }).document;
+    const origWin = (globalThis as { window?: unknown }).window;
+    const makeEl = () => ({
+      className: '',
+      textContent: '',
+      type: '',
+      addEventListener: noop,
+      append: noop,
+      appendChild: noop,
+    });
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      writable: true,
+      value: { createElement: makeEl },
+    });
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: {
+        ...(origWin as object),
+        addEventListener: noop,
+        removeEventListener: noop,
+      },
+    });
+
+    try {
+      const fakeEngine = { syncHardwareMods: noop, ejectFromItemShop: noop };
+      const fakeAudio = {
+        playMenuTick: noop,
+        playItemShopBuy: noop,
+        stopItemShopMusic: noop,
+      };
+      const modal = new ItemShopModal(
+        fakeRoot,
+        fakeEngine as never,
+        state,
+        fakeAudio as never,
+      );
+
+      // Standalone mode (Pause / Selection Screen) forbids purchasing
+      modal.openStandalone('table1');
+      expect(modal.isPurchaseAllowed()).toBe(false);
+      (modal as unknown as { handlePerkAction: (spec: unknown) => void }).handlePerkAction(
+        getPerksForTable('table1')[0],
+      );
+      expect(state.toolsetStore.isUnlocked('fly_away_kit', 'table1')).toBe(false);
+      expect(state.toolsetStore.getBalanceForTable('table1')).toBe(5_000);
+
+      // On-table Armory allows purchasing & auto-equipping
+      modal.open();
+      expect(modal.isPurchaseAllowed()).toBe(true);
+      (modal as unknown as { handlePerkAction: (spec: unknown) => void }).handlePerkAction(
+        getPerksForTable('table1')[0],
+      );
+      expect(state.toolsetStore.isUnlocked('fly_away_kit', 'table1')).toBe(true);
+
+      // Standalone mode CAN still toggle lock/unequip on owned perks
+      modal.openStandalone('table1');
+      expect(state.toolsetStore.isEquipped('fly_away_kit', 'table1')).toBe(true);
+      (modal as unknown as { handlePerkAction: (spec: unknown) => void }).handlePerkAction(
+        getPerksForTable('table1')[0],
+      );
+      expect(state.toolsetStore.isEquipped('fly_away_kit', 'table1')).toBe(false);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        writable: true,
+        value: origWin,
+      });
+      if (origDoc === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        Object.defineProperty(globalThis, 'document', {
+          configurable: true,
+          writable: true,
+          value: origDoc,
+        });
       }
     }
   });

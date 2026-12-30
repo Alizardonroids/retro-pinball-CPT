@@ -1712,11 +1712,11 @@ export class Table2Renderer {
     ctx.strokeRect(-25, 5, 50, 11);
     drawPixelText(
       ctx,
-      unlocked ? 'MART OPEN' : 'LAB MART',
+      unlocked ? 'ARMORY ON' : 'ARMORY',
       0,
       7.5,
       unlocked ? (openPulse ? '#7CFFB2' : '#FFF6B8') : '#FFF6B8',
-      1,
+      0.9,
       'center',
     );
     ctx.restore();

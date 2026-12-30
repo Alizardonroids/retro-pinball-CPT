@@ -199,7 +199,7 @@ export const FIRE_ROULETTE_OPTIONS: readonly FireRouletteOption[] = [
   { id: 'hydroFull', label: 'HEAT 100%', shortLabel: 'HEAT', color: '#E86C28' },
   { id: 'extraBall', label: '+1 BALL!', shortLabel: '1UP', color: '#8F54D9' },
   { id: 'catchMode', label: 'CAPTURE MODE!', shortLabel: 'IDX', color: '#D6457A' },
-  { id: 'itemShop', label: 'ITEM SHOP!', shortLabel: 'SHOP', color: '#2455A6' },
+  { id: 'itemShop', label: 'ARMORY!', shortLabel: 'ARM', color: '#2455A6' },
   { id: 'abyssalBoss', label: 'MAGMA BOSS!', shortLabel: 'BOSS', color: '#8E38B8' },
 ] as const;
 
@@ -3583,7 +3583,7 @@ export class Table2Engine {
           this.triggerHaptic(24);
           this.camera.triggerShake(1.8, 120);
           this.spawnRampCrestSparks(eg.x, eg.y, 14);
-          this.state.showBanner('RAMPCREST GATE OPEN!', 'CLIMB CLIFF RAMP TO MART!', PALETTE.WHITE, '#FFE066', 1900);
+          this.state.showBanner('RAMPCREST GATE OPEN!', 'CLIMB CLIFF RAMP TO ARMORY!', PALETTE.WHITE, '#FFE066', 1900);
         } else {
           eg.berryRespawnDelayMs = 180;
           this.audio.playTopLaneLit(eg.berriesCollected);

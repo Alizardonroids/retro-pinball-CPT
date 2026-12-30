@@ -1675,7 +1675,7 @@ export class Table4Renderer {
           ? 'LOCK'
           : martOpen
             ? 'OPEN'
-            : 'MART',
+            : 'ARMORY',
       0,
       -mr - 11,
       martOnCd ? '#95B5A2' : !martUnlocked ? '#6E9980' : martOpen ? '#F2C94C' : '#8CE673',

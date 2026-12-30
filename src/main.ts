@@ -262,7 +262,7 @@ function bootstrap(): void {
       audio.startTitleMusic();
       titleScreen.open();
     },
-    () => achievementsModal.open(),
+    () => achievementsModal.open(state.activeTableId),
     () => tutorialModal.open(),
   );
   splashTitle = new SplashTitleModal(
@@ -303,7 +303,7 @@ function bootstrap(): void {
         audio.setCatchMusicPaused(true);
       }, tableId);
     },
-    () => achievementsModal.open(),
+    (tableId) => achievementsModal.open(tableId),
     () => splashTitle.open(),
     () => changelogModal.open(),
     (tableId) => {
@@ -336,7 +336,9 @@ function bootstrap(): void {
     },
   );
   pauseModal.setOnOpenToolset(() => {
-    martModal.openStandalone(activeTable);
+    martModal.openStandalone(activeTable, () => {
+      pauseModal.refreshIfOpen();
+    });
   });
   state.setOnMissionCompleted(() => {
     gameOverModal.open();
@@ -373,6 +375,10 @@ function bootstrap(): void {
   splashTitle.open();
 
   input.setOnTogglePause(() => {
+    if (martModal.getIsOpen()) {
+      martModal.closeAndEject();
+      return;
+    }
     if (changelogModal.getIsOpen()) {
       changelogModal.close();
       return;
@@ -477,7 +483,7 @@ function bootstrap(): void {
           detail: 'Pick another item or mod, or press LEAVE.',
         });
       },
-      '← BACK TO MART',
+      '← BACK TO ARMORY',
     );
   });
 

@@ -115,7 +115,7 @@ export class DebugDrawer {
     const testMartBtn = document.createElement('button');
     testMartBtn.type = 'button';
     testMartBtn.className = 'debug-action-btn';
-    testMartBtn.textContent = 'TEST SHOP';
+    testMartBtn.textContent = 'TEST ARMORY';
     testMartBtn.addEventListener('click', () => this.engine.triggerTestItemShop());
 
     const testSideBossABtn = document.createElement('button');
@@ -200,7 +200,7 @@ export class DebugDrawer {
     const resetMartBtn = document.createElement('button');
     resetMartBtn.type = 'button';
     resetMartBtn.className = 'debug-action-btn danger';
-    resetMartBtn.textContent = 'RESET SHOP';
+    resetMartBtn.textContent = 'RESET ARMORY';
     resetMartBtn.addEventListener('click', () => {
       if (!window.confirm(`Reset ${this.state.activeTableId.toUpperCase()} Item Shop wallet and permanent mods? This cannot be undone.`)) return;
       this.state.shopStore.resetTable(this.state.activeTableId);

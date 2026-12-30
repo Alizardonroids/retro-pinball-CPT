@@ -14,10 +14,10 @@ function formatCredits(amount: number): string {
 }
 
 /**
- * Passive Lockable Toolset Perk Rack (replaces baseline Item Shop).
- * Per-table isolated Credit wallet & unlocks with a 4-slot active locked loadout.
- * Supports both in-table Shop-door access (ejects ball on close) and standalone
- * access from the Mission Carousel / Pause menu.
+ * Pelican Case Toolset & On-Table Armory modal.
+ * - `open()` (on-table Armory ONLY): purchasing & equip/lock toggling enabled.
+ * - `openStandalone()` (Pause Menu, Selection Screen, Game Over): equip/lock-only;
+ *   owned perks sort to the top, unpurchased perks require visiting the Armory.
  */
 export class ItemShopModal {
   private readonly root: HTMLElement;
@@ -26,6 +26,7 @@ export class ItemShopModal {
   private readonly audio: RetroAudio;
 
   private isOpen = false;
+  private allowPurchase = true;
   private standaloneTableId: TableSlotId | null = null;
   private standaloneOnClose: (() => void) | null = null;
   private selectedIndex = 0;
@@ -57,8 +58,23 @@ export class ItemShopModal {
     return this.standaloneTableId ?? this.state.activeTableId;
   }
 
+  private getOrderedPerks(tableId: TableSlotId): ToolsetPerkSpec[] {
+    const perks = [...getPerksForTable(tableId)];
+    if (this.allowPurchase) return perks;
+    const store = this.state.toolsetStore;
+    return perks.sort((a, b) => {
+      const aEq = store.isEquipped(a.id, tableId) ? 2 : store.isUnlocked(a.id, tableId) ? 1 : 0;
+      const bEq = store.isEquipped(b.id, tableId) ? 2 : store.isUnlocked(b.id, tableId) ? 1 : 0;
+      return bEq - aEq;
+    });
+  }
+
   getIsOpen(): boolean {
     return this.isOpen;
+  }
+
+  isPurchaseAllowed(): boolean {
+    return this.allowPurchase;
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -68,7 +84,7 @@ export class ItemShopModal {
       this.closeAndEject();
       return;
     }
-    const list = getPerksForTable(this.getTargetTableId());
+    const list = this.getOrderedPerks(this.getTargetTableId());
     if (e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
       this.selectedIndex = (this.selectedIndex - 1 + list.length) % list.length;
@@ -90,35 +106,43 @@ export class ItemShopModal {
     }
   };
 
+  /**
+   * On-table Armory entry ONLY: purchasing and equip/lock toggling both enabled.
+   */
   open(): void {
     this.standaloneTableId = null;
     this.standaloneOnClose = null;
+    this.allowPurchase = true;
     if (!this.isOpen) {
       window.addEventListener('keydown', this.onKeyDown);
     }
     this.isOpen = true;
     this.selectedIndex = 0;
     this.feedback = {
-      headline: 'CPT TOOLSET RACK',
-      detail: `Unlock perks & lock up to ${MAX_EQUIPPED_PERKS} active passive mods.`,
+      headline: 'TABLE ARMORY',
+      detail: `Buy perks with CR & lock up to ${MAX_EQUIPPED_PERKS} active mods.`,
       tone: 'ok',
     };
     this.root.classList.remove('hidden');
     this.render();
   }
 
+  /**
+   * Standalone Pelican Case Toolset (Pause Menu, Selection Screen, Game Over):
+   * Equip/lock-only for owned perks. Unpurchased perks require visiting the on-table Armory.
+   */
   openStandalone(tableId: TableSlotId, onClose?: () => void): void {
     this.standaloneTableId = tableId;
     this.standaloneOnClose = onClose ?? null;
+    this.allowPurchase = false;
     if (!this.isOpen) {
       window.addEventListener('keydown', this.onKeyDown);
     }
     this.isOpen = true;
     this.selectedIndex = 0;
-    const spec = TABLE_CATALOG.find((t) => t.id === tableId);
     this.feedback = {
-      headline: `${spec?.title ?? tableId.toUpperCase()} ARMORY`,
-      detail: `Isolated wallet · Lock up to ${MAX_EQUIPPED_PERKS} passive perks.`,
+      headline: 'PELICAN CASE (EQUIP ONLY)',
+      detail: 'Toggle owned perks · Visit table Armory to buy new gear.',
       tone: 'ok',
     };
     this.root.classList.remove('hidden');
@@ -160,6 +184,7 @@ export class ItemShopModal {
     this.isOpen = false;
     this.standaloneTableId = null;
     this.standaloneOnClose = null;
+    this.allowPurchase = true;
     window.removeEventListener('keydown', this.onKeyDown);
     this.audio.stopItemShopMusic();
     this.root.classList.add('hidden');
@@ -177,6 +202,16 @@ export class ItemShopModal {
     haptics.triggerGesture('light');
 
     if (!store.isUnlocked(spec.id, tid)) {
+      if (!this.allowPurchase) {
+        this.audio.playMenuTick?.();
+        this.feedback = {
+          headline: 'ARMORY REQUIRED',
+          detail: `Visit the on-table Armory to purchase ${spec.name}.`,
+          tone: 'warn',
+        };
+        this.render();
+        return;
+      }
       const res = store.unlockPerk(spec.id, tid);
       if (!res.ok) {
         this.audio.playMenuTick?.();
@@ -195,7 +230,7 @@ export class ItemShopModal {
       this.feedback = {
         headline: `UNLOCKED: ${spec.name}`,
         detail: res.autoEquipped
-          ? 'Locked into an active loadout slot!'
+          ? 'Locked into an active Pelican Case slot!'
           : `Loadout full (${MAX_EQUIPPED_PERKS}/${MAX_EQUIPPED_PERKS}). Unlock a slot to equip.`,
         tone: 'ok',
       };
@@ -207,7 +242,7 @@ export class ItemShopModal {
     if (!res.ok && res.reason === 'SLOTS_FULL') {
       this.audio.playMenuTick?.();
       this.feedback = {
-        headline: `LOADOUT FULL (${MAX_EQUIPPED_PERKS}/${MAX_EQUIPPED_PERKS})`,
+        headline: `CASE FULL (${MAX_EQUIPPED_PERKS}/${MAX_EQUIPPED_PERKS})`,
         detail: 'Unequip an active perk first to lock this modifier.',
         tone: 'warn',
       };
@@ -219,7 +254,7 @@ export class ItemShopModal {
       this.engine.syncHardwareMods();
     }
     this.feedback = {
-      headline: res.equipped ? `LOCKED IN: ${spec.name}` : `UNLOCKED SLOT: ${spec.name}`,
+      headline: res.equipped ? `LOCKED IN: ${spec.name}` : `REMOVED: ${spec.name}`,
       detail: spec.description,
       tone: 'ok',
     };
@@ -231,7 +266,7 @@ export class ItemShopModal {
     const tid = this.getTargetTableId();
     const tableSpec = TABLE_CATALOG.find((t) => t.id === tid) ?? TABLE_CATALOG[0];
     const store = this.state.toolsetStore;
-    const perks = getPerksForTable(tid);
+    const perks = this.getOrderedPerks(tid);
     const equipped = store.getEquippedPerks(tid);
     const balance = store.getBalanceForTable(tid);
 
@@ -250,10 +285,14 @@ export class ItemShopModal {
     titleWrap.className = 'toolset-title-wrap';
     const title = document.createElement('div');
     title.className = 'mart-title';
-    title.textContent = '⚙ TOOLSET RACK';
+    title.textContent = this.allowPurchase
+      ? '⚙ ARMORY · PELICAN CASE'
+      : '⚙ PELICAN CASE TOOLSET';
     const sub = document.createElement('div');
     sub.className = 'toolset-subtitle';
-    sub.textContent = `${tableSpec.title} · ${perks.length} PERKS`;
+    sub.textContent = this.allowPurchase
+      ? `${tableSpec.title} · BUY & EQUIP`
+      : `${tableSpec.title} · EQUIP OWNED ONLY`;
     titleWrap.append(title, sub);
 
     const balPill = document.createElement('div');
@@ -300,9 +339,10 @@ export class ItemShopModal {
       const unlocked = store.isUnlocked(spec.id, tid);
       const isEq = store.isEquipped(spec.id, tid);
       const canAfford = balance >= spec.cost;
+      const armoryLocked = !unlocked && !this.allowPurchase;
 
       const row = document.createElement('div');
-      row.className = `toolset-row${idx === this.selectedIndex ? ' selected' : ''}${isEq ? ' equipped' : ''}`;
+      row.className = `toolset-row${idx === this.selectedIndex ? ' selected' : ''}${isEq ? ' equipped' : ''}${armoryLocked ? ' armory-locked' : ''}`;
       row.addEventListener('click', () => {
         this.selectedIndex = idx;
         this.handlePerkAction(spec);
@@ -326,7 +366,10 @@ export class ItemShopModal {
 
       const actionBtn = document.createElement('button');
       actionBtn.type = 'button';
-      if (!unlocked) {
+      if (armoryLocked) {
+        actionBtn.className = 'toolset-act-btn armory-only';
+        actionBtn.textContent = `ARMORY · ${formatCredits(spec.cost)}`;
+      } else if (!unlocked) {
         actionBtn.className = `toolset-act-btn buy${canAfford ? '' : ' disabled'}`;
         actionBtn.textContent = formatCredits(spec.cost);
       } else if (isEq) {
@@ -353,7 +396,7 @@ export class ItemShopModal {
     const leaveBtn = document.createElement('button');
     leaveBtn.type = 'button';
     leaveBtn.className = 'mart-leave-btn';
-    leaveBtn.textContent = this.standaloneTableId ? 'DONE' : 'LEAVE RACK';
+    leaveBtn.textContent = this.allowPurchase ? 'LEAVE ARMORY' : 'DONE';
     leaveBtn.addEventListener('click', () => this.closeAndEject());
     footer.appendChild(leaveBtn);
 

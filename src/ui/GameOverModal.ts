@@ -227,7 +227,7 @@ export class GameOverModal {
       const rackBtn = document.createElement('button');
       rackBtn.type = 'button';
       rackBtn.className = 'go-btn-secondary';
-      rackBtn.textContent = '⚙ TOOLSET RACK';
+      rackBtn.textContent = '⚙ PELICAN CASE TOOLSET';
       rackBtn.addEventListener('click', () => {
         this.audio.playMenuTick?.();
         this.close();

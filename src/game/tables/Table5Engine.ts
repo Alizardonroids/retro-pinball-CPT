@@ -244,7 +244,7 @@ const FORGE_ROULETTE_OPTIONS = [
   { id: 'hydroFull', label: 'CHARGE 100%', color: '#3E8FA8' },
   { id: 'extraBall', label: '+1 BALL!', color: '#8F54D9' },
   { id: 'catchMode', label: 'CATCH', color: '#D6457A' },
-  { id: 'itemShop', label: 'MART', color: '#3B5998' },
+  { id: 'itemShop', label: 'ARMORY', color: '#3B5998' },
   { id: 'abyssalBoss', label: 'BOSS', color: '#A83B4A' },
 ] as const;
 
@@ -2168,10 +2168,10 @@ export class Table5Engine {
         this.audio.playDropTargetHit();
         Matter.Body.setVelocity(ballBody, { x: -5.4, y: 4.2 });
         this.state.showBanner(
-          'SUPPLY MART LOCKED',
+          'ARMORY LOCKED',
           this.martPostExitCooldownMs > 0
             ? `RESTOCKING ${formatTimerClock(this.martPostExitCooldownMs, 1)}`
-            : 'TUNNEL TO UNLOCK MART!',
+            : 'TUNNEL TO UNLOCK ARMORY!',
           '#7D93AE',
           '#0B1017',
           1200,
@@ -2210,7 +2210,7 @@ export class Table5Engine {
         this.audio.playDropTargetHit();
         Matter.Body.setVelocity(ballBody, { x: -6.4, y: 4.8 });
         this.state.showBanner(
-          `SUPPLY MART ${this.martDoorHits}/3`,
+          `ARMORY ${this.martDoorHits}/3`,
           this.martDoorHits === 2 ? 'BLAST DOOR OPEN — HIT ONCE!' : 'AIM BLAST DOOR 3X TO ENTER!',
           '#F0A848',
           '#0B1017',
@@ -3573,7 +3573,7 @@ export class Table5Engine {
           this.state.itemShopOpen = true;
           this.martFlashMs = 500;
           this.state.showBanner(
-            'SUPPLY MART UNLOCKED!',
+            'ARMORY UNLOCKED!',
             'AIM BLAST DOOR 3X TO ENTER!',
             '#F0A848',
             '#0B1017',

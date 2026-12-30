@@ -193,7 +193,7 @@ export class Table1Renderer {
     );
     drawPixelText(
       ctx,
-      martOpen ? 'MART' : 'RAMP',
+      martOpen ? 'ARMORY' : 'RAMP',
       196,
       384,
       martOpen ? '#F4C852' : t.accentPrimary,
@@ -2780,10 +2780,10 @@ export class Table1Renderer {
     ctx.fill();
     ctx.stroke();
 
-    // Crisp weathered MART plaque centered on the pirate ship's hull
+    // Crisp weathered ARMORY plaque centered on the pirate ship's hull
     drawPixelText(
       ctx,
-      'MART',
+      'ARMORY',
       cx,
       cy + 14.5,
       flash ? PALETTE.BLUE_DARK : open ? (pulse ? PALETTE.WHITE : '#F4C852') : '#D9CBB2',

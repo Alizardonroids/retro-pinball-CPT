@@ -59,7 +59,7 @@ export const DAILY_CHALLENGE_POOL: readonly DailyChallengeSpec[] = [
   { id: 'upgrade_1', title: 'DAILY UPGRADE', description: 'Complete 1 XP Upgrade Mode session today', kind: 'upgrade', target: 1 },
   { id: 'roulette_2', title: 'ROULETTE SPIN', description: 'Spin Table 1 Center Roulette 2 times today', kind: 'roulette', target: 2, tableId: 'table1' },
   { id: 'full_emblem_1', title: 'EMBLEM SWEEP', description: 'Clear all 3 Run Challenges in a single game', kind: 'fullEmblem', target: 3 },
-  { id: 'shop_buy_2', title: 'SHOP RUN', description: 'Buy 2 items or upgrades in Item Shop today', kind: 'shopBuy', target: 2 },
+  { id: 'shop_buy_2', title: 'ARMORY RUN', description: 'Unlock 2 perks in the table Armory today', kind: 'shopBuy', target: 2 },
 ];
 
 const PLAYABLE_TABLE_IDS = new Set<TableSlotId>(

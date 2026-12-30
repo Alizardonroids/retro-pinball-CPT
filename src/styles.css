@@ -367,11 +367,11 @@ html[data-theme='table1'] .debug-action-btn.danger:hover {
   color: #edeae0;
 }
 
-/* In-Play Matte Retro Item Shop Shop Modal */
+/* In-Play Armory & Pelican Case Toolset Modal (renders above Pause & Mission Log) */
 .shop-root {
   position: absolute;
   inset: 0;
-  z-index: 15;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1889,7 +1889,7 @@ html[data-theme='table5'] .pause-challenge-row.done {
   z-index: 14;
   display: flex;
   flex-direction: column;
-  padding: 8px 10px 8px;
+  padding: 10px 10px 10px;
   overflow: hidden;
   background: radial-gradient(
     circle at 50% 24%,
@@ -1910,7 +1910,7 @@ html[data-theme='table5'] .pause-challenge-row.done {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 5px;
+  gap: 8px;
   height: 100%;
   width: 100%;
   min-height: 0;
@@ -1961,20 +1961,22 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .title-carousel-wrap {
   flex: 1 1 auto;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 6px;
   min-height: 0;
+  padding: 2px 0;
   overflow: hidden;
 }
 
 .title-nav-btn {
-  flex: 0 0 26px;
-  height: 44px;
-  background: rgba(10, 20, 34, 0.82);
+  flex: 0 0 30px;
+  height: 56px;
+  align-self: center;
+  background: rgba(10, 20, 34, 0.85);
   color: #f2f4ec;
   border: 2px solid var(--title-accent, #3ec4d4);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
 }
@@ -1989,9 +1991,10 @@ html[data-theme='table5'] .pause-challenge-row.done {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 8px 8px;
+  justify-content: space-evenly;
+  gap: 6px;
+  padding: 10px 10px;
+  height: 100%;
   max-height: 100%;
   overflow: hidden;
   background: rgba(10, 20, 34, 0.82);
@@ -2004,8 +2007,9 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 
 .title-table-card.has-ics {
-  gap: 3px;
-  padding: 6px 7px;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 7px 8px;
   background: rgba(24, 30, 38, 0.9);
 }
 
@@ -2186,12 +2190,13 @@ html[data-theme='table5'] .pause-challenge-row.done {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .title-play-btn {
   width: 100%;
-  padding: 8px 10px;
+  min-height: 40px;
+  padding: 10px 10px;
   background: var(--title-accent, #3ec4d4);
   color: #081524;
   border: 2px solid #f2f4ec;
@@ -2199,7 +2204,7 @@ html[data-theme='table5'] .pause-challenge-row.done {
   font-family: inherit;
   font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   cursor: pointer;
 }
 
@@ -2219,7 +2224,7 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .title-sub-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: 6px;
 }
 
 .title-sub-actions.three-col {
@@ -2227,7 +2232,8 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 
 .title-sec-btn {
-  padding: 5.5px 5px;
+  min-height: 34px;
+  padding: 7px 6px;
   background: rgba(10, 20, 34, 0.85);
   color: #e6f2fa;
   border: 1.5px solid var(--title-accent, #3ec4d4);
@@ -2236,6 +2242,40 @@ html[data-theme='table5'] .pause-challenge-row.done {
   font-weight: 900;
   letter-spacing: 0.05em;
   cursor: pointer;
+}
+
+@media (max-height: 680px) {
+  .title-root {
+    padding: 7px 8px;
+  }
+  .title-shell {
+    gap: 4px;
+  }
+  .title-table-card {
+    gap: 3px;
+    padding: 6px 7px;
+  }
+  .title-table-card.has-ics {
+    gap: 2px;
+    padding: 4px 6px;
+  }
+  .title-actions,
+  .title-sub-actions {
+    gap: 4px;
+  }
+  .title-play-btn {
+    min-height: 34px;
+    padding: 7px 8px;
+    font-size: 10.5px;
+  }
+  .title-sec-btn {
+    min-height: 29px;
+    padding: 5px 4px;
+    font-size: 8px;
+  }
+  .title-nav-btn {
+    height: 46px;
+  }
 }
 
 .title-sec-btn:hover {
@@ -4327,7 +4367,77 @@ html[data-theme='table5'] .pause-challenge-row.done {
   box-shadow: 0 0 8px var(--site-accent, #e6a832);
 }
 
-/* Toolset Perk Rack */
+/* Toolset Perk Rack & On-Table Armory */
+.mart-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: rgba(8, 12, 20, 0.84);
+}
+.mart-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 10px;
+  background: #141c29;
+  border: 2.5px solid #e6edf5;
+  box-shadow:
+    inset 0 0 0 2px #2f5da8,
+    0 8px 24px rgba(0, 0, 0, 0.6);
+  color: #f2f4ec;
+}
+.mart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 7px;
+  background: linear-gradient(180deg, #274f8e, #1a3766);
+  border: 1.5px solid #dbe6f5;
+}
+.mart-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+}
+.mart-money-pill {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  background: #2b2106;
+  border: 1.5px solid #f2c94c;
+  color: #fff6c2;
+  font-size: 9px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.mart-footer {
+  display: flex;
+  justify-content: stretch;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mart-leave-btn {
+  appearance: none;
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 8px 12px;
+  background: #265e9e;
+  border: 2px solid #f2f4ec;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.mart-leave-btn:hover {
+  background: #3ec4d4;
+  color: #081524;
+}
 .toolset-card {
   max-height: 92vh;
   display: flex;
@@ -4422,6 +4532,11 @@ html[data-theme='table5'] .pause-challenge-row.done {
   background: #122E22;
   border-color: #5CE68A;
 }
+.toolset-row.armory-locked {
+  opacity: 0.68;
+  background: #101622;
+  border-style: dashed;
+}
 .toolset-row-info {
   display: flex;
   flex-direction: column;
@@ -4468,6 +4583,12 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 .toolset-act-btn.buy { background: #9E7B1C; color: #FFF9D6; }
 .toolset-act-btn.buy.disabled { background: #28303D; color: #7C8B9E; }
+.toolset-act-btn.armory-only {
+  background: #1A2230;
+  color: #9BB0C9;
+  border: 1px dashed rgba(155, 176, 201, 0.45);
+  font-size: 8px;
+}
 .toolset-act-btn.equip { background: #265E9E; color: #FFFFFF; }
 .toolset-act-btn.locked { background: #1F7A47; color: #FFFFFF; border-color: #8CF5B2; }
 
@@ -4525,6 +4646,173 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 .mlog-tabs {
   grid-template-columns: repeat(3, 1fr);
+}
+.mlog-tabs-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.mlog-tabs-4 .ach-tab {
+  font-size: 7.2px;
+  padding: 5px 2px;
+  letter-spacing: 0.02em;
+}
+.mlog-ach-summary {
+  padding: 6px 8px;
+}
+.mlog-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 8px;
+  background: #0F1724;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.mlog-filter-chip {
+  appearance: none;
+  padding: 2px 6px;
+  background: #1B2536;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  color: #C7D9E6;
+  font-family: inherit;
+  font-size: 7.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mlog-filter-chip.active {
+  background: #3EC4D4;
+  border-color: #FFFFFF;
+  color: #091321;
+}
+
+/* Threat Intel Capture Compendium */
+.t-intel-tabs {
+  grid-template-columns: repeat(4, 1fr);
+}
+.t-intel-tabs .ach-tab {
+  font-size: 7px;
+  padding: 5px 2px;
+  letter-spacing: 0.01em;
+}
+.t-intel-row.seen {
+  border-color: rgba(126, 224, 240, 0.45);
+  background: #132234;
+}
+.t-intel-num {
+  flex: 0 0 42px;
+  padding: 4px 2px;
+  border-radius: 4px;
+  font-size: 8px;
+  font-weight: 900;
+  text-align: center;
+  background: #1D2736;
+  color: #7D93AE;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.t-intel-num.seen {
+  background: #183E54;
+  color: #A8ECFA;
+  border-color: #3EC4D4;
+}
+.t-intel-num.caught {
+  background: #1A4D35;
+  color: #D4FFE2;
+  border-color: #6CE69A;
+}
+.t-intel-status {
+  font-size: 7.5px;
+  font-weight: 900;
+  color: #7D93AE;
+  white-space: nowrap;
+}
+.t-intel-status.seen {
+  color: #7EE0F0;
+}
+.t-intel-status.caught {
+  color: #8CE6A8;
+}
+.t-intel-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+.t-intel-rarity {
+  font-size: 6.8px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #232E3F;
+  color: #B4C4D6;
+}
+.t-intel-rarity.rar-uncommon { color: #7EE0F0; background: #163042; }
+.t-intel-rarity.rar-rare { color: #FFE066; background: #3D3110; }
+.t-intel-rarity.rar-legendary { color: #E2A8FF; background: #371F52; }
+.t-intel-var-pill {
+  font-size: 6.8px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #4F3A08;
+  border: 1px solid #FFE066;
+  color: #FFF4B8;
+}
+
+/* Pause Mission Phases & Sub-Tasks Checklist */
+.pause-mission-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(158, 197, 214, 0.45) rgba(10, 20, 34, 0.35);
+}
+.pause-phase-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #9BB0C9;
+  padding: 3px 4px 1px;
+  margin-top: 2px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.pause-phase-head.active {
+  color: #7EE0F0;
+  border-bottom-color: rgba(62, 196, 212, 0.55);
+}
+.pause-phase-head.done {
+  color: #8CE6A8;
+  border-bottom-color: rgba(92, 230, 138, 0.45);
+}
+.pause-mission-row {
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-size: 7.8px;
+  gap: 6px;
+}
+.pause-mission-row.active {
+  background: rgba(62, 196, 212, 0.18);
+  border: 1px solid rgba(62, 196, 212, 0.65);
+  color: #FFFFFF;
+}
+.pause-mission-row.missed {
+  color: #D98E73;
+  opacity: 0.85;
+}
+.pause-mission-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pause-mission-status {
+  flex: 0 0 auto;
+  font-weight: 800;
+  font-size: 7.2px;
+  white-space: nowrap;
 }
 .mlog-section-lbl {
   font-size: 9px;

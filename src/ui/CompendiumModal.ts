@@ -1,15 +1,23 @@
 import { getOtIcsSiteSpec, OT_ICS_SITES } from '../config/cptConfig';
 import { MITRE_TTP_CATALOG } from '../config/mitreCatalog';
 import { TABLE_CATALOG, type TableSlotId } from '../config/tables';
+import {
+  ACHIEVEMENT_CATALOG,
+  ACHIEVEMENT_CATEGORIES,
+  type AchievementCategory,
+} from '../game/AchievementData';
 import type { GameState } from '../game/GameState';
 import type { Table1Engine } from '../game/tables/Table1Engine';
 
-type LogTab = 'grades' | 'aars' | 'mitre';
+type LogTab = 'achievements' | 'grades' | 'aars' | 'mitre';
+type AchievementFilter = 'all' | AchievementCategory;
 
 /**
- * Repurposed Compendium modal -> CPT Mission Log & MITRE TTP Codex.
- * Displays persisted S/A/B/C Log Grades (by table + all 5 OT/ICS sites),
- * recent After Action Reports, and all 22 MITRE ATT&CK / ICS T-codes.
+ * MISSION LOG modal: unified Achievements & CPT Mission Records hub.
+ * - ACHIEVEMENTS: 32 Threat Actors & Malware career achievements + G/S/B summary
+ * - GRADES: Persisted S/A/B/C Log Grades across all 4 tables & 5 OT/ICS sites
+ * - AAR HISTORY: Recent After Action Reports with POS / NEG / IMP tallies
+ * - MITRE TTPs: All 22 MITRE ATT&CK / ICS T-codes unlocked from missions
  */
 export class CompendiumModal {
   private readonly root: HTMLElement;
@@ -17,7 +25,8 @@ export class CompendiumModal {
   private readonly state: GameState;
 
   private isOpen = false;
-  private activeTab: LogTab = 'grades';
+  private activeTab: LogTab = 'achievements';
+  private activeAchFilter: AchievementFilter = 'all';
   private pausedByUs = false;
 
   private readonly onRootPointerDown = (e: Event): void => {
@@ -101,7 +110,7 @@ export class CompendiumModal {
     header.className = 'ach-header';
     const title = document.createElement('span');
     title.className = 'ach-title';
-    title.textContent = '📋 MISSION LOG & CODEX';
+    title.textContent = '📋 MISSION LOG';
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'ach-close-btn';
@@ -111,10 +120,11 @@ export class CompendiumModal {
     card.appendChild(header);
 
     const tabs = document.createElement('div');
-    tabs.className = 'ach-tabs mlog-tabs';
+    tabs.className = 'ach-tabs mlog-tabs-4';
     const tabDefs: { id: LogTab; label: string }[] = [
+      { id: 'achievements', label: 'ACHIEVEMENTS' },
       { id: 'grades', label: 'GRADES' },
-      { id: 'aars', label: 'AAR HISTORY' },
+      { id: 'aars', label: 'AAR' },
       { id: 'mitre', label: 'MITRE TTPs' },
     ];
     for (const td of tabDefs) {
@@ -134,7 +144,118 @@ export class CompendiumModal {
     const body = document.createElement('div');
     body.className = 'ach-list';
 
-    if (this.activeTab === 'grades') {
+    if (this.activeTab === 'achievements') {
+      const store = this.state.achievementStore;
+      const summary = store.getSummary();
+
+      const summaryEl = document.createElement('div');
+      summaryEl.className = 'ach-summary mlog-ach-summary';
+
+      const summaryTop = document.createElement('div');
+      summaryTop.className = 'ach-summary-top';
+      const unlockedTxt = document.createElement('span');
+      unlockedTxt.textContent = `UNLOCKED: ${summary.unlockedCount} / ${summary.totalCount} (${summary.percent}%)`;
+
+      const medalCounts = document.createElement('span');
+      medalCounts.className = 'ach-medal-counts';
+      const gSpan = document.createElement('span');
+      gSpan.className = 'ach-tier-gold';
+      gSpan.textContent = `G:${summary.goldCount}`;
+      const sSpan = document.createElement('span');
+      sSpan.className = 'ach-tier-silver';
+      sSpan.textContent = `S:${summary.silverCount}`;
+      const bSpan = document.createElement('span');
+      bSpan.className = 'ach-tier-bronze';
+      bSpan.textContent = `B:${summary.bronzeCount}`;
+      medalCounts.append(gSpan, sSpan, bSpan);
+      summaryTop.append(unlockedTxt, medalCounts);
+
+      const barTrack = document.createElement('div');
+      barTrack.className = 'ach-bar-track';
+      const barFill = document.createElement('div');
+      barFill.className = 'ach-bar-fill';
+      barFill.style.width = `${summary.percent}%`;
+      barTrack.appendChild(barFill);
+
+      summaryEl.append(summaryTop, barTrack);
+      card.appendChild(summaryEl);
+
+      // Category filter pill strip
+      const filterRow = document.createElement('div');
+      filterRow.className = 'mlog-filter-row';
+      const filterDefs: { id: AchievementFilter; label: string }[] = [
+        { id: 'all', label: 'ALL' },
+        ...ACHIEVEMENT_CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
+      ];
+      for (const fd of filterDefs) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `mlog-filter-chip${this.activeAchFilter === fd.id ? ' active' : ''}`;
+        chip.textContent = fd.label;
+        chip.addEventListener('click', () => {
+          if (this.activeAchFilter === fd.id) return;
+          this.activeAchFilter = fd.id;
+          this.render();
+        });
+        filterRow.appendChild(chip);
+      }
+      card.appendChild(filterRow);
+
+      const items =
+        this.activeAchFilter === 'all'
+          ? ACHIEVEMENT_CATALOG
+          : ACHIEVEMENT_CATALOG.filter((a) => a.category === this.activeAchFilter);
+
+      for (const spec of items) {
+        const unlocked = store.isUnlocked(spec.id);
+        const count = store.getTaskCount(spec.id);
+
+        const row = document.createElement('div');
+        row.className = `ach-item${unlocked ? ' unlocked' : ''}`;
+
+        const medal = document.createElement('div');
+        medal.className = `ach-medal ${unlocked ? `tier-${spec.tier}` : 'locked'}`;
+        medal.textContent = spec.badge;
+        medal.style.flex = '0 0 46px';
+        medal.style.width = '46px';
+        medal.style.height = '24px';
+        medal.style.borderRadius = '4px';
+        medal.style.fontSize = '8px';
+        medal.style.letterSpacing = '0.04em';
+
+        const info = document.createElement('div');
+        info.className = 'ach-info';
+
+        const nameRow = document.createElement('div');
+        nameRow.className = 'ach-name-row';
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'ach-name';
+        nameSpan.textContent = spec.name;
+        const rewardSpan = document.createElement('span');
+        rewardSpan.className = 'ach-reward';
+        rewardSpan.textContent = unlocked ? `✓ ${count}x` : `+${spec.rewardCredits} CR`;
+        nameRow.append(nameSpan, rewardSpan);
+
+        const descRow = document.createElement('div');
+        descRow.className = 'ach-desc';
+        descRow.textContent = `${spec.classification} — ${spec.description}`;
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'ach-meta-row';
+        const statusSpan = document.createElement('span');
+        statusSpan.className = 'ach-desc';
+        statusSpan.style.fontSize = '7px';
+        statusSpan.style.color = unlocked ? '#8ce6a8' : '#7c93b5';
+        statusSpan.textContent = unlocked
+          ? `TRACKED · +${spec.rewardCredits} CR AWARDED`
+          : `${spec.tier.toUpperCase()} TIER · LOCKED`;
+        metaRow.appendChild(statusSpan);
+
+        info.append(nameRow, descRow, metaRow);
+        row.append(medal, info);
+        body.appendChild(row);
+      }
+    } else if (this.activeTab === 'grades') {
       for (const spec of TABLE_CATALOG) {
         if (spec.status !== 'playable') continue;
         const rec = this.state.missionLog.getTableGradeRecord(spec.id);

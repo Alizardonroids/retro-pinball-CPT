@@ -98,7 +98,7 @@ export const WHIRLPOOL_ROULETTE_OPTIONS: readonly WhirlpoolBonusOption[] = [
   { id: 'hydroFull', label: 'HYDRO 100%', shortLabel: 'HYD', color: '#399968' },
   { id: 'extraBall', label: '+1 BALL!', shortLabel: '1UP', color: '#8F54D9' },
   { id: 'catchMode', label: 'CAPTURE MODE!', shortLabel: 'IDX', color: '#D6457A' },
-  { id: 'itemShop', label: 'ITEM SHOP!', shortLabel: 'SHOP', color: '#2455A6' },
+  { id: 'itemShop', label: 'ARMORY!', shortLabel: 'ARM', color: '#2455A6' },
   { id: 'abyssalBoss', label: 'ABYSSAL BOSS!', shortLabel: 'BOSS', color: '#8E38B8' },
 ] as const;
 
@@ -4149,7 +4149,7 @@ export class Table1Engine {
         );
         this.itemShop.flashMs = 500;
         this.audio.playItemShopOpen();
-        this.state.showBanner('TREASURE OPEN!', 'RAMP TO ITEM SHOP', PALETTE.WHITE, PALETTE.BLUE, 1750);
+        this.state.showBanner('ARMORY OPEN!', 'RAMP TO ARMORY', PALETTE.WHITE, PALETTE.BLUE, 1750);
       }
     }
     if (this.whirlpoolDeferredByCatch && this.state.phase === 'PLAYING' && !this.bossArena.isActive()) {

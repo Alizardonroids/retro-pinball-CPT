@@ -804,7 +804,7 @@ export class TutorialSnapshotRenderer implements TutorialSnapshotProvider {
       this.setBall(sb, lerp(254, 198, k), lerp(158, 212, k), -8, 6, elapsedMs * 0.025, 0);
     }
     this.blitPlayfieldCrop(ctx, sb, 192, 84, 134, 136, 0, 0, lw, height, dpr);
-    this.drawPill(ctx, 'Item Shop CAVE', lw * 0.5, 16, '#FFE066');
+    this.drawPill(ctx, 'TABLE ARMORY', lw * 0.5, 16, '#FFE066');
 
     // Right panel: 5 Tables + Per-Table Wallet / Daily / Trophies summary
     const rX = lw + gap;

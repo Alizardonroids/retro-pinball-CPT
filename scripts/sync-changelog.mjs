@@ -57,7 +57,22 @@ function inferBadge(rawText) {
 }
 
 function stripBadgeComments(text) {
-  return text.replace(/<!--\s*badge:\s*[A-Z0-9]+\s*-->/gi, '').trim();
+  return text
+    .replace(/<!--\s*badge:\s*[A-Z0-9]+\s*-->/gi, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildCleanHeadline(text, fallback) {
+  if (!text) return fallback;
+  const maxLen = 68;
+  if (text.length <= maxLen) return text;
+  const sliced = text.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const trimmed = lastSpace > 24 ? sliced.slice(0, lastSpace) : sliced;
+  return `${trimmed.replace(/[,;:–—-]+$/, '').trim()}…`;
 }
 
 export function parseChangelogMarkdown(markdown, minVersion = DEFAULT_MIN_VERSION) {
@@ -83,9 +98,7 @@ export function parseChangelogMarkdown(markdown, minVersion = DEFAULT_MIN_VERSIO
     }
     const badge = inferBadge(body);
     const cleanedHighlights = bullets.map(stripBadgeComments).filter(Boolean);
-    const headline = cleanedHighlights[0]
-      ? cleanedHighlights[0].slice(0, 72)
-      : `Release v${version}`;
+    const headline = buildCleanHeadline(cleanedHighlights[0], `Release v${version}`);
 
     entries.push({
       version,

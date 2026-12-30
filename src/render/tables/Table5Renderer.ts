@@ -2354,8 +2354,8 @@ export class Table5Renderer {
         : !martUnlocked
           ? 'LOCK'
           : unlocked
-            ? 'SHOP:OPEN'
-            : 'MART',
+            ? 'ARMORY:ON'
+            : 'ARMORY',
       0,
       collarOuter + 14.5,
       martOnCd ? '#8EA4BC' : !martUnlocked ? '#607891' : unlocked ? '#FFE4A3' : '#F0A848',

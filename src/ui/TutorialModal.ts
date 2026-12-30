@@ -96,7 +96,7 @@ const TUTORIAL_PAGES: readonly TutorialPage[] = [
       },
       {
         head: 'EXP ORB UPGRADE HUNTS',
-        text: 'Land on Roulette UPG or buy an Upgrade Core in Item Shop, pick a caught Specimen, and sweep 3 glowing EXP Orbs before time runs out.',
+        text: 'Land on Roulette UPG or visit the table Armory, pick a caught target, and sweep 3 glowing XP Orbs before time runs out.',
         accent: '#8CE6A8',
       },
     ],
@@ -117,11 +117,11 @@ const TUTORIAL_PAGES: readonly TutorialPage[] = [
     ],
   },
   {
-    title: '7. Item Shop, TABLES & CHALLENGES',
+    title: '7. ARMORY, TABLES & CHALLENGES',
     tips: [
       {
-        head: 'TABLES & Item Shop (CR )',
-        text: 'Play all 5 tables right now! Each table keeps its own CR wallet, Item Shop mods & Compendium.',
+        head: 'TABLES & ARMORY (CR)',
+        text: 'Unlock perks inside the on-table Armory using isolated table CR. Equip or toggle owned gear anytime from the Pelican Case Toolset!',
         accent: '#F2C94C',
       },
       {

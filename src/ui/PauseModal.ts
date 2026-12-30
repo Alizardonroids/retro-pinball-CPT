@@ -1,4 +1,5 @@
 import { APP_VERSION } from '../config/constants';
+import { getOtIcsSiteSpec } from '../config/cptConfig';
 import { TABLE_CATALOG, type TableSlotId } from '../config/tables';
 import {
   TABLE3_MUSIC_TRACK_CATALOG,
@@ -15,6 +16,7 @@ import { CREW_SYNC_SPRITE_URLS, normalizeCrewSyncTierId } from '../render/CrewSy
 import { haptics } from '../input/HapticsManager';
 import { requiresIosMotionPermission } from '../input/InputManager';
 import type { HudSettings, MusicTrackId } from '../game/types';
+import { getThreatIntelCaptureSummary } from './AchievementsModal';
 
 export type PauseSettingAction = 'mute' | 'crt' | 'motion' | 'haptics';
 
@@ -81,6 +83,12 @@ export class PauseModal {
 
   getIsOpen(): boolean {
     return this.isOpen;
+  }
+
+  refreshIfOpen(): void {
+    if (this.isOpen) {
+      this.render();
+    }
   }
 
   toggle(): void {
@@ -174,7 +182,6 @@ export class PauseModal {
     const totalMult = this.state.getTotalMultiplier();
     const tableSpec =
       TABLE_CATALOG.find((t) => t.id === this.state.activeTableId) ?? TABLE_CATALOG[0];
-    const challengeCity = tableSpec.title.split(' ')[0];
 
     this.root.replaceChildren();
 
@@ -233,36 +240,86 @@ export class PauseModal {
     }
     body.appendChild(stats);
 
-    // Per-run Table Challenges tracker (moved to top directly under Score / Credits / Mult / Speed)
-    const ch = this.state.runChallenges;
+    // Live CPT Mission Phases & Sub-Tasks checklist (PREP 7, EXEC 5, POST-MISSION 4)
+    const queue = this.state.mission.getQueue();
+    const mState = this.state.mission.getState();
+    const counts = this.state.mission.getPhaseCounts();
+    const siteTag =
+      tableSpec.id === 'table5' ? ` · ${getOtIcsSiteSpec(mState.otSiteId).hudTag}` : '';
+
     const chBox = document.createElement('div');
-    chBox.className = 'pause-challenges-box';
+    chBox.className = 'pause-challenges-box pause-mission-box';
     const chHead = document.createElement('div');
     chHead.className = 'pause-challenges-head';
     const chHeadLeft = document.createElement('span');
-    chHeadLeft.textContent = `${challengeCity} CHALLENGES`;
+    chHeadLeft.textContent = `${tableSpec.title}${siteTag} MISSION`;
     const chHeadRight = document.createElement('span');
-    chHeadRight.className = ch.emblemAwarded ? 'pause-emblem-won' : 'pause-emblem-goal';
-    chHeadRight.textContent = ch.emblemAwarded ? `★ ${tableSpec.emblemName}` : 'ALL 3: +500P';
+    chHeadRight.className =
+      counts.totalDone >= queue.length ? 'pause-emblem-won' : 'pause-emblem-goal';
+    chHeadRight.textContent = `${counts.totalDone}/${queue.length} DONE`;
     chHead.append(chHeadLeft, chHeadRight);
     chBox.appendChild(chHead);
 
-    const chList = document.createElement('div');
-    chList.className = 'pause-challenges-list';
-    const items = [
-      { done: ch.wildCatch, label: 'WILD CATCH', reward: '+150P' },
-      { done: ch.bossBreaker, label: 'BOSS BREAKER', reward: '+200P' },
-      { done: ch.comboAce, label: '3X COMBO ACE', reward: '+150P' },
+    const phases: {
+      id: 'PREP' | 'EXEC' | 'POST_MISSION';
+      label: string;
+      done: number;
+      total: number;
+    }[] = [
+      { id: 'PREP', label: 'PREP', done: counts.prepDone, total: 7 },
+      { id: 'EXEC', label: 'EXEC', done: counts.execDone, total: 5 },
+      { id: 'POST_MISSION', label: 'POST-MISSION', done: counts.postDone, total: 4 },
     ];
-    for (const item of items) {
-      const row = document.createElement('div');
-      row.className = `pause-challenge-row${item.done ? ' done' : ''}`;
-      const left = document.createElement('span');
-      left.textContent = `${item.done ? '☑' : '☐'} ${item.label}`;
-      const right = document.createElement('span');
-      right.textContent = item.done ? 'DONE' : item.reward;
-      row.append(left, right);
-      chList.appendChild(row);
+
+    const chList = document.createElement('div');
+    chList.className = 'pause-challenges-list pause-mission-list';
+
+    for (const phase of phases) {
+      const pHead = document.createElement('div');
+      pHead.className = `pause-phase-head${phase.done >= phase.total ? ' done' : mState.phase === phase.id ? ' active' : ''}`;
+      const pLbl = document.createElement('span');
+      pLbl.textContent = phase.label;
+      const pCnt = document.createElement('span');
+      pCnt.textContent = `${phase.done}/${phase.total}`;
+      pHead.append(pLbl, pCnt);
+      chList.appendChild(pHead);
+
+      queue.forEach((step, idx) => {
+        if (step.phase !== phase.id) return;
+        const isDone = mState.completedStepIds.includes(step.id);
+        const isCurrent = mState.phase !== 'COMPLETE' && mState.objectiveIndex === idx;
+        const isMissed = !isDone && idx < mState.objectiveIndex;
+
+        const row = document.createElement('div');
+        row.className = `pause-challenge-row pause-mission-row${
+          isDone ? ' done' : isCurrent ? ' active' : isMissed ? ' missed' : ''
+        }`;
+
+        const left = document.createElement('span');
+        left.className = 'pause-mission-label';
+        const prefix = isDone ? '☑' : isCurrent ? '▶' : isMissed ? '✕' : '☐';
+        left.textContent = `${prefix} ${step.shortLabel}`;
+
+        const right = document.createElement('span');
+        right.className = 'pause-mission-status';
+        if (isDone) {
+          right.textContent = 'DONE';
+        } else if (isCurrent) {
+          const timerTxt =
+            step.phase === 'POST_MISSION' && mState.postStageRemainingMs > 0
+              ? ` · ${Math.ceil(mState.postStageRemainingMs / 1000)}s`
+              : '';
+          right.textContent = `${mState.objectiveProgress}/${step.requiredHits}${timerTxt}`;
+        } else if (isMissed) {
+          right.textContent = 'MISSED';
+        } else {
+          right.textContent =
+            step.mitreCode ?? (step.phase === 'POST_MISSION' ? 'TIMED' : `${step.requiredHits} HITS`);
+        }
+
+        row.append(left, right);
+        chList.appendChild(row);
+      });
     }
     chBox.appendChild(chList);
 
@@ -461,20 +518,21 @@ export class PauseModal {
       this.resume();
     });
 
+    const achSummary = this.state.achievementStore.getSummary();
     const dexBtn = document.createElement('button');
     dexBtn.type = 'button';
     dexBtn.className = 'pause-dex-btn';
-    dexBtn.textContent = `MISSION LOG`;
+    dexBtn.textContent = `MISSION LOG (${achSummary.unlockedCount}/${achSummary.totalCount})`;
     dexBtn.addEventListener('click', () => {
       this.resume();
       this.onOpenCompendium?.();
     });
 
-    const achSummary = this.state.achievementStore.getSummary();
+    const cap = getThreatIntelCaptureSummary(this.state);
     const achBtn = document.createElement('button');
     achBtn.type = 'button';
     achBtn.className = 'pause-dex-btn';
-    achBtn.textContent = `★ THREAT INTEL (${achSummary.unlockedCount}/${achSummary.totalCount})`;
+    achBtn.textContent = `★ THREAT INTEL (${cap.caught}/${cap.total})`;
     achBtn.addEventListener('click', () => {
       this.onOpenAchievements?.();
     });
@@ -492,7 +550,7 @@ export class PauseModal {
       const rackBtn = document.createElement('button');
       rackBtn.type = 'button';
       rackBtn.className = 'pause-secondary-btn';
-      rackBtn.textContent = `⚙ TOOLSET RACK (${this.state.toolsetStore.getEquippedCount()}/4)`;
+      rackBtn.textContent = `⚙ PELICAN CASE TOOLSET (${this.state.toolsetStore.getEquippedCount()}/4)`;
       rackBtn.addEventListener('click', () => {
         this.onOpenToolset?.();
       });
@@ -654,7 +712,7 @@ export class PauseModal {
     renderSlider({
       id: 'music',
       label: 'MUSIC VOLUME',
-      desc: 'Lo-Fi table soundtrack, Capture Mode, Item Shop & Boss music',
+      desc: 'Lo-Fi table soundtrack, Capture Mode, Armory & Boss music',
     });
 
     // Separate Sound Effects section (including Special SFX)
@@ -768,7 +826,7 @@ export class PauseModal {
       if (unlockedCount < tracks.length) {
         const hint = document.createElement('div');
         hint.className = 'pause-slider-desc';
-        hint.textContent = 'Buy JUKEBOX in Item Shop MODS to unlock more tracks';
+        hint.textContent = 'Buy JUKEBOX in the table Armory to unlock more tracks';
         settingsWrap.appendChild(hint);
       }
     };
@@ -898,7 +956,7 @@ export class PauseModal {
       if (jukeboxLv < 3) {
         const hint = document.createElement('div');
         hint.className = 'pause-slider-desc';
-        hint.textContent = 'Buy Sound Jukebox in Item Shop MODS to unlock more tracks';
+        hint.textContent = 'Buy Sound Jukebox in the table Armory to unlock more tracks';
         settingsWrap.appendChild(hint);
       }
     }

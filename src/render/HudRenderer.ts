@@ -247,12 +247,12 @@ export class HudRenderer {
     } else if (state.phase === 'PAUSED') {
       drawPixelText(ctx, 'PAUSED', 162, 45, t.white, 1, 'right');
     } else if (state.phase === 'ITEM_SHOP') {
-      drawPixelText(ctx, 'TOOLSET', 162, 45, t.accentSecondary, 1, 'right');
+      drawPixelText(ctx, 'ARMORY', 162, 45, t.accentSecondary, 1, 'right');
     } else if (state.itemShopOpen) {
       const pulse = Math.floor(performance.now() / 220) % 2 === 0;
       drawPixelText(
         ctx,
-        'RACK:OPEN',
+        'ARMORY:ON',
         162,
         45,
         pulse ? t.white : t.accentSecondary,
@@ -272,7 +272,7 @@ export class HudRenderer {
       drawPixelText(ctx, `SKILL ${skillClock}`, 162, 45, t.accentSecondary, 1, 'right');
     } else {
       const equippedCount = state.toolsetStore.getEquippedCount();
-      drawPixelText(ctx, `RACK:${equippedCount}/4`, 162, 45, t.muted, 1, 'right');
+      drawPixelText(ctx, `CASE:${equippedCount}/4`, 162, 45, t.muted, 1, 'right');
     }
 
     // MIDDLE SECTION: Redesigned Left-to-Right Ball Slots + Multiplier Emblem
