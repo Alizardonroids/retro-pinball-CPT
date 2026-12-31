@@ -210,7 +210,7 @@ export class ItemShopModal {
 
     if (!store.isUnlocked(spec.id, tid)) {
       if (!this.allowPurchase) {
-        this.audio.playMenuTick?.();
+        this.audio.playUiDenied?.();
         this.feedback = {
           headline: 'ARMORY REQUIRED',
           detail: `Visit the on-table Armory to purchase ${spec.name}.`,
@@ -221,7 +221,7 @@ export class ItemShopModal {
       }
       const res = store.unlockPerk(spec.id, tid);
       if (!res.ok) {
-        this.audio.playMenuTick?.();
+        this.audio.playUiDenied?.();
         this.feedback = {
           headline: 'INSUFFICIENT CREDITS',
           detail: `Need ${formatCredits(spec.cost)} to unlock ${spec.name}.`,
@@ -247,7 +247,7 @@ export class ItemShopModal {
 
     const res = store.toggleLockPerk(spec.id, tid);
     if (!res.ok && res.reason === 'SLOTS_FULL') {
-      this.audio.playMenuTick?.();
+      this.audio.playUiDenied?.();
       this.feedback = {
         headline: `CASE FULL (${MAX_EQUIPPED_PERKS}/${MAX_EQUIPPED_PERKS})`,
         detail: 'Unequip an active perk first to lock this modifier.',
@@ -256,7 +256,7 @@ export class ItemShopModal {
       this.render();
       return;
     }
-    this.audio.playMenuTick?.();
+    this.audio.playPerkToggle?.(Boolean(res.equipped));
     if (tid === this.state.activeTableId) {
       this.engine.syncHardwareMods();
     }
@@ -271,7 +271,7 @@ export class ItemShopModal {
   private handleConsumableAction(spec: FieldConsumableSpec): void {
     haptics.triggerGesture('light');
     if (!this.allowPurchase) {
-      this.audio.playMenuTick?.();
+      this.audio.playUiDenied?.();
       this.feedback = {
         headline: 'ARMORY REQUIRED',
         detail: `Visit the on-table Armory to acquire ${spec.name}.`,
@@ -282,7 +282,7 @@ export class ItemShopModal {
     }
     const res = this.state.purchaseFieldConsumable(spec.id);
     if (!res.ok) {
-      this.audio.playMenuTick?.();
+      this.audio.playUiDenied?.();
       this.feedback = {
         headline: res.reason ?? 'UNAVAILABLE',
         detail: spec.description,

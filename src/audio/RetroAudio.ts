@@ -55,6 +55,19 @@ import {
   type SynthBassStyle,
   type SynthLeadTimbre,
 } from './LofiArrangement';
+import {
+  renderAnalogSweep,
+  renderCyberChord,
+  renderShapedNoise,
+  renderTelemetryBurst,
+  type AnalogSweepOptions,
+  type CyberChordOptions,
+  type CyberSfxVoiceContext,
+  type ShapedNoiseOptions,
+  type TableBossAudioEvent,
+  type TelemetryBurstOptions,
+  type ThreatAudioTier,
+} from './CyberSfxVoices';
 
 export type SfxCategory = 'flipper' | 'bumper' | 'point' | 'special' | 'music';
 
@@ -94,9 +107,11 @@ export class RetroAudio {
   private ctx: AudioContext | null = null;
   private compressor: DynamicsCompressorNode | null = null;
   private masterGain: GainNode | null = null;
+  private musicDuckGain: GainNode | null = null;
   private musicBusGain: GainNode | null = null;
   private bossMusicGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private specialSpaceInput: GainNode | null = null;
   private categoryBusGains: Record<Exclude<SfxCategory, 'music'>, GainNode | null> = {
     flipper: null,
     bumper: null,
@@ -106,6 +121,7 @@ export class RetroAudio {
   private routingProbe: ((category: SfxCategory, method: string) => void) | null = null;
   private activeProbeMethod = '';
   private bossDuckResetTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeMusicDuckResetTimer: ReturnType<typeof setTimeout> | null = null;
   private musicEchoInput: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
 
@@ -334,6 +350,28 @@ export class RetroAudio {
       ['playXpOrbCollect', () => this.playXpOrbCollect(1)],
       ['playUpgradeFanfare', () => this.playUpgradeFanfare()],
       ['playAchievementUnlock', () => this.playAchievementUnlock('gold')],
+      ['playCrewSyncEscalation', () => this.playCrewSyncEscalation(2)],
+      ['playObjectiveStepComplete', () => this.playObjectiveStepComplete('EXEC')],
+      ['playPostMissionTick', () => this.playPostMissionTick()],
+      ['playRoeLockoutAlarm', () => this.playRoeLockoutAlarm()],
+      ['playRoeWaiverDeflect', () => this.playRoeWaiverDeflect()],
+      ['playMissionCompleteFanfare(S)', () => this.playMissionCompleteFanfare('S')],
+      ['playThreatEncounterStart(malware)', () => this.playThreatEncounterStart('malware', 'table1')],
+      ['playThreatEncounterStart(apt)', () => this.playThreatEncounterStart('apt', 'table2')],
+      ['playMiniBossSpawn(table2)', () => this.playMiniBossSpawn('table2')],
+      ['playMiniBossSpawn(table5)', () => this.playMiniBossSpawn('table5')],
+      ['playTableBossCue(warp,table1)', () => this.playTableBossCue('warp', 'table1')],
+      ['playTableBossCue(hit,table2)', () => this.playTableBossCue('hit', 'table2')],
+      ['playTableBossCue(crit,table3)', () => this.playTableBossCue('crit', 'table3')],
+      ['playTableBossCue(guardBlock,table4)', () => this.playTableBossCue('guardBlock', 'table4')],
+      ['playTableBossCue(pillarShatter,table5)', () => this.playTableBossCue('pillarShatter', 'table5')],
+      ['playTableBossCue(hazardSpawn,table1)', () => this.playTableBossCue('hazardSpawn', 'table1')],
+      ['playTableBossCue(telegraph,table2)', () => this.playTableBossCue('telegraph', 'table2')],
+      ['playTableBossCue(slam,table3)', () => this.playTableBossCue('slam', 'table3')],
+      ['playTableBossCue(enraged,table5)', () => this.playTableBossCue('enraged', 'table5')],
+      ['playTableBossCue(victory,table1)', () => this.playTableBossCue('victory', 'table1')],
+      ['playMultiballLaunch(table2)', () => this.playMultiballLaunch('table2')],
+      ['playConsumableDeploy', () => this.playConsumableDeploy('th_yara_sweep')],
     ];
 
     const leaks: string[] = [];
@@ -400,9 +438,26 @@ export class RetroAudio {
     } else if (category === 'special') {
       this.playVariantSparkle(0);
     } else if (category === 'music') {
-      // Gentle 2-note underwater chime preview scaled by music volume
-      this.playToneSweep('sine', 523.25, 528, 0.14, 0.12, 0, 'music', 0.6);
-      this.playToneSweep('sine', 659.25, 666, 0.18, 0.12, 0.12, 'music', 0.65);
+      // Warm 2-note VHS synth-bell chord preview scaled by music volume
+      this.emitCyberChord([392.0, 493.88, 587.33], {
+        type: 'triangle',
+        durationSec: 0.24,
+        peakGainPerNote: 0.065,
+        category: 'music',
+        filterStartHz: 1550,
+        filterEndHz: 780,
+        detuneCents: 6,
+      });
+      this.emitCyberChord([493.88, 659.25, 783.99], {
+        type: 'sine',
+        durationSec: 0.3,
+        peakGainPerNote: 0.06,
+        startOffsetSec: 0.14,
+        category: 'music',
+        filterStartHz: 1750,
+        filterEndHz: 920,
+        detuneCents: 5,
+      });
     } else {
       this.playTopLaneLit(2);
     }
@@ -460,10 +515,14 @@ export class RetroAudio {
       this.compressor.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
-      // Dedicated real-time per-category sub-mix buses for instant slider response & boss ducking
+      // Dedicated real-time per-category sub-mix buses for instant slider response & smart ducking
+      this.musicDuckGain = this.ctx.createGain();
+      this.musicDuckGain.gain.value = 1;
+      this.musicDuckGain.connect(this.compressor);
+
       this.musicBusGain = this.ctx.createGain();
       this.musicBusGain.gain.value = this.sfxVolumes.music;
-      this.musicBusGain.connect(this.compressor);
+      this.musicBusGain.connect(this.musicDuckGain);
 
       this.bossMusicGain = this.ctx.createGain();
       this.bossMusicGain.gain.value = 1;
@@ -479,6 +538,28 @@ export class RetroAudio {
         g.connect(this.sfxGain!);
         this.categoryBusGains[cat] = g;
       });
+
+      // Dedicated VHS tape slapback FX send STRICTLY inside categoryBusGains.special
+      // so the SPECIAL mixer slider controls both dry & wet with zero cross-bus leakage.
+      this.specialSpaceInput = this.ctx.createGain();
+      this.specialSpaceInput.gain.value = 1;
+      const specialDelay = this.ctx.createDelay(0.5);
+      specialDelay.delayTime.value = 0.115;
+      const specialEchoFilter = this.ctx.createBiquadFilter();
+      specialEchoFilter.type = 'lowpass';
+      specialEchoFilter.frequency.value = 1750;
+      specialEchoFilter.Q.value = 0.75;
+      const specialFeedback = this.ctx.createGain();
+      specialFeedback.gain.value = 0.22;
+      const specialWet = this.ctx.createGain();
+      specialWet.gain.value = 0.2;
+
+      this.specialSpaceInput.connect(specialDelay);
+      specialDelay.connect(specialEchoFilter);
+      specialEchoFilter.connect(specialFeedback);
+      specialFeedback.connect(specialDelay);
+      specialEchoFilter.connect(specialWet);
+      specialWet.connect(this.categoryBusGains.special!);
 
       // Shared warm VHS filtered tape-delay FX send bus for synth pads, brass, arps, and leads
       this.musicEchoInput = this.ctx.createGain();
@@ -637,15 +718,38 @@ export class RetroAudio {
     osc.stop(t1 + 0.01);
   }
 
-  private playNoiseBurst(
-    durationSec: number,
-    peakGain: number,
-    bandpassFreq?: number,
-    bandpassQ = 1.6,
-    category?: SfxCategory,
-    startOffsetSec = 0,
-  ): void {
-    const resolvedCategory: SfxCategory = category ?? 'special';
+  private createCyberVoiceContext(
+    ctx: AudioContext,
+    out: DynamicsCompressorNode,
+    baseOffsetSec: number,
+  ): CyberSfxVoiceContext {
+    return {
+      ctx,
+      noiseBuffer: this.noiseBuffer,
+      baseOffsetSec,
+      getBus: (cat) => this.getBusForCategory(cat, out),
+      getSpecialSpaceSend: () => this.specialSpaceInput,
+    };
+  }
+
+  private emitAnalogSweep(opts: AnalogSweepOptions): void {
+    const resolvedCategory: SfxCategory = opts.category ?? 'special';
+    const scale = this.getCategoryScale(resolvedCategory);
+    if (scale <= 0.0005) return;
+    if (this.routingProbe) {
+      this.routingProbe(resolvedCategory, this.activeProbeMethod);
+      return;
+    }
+    const ready = this.getReadyNodes();
+    if (!ready) return;
+    renderAnalogSweep(this.createCyberVoiceContext(ready.ctx, ready.out, ready.baseOffsetSec), {
+      ...opts,
+      category: resolvedCategory,
+    });
+  }
+
+  private emitShapedNoise(opts: ShapedNoiseOptions): void {
+    const resolvedCategory: SfxCategory = opts.category ?? 'special';
     const scale = this.getCategoryScale(resolvedCategory);
     if (scale <= 0.0005) return;
     if (this.routingProbe) {
@@ -654,75 +758,362 @@ export class RetroAudio {
     }
     const ready = this.getReadyNodes();
     if (!ready || !this.noiseBuffer) return;
-    const { ctx, out, baseOffsetSec } = ready;
+    renderShapedNoise(this.createCyberVoiceContext(ready.ctx, ready.out, ready.baseOffsetSec), {
+      ...opts,
+      category: resolvedCategory,
+    });
+  }
 
-    const t0 = ctx.currentTime + baseOffsetSec + startOffsetSec;
-    const t1 = t0 + durationSec;
-
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-
-    const gain = ctx.createGain();
-    if (baseOffsetSec + startOffsetSec > 0) {
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+  private emitCyberChord(freqs: readonly number[], opts: CyberChordOptions): void {
+    const resolvedCategory: SfxCategory = opts.category ?? 'special';
+    const scale = this.getCategoryScale(resolvedCategory);
+    if (scale <= 0.0005) return;
+    if (this.routingProbe) {
+      this.routingProbe(resolvedCategory, this.activeProbeMethod);
+      return;
     }
-    gain.gain.setValueAtTime(peakGain, t0);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+    const ready = this.getReadyNodes();
+    if (!ready) return;
+    renderCyberChord(
+      this.createCyberVoiceContext(ready.ctx, ready.out, ready.baseOffsetSec),
+      freqs,
+      { ...opts, category: resolvedCategory },
+    );
+  }
 
-    if (bandpassFreq !== undefined) {
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(bandpassFreq, t0);
-      filter.Q.setValueAtTime(bandpassQ, t0);
-      src.connect(filter);
-      filter.connect(gain);
-    } else {
-      src.connect(gain);
+  private emitTelemetryBurst(
+    freqs: readonly number[],
+    stepSec: number,
+    opts: TelemetryBurstOptions = {},
+  ): void {
+    const resolvedCategory: SfxCategory = opts.category ?? 'special';
+    const scale = this.getCategoryScale(resolvedCategory);
+    if (scale <= 0.0005) return;
+    if (this.routingProbe) {
+      this.routingProbe(resolvedCategory, this.activeProbeMethod);
+      return;
     }
+    const ready = this.getReadyNodes();
+    if (!ready) return;
+    renderTelemetryBurst(
+      this.createCyberVoiceContext(ready.ctx, ready.out, ready.baseOffsetSec),
+      freqs,
+      stepSec,
+      { ...opts, category: resolvedCategory },
+    );
+  }
 
-    gain.connect(this.getBusForCategory(resolvedCategory, out));
-    src.start(t0);
-    src.stop(t1 + 0.01);
+  /** Smoothly ducks active ambient/boss music via musicDuckGain without altering the user music slider. */
+  duckActiveMusic(duckLevel = 0.45, holdMs = 260): void {
+    if (!this.musicDuckGain || !this.ctx || this.routingProbe) return;
+    const target = Math.max(0.12, Math.min(1, duckLevel));
+    const now = this.ctx.currentTime;
+    this.musicDuckGain.gain.cancelScheduledValues(now);
+    this.musicDuckGain.gain.setTargetAtTime(target, now, 0.018);
+    if (this.activeMusicDuckResetTimer !== null) {
+      clearTimeout(this.activeMusicDuckResetTimer);
+      this.activeMusicDuckResetTimer = null;
+    }
+    this.activeMusicDuckResetTimer = setTimeout(() => {
+      this.activeMusicDuckResetTimer = null;
+      if (this.musicDuckGain && this.ctx) {
+        this.musicDuckGain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.11);
+      }
+    }, Math.max(40, holdMs));
   }
 
   playFlipperUp(): void {
-    // square (140Hz -> 70Hz, 40ms) + 25ms band-passed noise
-    this.playToneSweep('square', 140, 70, 0.04, 0.22, 0, 'flipper');
-    this.playNoiseBurst(0.025, 0.24, 1500, 1.8, 'flipper');
+    // Tight analog solenoid snap (bone-dry mechanical core)
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 165,
+      endFreq: 68,
+      durationSec: 0.042,
+      peakGain: 0.28,
+      category: 'flipper',
+      filterType: 'lowpass',
+      filterStartHz: 1100,
+      filterEndHz: 380,
+    });
+    this.emitAnalogSweep({
+      type: 'square',
+      startFreq: 210,
+      endFreq: 95,
+      durationSec: 0.018,
+      peakGain: 0.11,
+      category: 'flipper',
+      filterType: 'bandpass',
+      filterStartHz: 950,
+      filterEndHz: 520,
+      filterQ: 1.5,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.024,
+      peakGain: 0.22,
+      category: 'flipper',
+      filterType: 'bandpass',
+      startFreqHz: 1850,
+      endFreqHz: 1050,
+      q: 1.8,
+    });
   }
 
   playFlipperDown(): void {
-    // square (95Hz -> 50Hz, 40ms) + 25ms band-passed noise
-    this.playToneSweep('square', 95, 50, 0.04, 0.16, 0, 'flipper');
-    this.playNoiseBurst(0.025, 0.16, 950, 1.6, 'flipper');
+    // Soft mechanical solenoid release (bone-dry)
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 108,
+      endFreq: 48,
+      durationSec: 0.036,
+      peakGain: 0.19,
+      category: 'flipper',
+      filterType: 'lowpass',
+      filterStartHz: 780,
+      filterEndHz: 260,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.02,
+      peakGain: 0.14,
+      category: 'flipper',
+      filterType: 'bandpass',
+      startFreqHz: 1100,
+      endFreqHz: 620,
+      q: 1.6,
+    });
   }
 
   playPopBumper(): void {
     if (this.theme === 'table1') {
-      // Bubbly upward liquid pop bloop + soft splash burst
-      this.playToneSweep('sine', 210, 560, 0.085, 0.34, 0, 'bumper');
-      this.playToneSweep('triangle', 320, 640, 0.055, 0.16, 0.02, 'bumper');
-      this.playNoiseBurst(0.028, 0.18, 1750, 2.2, 'bumper');
+      // Threat Hunting: crisp cyan SOC sonar-ping + punchy solenoid pop
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 290,
+        endFreq: 92,
+        durationSec: 0.08,
+        peakGain: 0.34,
+        category: 'bumper',
+        filterType: 'lowpass',
+        filterStartHz: 1400,
+        filterEndHz: 420,
+      });
+      this.emitAnalogSweep({
+        type: 'sine',
+        startFreq: 520,
+        endFreq: 1040,
+        durationSec: 0.075,
+        peakGain: 0.2,
+        startOffsetSec: 0.008,
+        category: 'bumper',
+      });
+      this.emitShapedNoise({
+        durationSec: 0.02,
+        peakGain: 0.18,
+        category: 'bumper',
+        filterType: 'bandpass',
+        startFreqHz: 2100,
+        endFreqHz: 1300,
+        q: 2.0,
+      });
       return;
     }
-    // triangle (280Hz -> 85Hz, 90ms) + 18ms noise burst
-    this.playToneSweep('triangle', 280, 85, 0.09, 0.36, 0, 'bumper');
-    this.playNoiseBurst(0.018, 0.28, undefined, 1.6, 'bumper');
+    if (this.theme === 'table2') {
+      // Pentesting: gritty red-team static/packet crackle + overdriven analog thump
+      this.emitAnalogSweep({
+        type: 'sawtooth',
+        startFreq: 310,
+        endFreq: 86,
+        durationSec: 0.085,
+        peakGain: 0.26,
+        category: 'bumper',
+        detuneCents: 10,
+        filterType: 'lowpass',
+        filterStartHz: 1650,
+        filterEndHz: 340,
+        filterQ: 1.6,
+      });
+      this.emitShapedNoise({
+        durationSec: 0.032,
+        peakGain: 0.26,
+        category: 'bumper',
+        filterType: 'bandpass',
+        startFreqHz: 2600,
+        endFreqHz: 1200,
+        q: 1.8,
+      });
+      return;
+    }
+    if (this.theme === 'table3') {
+      // Incident Response: high-voltage forensic arc snap + resonant amber chime
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 320,
+        endFreq: 96,
+        durationSec: 0.075,
+        peakGain: 0.3,
+        category: 'bumper',
+      });
+      this.emitAnalogSweep({
+        type: 'sine',
+        startFreq: 880,
+        endFreq: 1320,
+        durationSec: 0.06,
+        peakGain: 0.16,
+        startOffsetSec: 0.005,
+        category: 'bumper',
+      });
+      this.emitShapedNoise({
+        durationSec: 0.028,
+        peakGain: 0.24,
+        category: 'bumper',
+        filterType: 'highpass',
+        startFreqHz: 2200,
+        endFreqHz: 3400,
+        q: 1.5,
+      });
+      return;
+    }
+    if (this.theme === 'table4') {
+      // Classified / Fantasy Synth: warm emerald synth-bell pluck + tight sub-pop
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 260,
+        endFreq: 95,
+        durationSec: 0.08,
+        peakGain: 0.28,
+        category: 'bumper',
+        filterType: 'lowpass',
+        filterStartHz: 1250,
+        filterEndHz: 460,
+      });
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 587.33,
+        endFreq: 880,
+        durationSec: 0.095,
+        peakGain: 0.17,
+        startOffsetSec: 0.006,
+        category: 'bumper',
+        detuneCents: 6,
+      });
+      return;
+    }
+    // Table 5 (OT / ICS): heavy industrial steel relay clunk + metallic transient
+    this.emitAnalogSweep({
+      type: 'square',
+      startFreq: 185,
+      endFreq: 64,
+      durationSec: 0.088,
+      peakGain: 0.24,
+      category: 'bumper',
+      filterType: 'lowpass',
+      filterStartHz: 980,
+      filterEndHz: 240,
+      filterQ: 1.4,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.024,
+      peakGain: 0.28,
+      category: 'bumper',
+      filterType: 'bandpass',
+      startFreqHz: 1650,
+      endFreqHz: 780,
+      q: 2.8,
+    });
   }
 
   playSlingshot(): void {
     if (this.theme === 'table1') {
-      // Crisp droplet rebound blip
-      this.playToneSweep('sine', 340, 590, 0.065, 0.28, 0, 'bumper');
+      // Crisp SOC telemetry rebound ping
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 420,
+        endFreq: 760,
+        durationSec: 0.062,
+        peakGain: 0.24,
+        category: 'bumper',
+      });
+      this.emitShapedNoise({
+        durationSec: 0.016,
+        peakGain: 0.12,
+        category: 'bumper',
+        filterType: 'bandpass',
+        startFreqHz: 2200,
+        q: 2.2,
+      });
       return;
     }
-    // triangle (420Hz -> 150Hz, 70ms)
-    this.playToneSweep('triangle', 420, 150, 0.07, 0.3, 0, 'bumper');
+    if (this.theme === 'table2') {
+      // Red-team elastic static whip
+      this.emitAnalogSweep({
+        type: 'sawtooth',
+        startFreq: 520,
+        endFreq: 185,
+        durationSec: 0.068,
+        peakGain: 0.21,
+        category: 'bumper',
+        filterType: 'lowpass',
+        filterStartHz: 2000,
+        filterEndHz: 520,
+      });
+      return;
+    }
+    if (this.theme === 'table3') {
+      // Forensic arc snap rebound
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 480,
+        endFreq: 960,
+        durationSec: 0.058,
+        peakGain: 0.22,
+        category: 'bumper',
+      });
+      this.emitShapedNoise({
+        durationSec: 0.018,
+        peakGain: 0.16,
+        category: 'bumper',
+        filterType: 'highpass',
+        startFreqHz: 2600,
+      });
+      return;
+    }
+    if (this.theme === 'table4') {
+      // Warm fantasy synth pluck
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 493.88,
+        endFreq: 739.99,
+        durationSec: 0.072,
+        peakGain: 0.22,
+        category: 'bumper',
+        detuneCents: 6,
+      });
+      return;
+    }
+    // Table 5: steel pneumatic kicker snap
+    this.emitAnalogSweep({
+      type: 'square',
+      startFreq: 310,
+      endFreq: 120,
+      durationSec: 0.06,
+      peakGain: 0.2,
+      category: 'bumper',
+      filterType: 'bandpass',
+      filterStartHz: 1100,
+      filterEndHz: 460,
+      filterQ: 1.5,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.018,
+      peakGain: 0.18,
+      category: 'bumper',
+      filterType: 'bandpass',
+      startFreqHz: 1450,
+      q: 2.2,
+    });
   }
 
   playSpinnerTick(speedNormalized: number, tableId?: ThemeId): void {
-    // Table-aware spinner audio: Table 2 plays a 55ms-throttled crackling flame-wheel whoosh;
-    // Table 1 plays a 35ms-throttled sine chirp; all other tables keep the 35ms square tick.
+    // Table-aware spinner audio across all 5 cyberpunk tables
     const activeTheme = tableId ?? this.theme;
     const now = performance.now();
     const clamped = Math.max(0, Math.min(1, Number.isFinite(speedNormalized) ? speedNormalized : 0));
@@ -738,12 +1129,67 @@ export class RetroAudio {
     this.lastSpinnerTickMs = now;
 
     if (activeTheme === 'table1') {
-      const freq = 620 + clamped * 440;
-      this.playToneSweep('sine', freq, freq * 1.18, 0.022, 0.2, 0, 'point');
+      // Fiber packet pulse
+      const freq = 660 + clamped * 520;
+      this.emitAnalogSweep({
+        type: 'sine',
+        startFreq: freq,
+        endFreq: freq * 1.16,
+        durationSec: 0.022,
+        peakGain: 0.18,
+        category: 'point',
+      });
       return;
     }
-    const freq = 750 + clamped * 350;
-    this.playToneSweep('square', freq, freq * 0.94, 0.018, 0.18, 0, 'point');
+    if (activeTheme === 'table3') {
+      // Forensic disk-platter electrostatic tick
+      const freq = 820 + clamped * 460;
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: freq,
+        endFreq: freq * 1.08,
+        durationSec: 0.02,
+        peakGain: 0.16,
+        category: 'point',
+      });
+      this.emitShapedNoise({
+        durationSec: 0.012,
+        peakGain: 0.08,
+        category: 'point',
+        filterType: 'highpass',
+        startFreqHz: 2800 + clamped * 1200,
+      });
+      return;
+    }
+    if (activeTheme === 'table4') {
+      // Shimmering fantasy synth-arp micro-bell tick
+      const pentatonic = [587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+      const idx = Math.min(pentatonic.length - 1, Math.floor(clamped * pentatonic.length));
+      const freq = pentatonic[idx];
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: freq,
+        endFreq: freq * 1.015,
+        durationSec: 0.036,
+        peakGain: 0.16,
+        category: 'point',
+        detuneCents: 5,
+      });
+      return;
+    }
+    // Table 5: heavy SCADA turbine / bus metallic ratchet
+    const freq = 420 + clamped * 260;
+    this.emitAnalogSweep({
+      type: 'square',
+      startFreq: freq,
+      endFreq: freq * 0.82,
+      durationSec: 0.018,
+      peakGain: 0.14,
+      category: 'point',
+      filterType: 'bandpass',
+      filterStartHz: 1450 + clamped * 500,
+      filterQ: 2.6,
+    });
   }
 
   playSpinnerContact(speedNormalized: number, tableId?: ThemeId): void {
@@ -857,366 +1303,1542 @@ export class RetroAudio {
   }
 
   playDropTargetHit(): void {
-    if (this.theme === 'table1') {
-      // Liquid shell plink
-      this.playToneSweep('sine', 520, 780, 0.065, 0.26, 0, 'point');
-      return;
-    }
-    // square (660Hz -> 440Hz, 60ms)
-    this.playToneSweep('square', 660, 440, 0.06, 0.24, 0, 'point');
+    // Crisp retro-terminal key-latch hit (warm filtered square/triangle, table-tinted subtly)
+    const f0 = this.theme === 'table5' ? 420 : this.theme === 'table4' ? 587.33 : this.theme === 'table3' ? 720 : this.theme === 'table2' ? 540 : 620;
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: f0,
+      endFreq: f0 * (this.theme === 'table1' || this.theme === 'table4' ? 1.32 : 0.72),
+      durationSec: 0.06,
+      peakGain: 0.25,
+      category: 'point',
+      filterType: 'lowpass',
+      filterStartHz: 2100,
+      filterEndHz: 780,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.014,
+      peakGain: 0.12,
+      category: 'point',
+      filterType: 'bandpass',
+      startFreqHz: 2200,
+      q: 2.2,
+    });
   }
 
   playPirateShipHit(): void {
-    // Hollow wooden ship-hull thump + gleaming pirate gold coin clink
-    this.playToneSweep('triangle', 165, 76, 0.085, 0.3, 0, 'point');
-    this.playNoiseBurst(0.032, 0.22, 920, 1.5, 'point');
-    this.playToneSweep('square', 1174.66, 1567.98, 0.055, 0.16, 0.03, 'point');
-    this.playToneSweep('sine', 1567.98, 1620, 0.09, 0.2, 0.075, 'point');
+    // Re-voiced: C2 Node metallic hull impact + data-credit ping
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 175,
+      endFreq: 72,
+      durationSec: 0.085,
+      peakGain: 0.28,
+      category: 'point',
+      filterType: 'lowpass',
+      filterStartHz: 1100,
+      filterEndHz: 320,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.032,
+      peakGain: 0.2,
+      category: 'point',
+      filterType: 'bandpass',
+      startFreqHz: 1350,
+      endFreqHz: 680,
+      q: 1.9,
+    });
+    this.emitTelemetryBurst([1174.66, 1567.98], 0.038, {
+      type: 'triangle',
+      noteDurationSec: 0.065,
+      peakGain: 0.16,
+      startOffsetSec: 0.028,
+      category: 'point',
+    });
   }
 
   playBankClear(): void {
-    if (this.theme === 'table1') {
-      // Sparkling aqua triad (C5 -> E5 -> G5 -> C6)
-      this.playToneSweep('sine', 523.25, 540, 0.07, 0.25, 0, 'point');
-      this.playToneSweep('sine', 659.25, 680, 0.07, 0.25, 0.065, 'point');
-      this.playToneSweep('sine', 783.99, 810, 0.08, 0.26, 0.13, 'point');
-      this.playToneSweep('triangle', 1046.5, 1080, 0.12, 0.22, 0.195, 'point');
-      return;
-    }
-    // square arpeggio (C5 -> E5 -> G5, 70ms each)
-    this.playToneSweep('square', 523.25, 523.25, 0.07, 0.24, 0, 'point');
-    this.playToneSweep('square', 659.25, 659.25, 0.07, 0.24, 0.07, 'point');
-    this.playToneSweep('square', 783.99, 783.99, 0.085, 0.26, 0.14, 'point');
+    // Warm VHS synth triad confirmation (C5 -> E5 -> G5 -> B5)
+    this.emitTelemetryBurst([523.25, 659.25, 783.99, 987.77], 0.058, {
+      type: 'triangle',
+      noteDurationSec: 0.09,
+      peakGain: 0.22,
+      category: 'point',
+      pitchSlideRatio: 1.015,
+    });
+    this.emitCyberChord([523.25, 783.99], {
+      type: 'sine',
+      durationSec: 0.18,
+      peakGainPerNote: 0.09,
+      startOffsetSec: 0.16,
+      category: 'point',
+      filterStartHz: 1800,
+      filterEndHz: 950,
+      detuneCents: 6,
+    });
   }
 
   playHydroJetBoost(tube: 'ascent' | 'branch' | 'descent'): void {
-    if (this.theme === 'table1') {
-      if (tube === 'ascent') {
-        // Pressurized upward hydro-jet boost whoosh + rising liquid surge
-        this.playNoiseBurst(0.28, 0.3, 1350, 1.15, 'special');
-        this.playToneSweep('sine', 230, 740, 0.24, 0.28, 0, 'special', 0.55);
-        this.playToneSweep('triangle', 350, 980, 0.2, 0.18, 0.03, 'special', 0.5);
-        return;
-      }
-      if (tube === 'branch') {
-        // Sleek high-pressure curved branch jet zipping into the Pirate Ship
-        this.playNoiseBurst(0.24, 0.28, 1700, 1.3, 'special');
-        this.playToneSweep('sine', 360, 1060, 0.2, 0.26, 0, 'special', 0.55);
-        this.playToneSweep('triangle', 540, 1280, 0.16, 0.16, 0.025, 'special', 0.5);
-        return;
-      }
-      // Descent Hydro Tube: rushing downward water-chute hydro boost
-      this.playNoiseBurst(0.3, 0.32, 1200, 1.1, 'special');
-      this.playToneSweep('sine', 700, 260, 0.26, 0.28, 0, 'special', 0.55);
-      this.playToneSweep('triangle', 460, 840, 0.18, 0.16, 0.04, 'special', 0.5);
-      return;
-    }
-    // Classic theme: crisp retro rail-boost synth whoosh
-    const startF = tube === 'descent' ? 620 : tube === 'branch' ? 420 : 280;
-    const endF = tube === 'descent' ? 240 : tube === 'branch' ? 920 : 720;
-    this.playToneSweep('triangle', startF, endF, 0.2, 0.24, 0, 'special', 0.5);
-    this.playNoiseBurst(0.16, 0.16, 1500, 1.4, 'special');
+    // Re-voiced: high-speed fiber / mag-rail / busway magnetic boost themed per table
+    const startF = tube === 'descent' ? 760 : tube === 'branch' ? 380 : 250;
+    const endF = tube === 'descent' ? 230 : tube === 'branch' ? 1120 : 880;
+    const cutoff = this.theme === 'table5' ? 1400 : this.theme === 'table2' ? 2400 : 2100;
+    this.emitShapedNoise({
+      durationSec: 0.26,
+      peakGain: 0.22,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: startF * 1.4,
+      endFreqHz: endF * 1.5,
+      q: 1.25,
+      spaceSendGain: 0.28,
+    });
+    this.emitAnalogSweep({
+      type: this.theme === 'table2' ? 'sawtooth' : 'triangle',
+      startFreq: startF,
+      endFreq: endF,
+      durationSec: 0.24,
+      peakGain: 0.22,
+      category: 'special',
+      sustainHoldRatio: 0.52,
+      detuneCents: 8,
+      filterType: 'lowpass',
+      filterStartHz: cutoff,
+      filterEndHz: 900,
+      spaceSendGain: 0.3,
+    });
+    this.emitAnalogSweep({
+      type: 'sine',
+      startFreq: startF * 1.5,
+      endFreq: endF * 1.35,
+      durationSec: 0.2,
+      peakGain: 0.14,
+      startOffsetSec: 0.03,
+      category: 'special',
+      spaceSendGain: 0.25,
+    });
   }
 
   playRampComplete(): void {
-    if (this.theme === 'table1') {
-      // Sparkling water-chute chime (G5 -> B5 -> D6) + splash tail
-      this.playToneSweep('sine', 783.99, 810, 0.085, 0.28, 0, 'point');
-      this.playToneSweep('sine', 987.77, 1020, 0.095, 0.3, 0.085, 'point');
-      this.playToneSweep('triangle', 1174.66, 1210, 0.16, 0.26, 0.17, 'point');
-      this.playNoiseBurst(0.06, 0.15, 1900, 1.8, 'point');
-      return;
-    }
-    // triangle chime (G5 -> B5)
-    this.playToneSweep('triangle', 783.99, 783.99, 0.095, 0.3, 0, 'point');
-    this.playToneSweep('triangle', 987.77, 987.77, 0.16, 0.32, 0.095, 'point');
+    // High-speed cyber-rail completion chime (table-tinted)
+    const notes =
+      this.theme === 'table5'
+        ? [523.25, 659.25, 783.99]
+        : this.theme === 'table4'
+          ? [659.25, 783.99, 1174.66]
+          : this.theme === 'table2'
+            ? [698.46, 880, 1046.5]
+            : [783.99, 987.77, 1174.66];
+    this.emitTelemetryBurst(notes, 0.072, {
+      type: 'triangle',
+      noteDurationSec: 0.11,
+      peakGain: 0.24,
+      category: 'point',
+      pitchSlideRatio: 1.015,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.06,
+      peakGain: 0.12,
+      startOffsetSec: 0.04,
+      category: 'point',
+      filterType: 'bandpass',
+      startFreqHz: 1800,
+      endFreqHz: 3200,
+      q: 1.6,
+    });
   }
 
   playTopLaneLit(laneIndex: number): void {
     const notes = [659.25, 783.99, 987.77, 1174.66]; // E5, G5, B5, D6
-    const freq = notes[laneIndex % notes.length];
-    this.playToneSweep('triangle', freq, freq * 1.03, 0.065, 0.24, 0, 'point');
+    const freq = notes[Math.abs(laneIndex) % notes.length];
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: freq,
+      endFreq: freq * 1.025,
+      durationSec: 0.068,
+      peakGain: 0.22,
+      category: 'point',
+      detuneCents: 4,
+    });
   }
 
   playLaneUnlit(): void {
-    // Soft descending click when toggling a lit APEX lane back off
-    this.playToneSweep('triangle', 440, 290, 0.055, 0.16, 0, 'point');
+    // Soft descending relay tick when toggling a lit lane off
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 440,
+      endFreq: 270,
+      durationSec: 0.055,
+      peakGain: 0.15,
+      category: 'point',
+      filterType: 'lowpass',
+      filterStartHz: 1300,
+      filterEndHz: 500,
+    });
   }
 
   playTopLanesComplete(): void {
-    // Bright celebratory 4-note square/triangle flourish (E5 -> G5 -> B5 -> E6)
-    this.playToneSweep('square', 659.25, 659.25, 0.06, 0.2, 0, 'point');
-    this.playToneSweep('square', 783.99, 783.99, 0.06, 0.2, 0.06, 'point');
-    this.playToneSweep('square', 987.77, 987.77, 0.06, 0.22, 0.12, 'point');
-    this.playToneSweep('triangle', 1318.5, 1318.5, 0.16, 0.28, 0.18, 'point');
+    // Bright VHS synth 4-note flourish (E5 -> G5 -> B5 -> E6)
+    this.emitTelemetryBurst([659.25, 783.99, 987.77, 1318.5], 0.056, {
+      type: 'sawtooth',
+      noteDurationSec: 0.085,
+      peakGain: 0.14,
+      category: 'point',
+      filterHz: 2200,
+      filterQ: 0.9,
+      pitchSlideRatio: 1.01,
+    });
+    this.emitCyberChord([659.25, 987.77, 1318.5], {
+      type: 'triangle',
+      durationSec: 0.22,
+      peakGainPerNote: 0.09,
+      startOffsetSec: 0.16,
+      category: 'point',
+      filterStartHz: 2200,
+      filterEndHz: 1100,
+      detuneCents: 6,
+    });
   }
 
   playNudge(): void {
-    // triangle (80Hz -> 45Hz, 60ms)
-    this.playToneSweep('triangle', 80, 45, 0.06, 0.34, 0, 'special');
+    // Heavy cabinet analog sub-thud
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 94,
+      endFreq: 38,
+      durationSec: 0.068,
+      peakGain: 0.36,
+      category: 'special',
+    });
+    this.emitShapedNoise({
+      durationSec: 0.032,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 280,
+      endFreqHz: 120,
+      q: 1.4,
+    });
   }
 
   playTilt(): void {
-    // sawtooth (180Hz -> 95Hz, 350ms)
-    this.playToneSweep('sawtooth', 180, 95, 0.35, 0.32, 0, 'special');
+    // Analog power-down voltage sag + relay trip
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 210,
+      endFreq: 62,
+      durationSec: 0.38,
+      peakGain: 0.26,
+      category: 'special',
+      detuneCents: 14,
+      filterType: 'lowpass',
+      filterStartHz: 1400,
+      filterEndHz: 240,
+      filterQ: 1.6,
+      sustainHoldRatio: 0.55,
+      spaceSendGain: 0.28,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.11,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 950,
+      endFreqHz: 320,
+      q: 2.0,
+      spaceSendGain: 0.2,
+    });
   }
 
   playPlungerLaunch(powerRatio: number): void {
-    if (this.theme === 'table1') {
-      // Crisp Octillery hydro-pop + quick water splash burst
-      const baseFreq = 190 + powerRatio * 140;
-      this.playToneSweep('sine', baseFreq, baseFreq * 2.25, 0.085, 0.25, 0, 'special');
-      this.playToneSweep('triangle', baseFreq * 1.4, baseFreq * 2.6, 0.06, 0.16, 0.02, 'special');
-      this.playNoiseBurst(0.065, 0.2 + powerRatio * 0.1, 1650, 1.3, 'special');
-      return;
-    }
-    const startFreq = 110 + powerRatio * 90;
-    this.playToneSweep('triangle', startFreq, 65, 0.07, 0.24, 0, 'special');
-    this.playNoiseBurst(0.022, 0.16, 1200, 1.4, 'special');
+    // Electromagnetic rail-launch tension release scaling with powerRatio
+    const p = Math.max(0, Math.min(1, Number.isFinite(powerRatio) ? powerRatio : 0.5));
+    const baseFreq = 115 + p * 110;
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: baseFreq,
+      endFreq: baseFreq * 2.6,
+      durationSec: 0.11,
+      peakGain: 0.22 + p * 0.06,
+      category: 'special',
+      detuneCents: 7,
+      filterType: 'lowpass',
+      filterStartHz: 900 + p * 900,
+      filterEndHz: 2200,
+      spaceSendGain: 0.18,
+    });
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: baseFreq * 0.9,
+      endFreq: 55,
+      durationSec: 0.075,
+      peakGain: 0.24,
+      category: 'special',
+    });
+    this.emitShapedNoise({
+      durationSec: 0.07,
+      peakGain: 0.18 + p * 0.08,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1200,
+      endFreqHz: 2600,
+      q: 1.3,
+    });
   }
 
   playBallSaved(): void {
-    // Classic uplifting two-step retro save chime (C5 -> G5 -> C6)
-    this.playToneSweep('triangle', 523.25, 523.25, 0.065, 0.24, 0, 'special');
-    this.playToneSweep('triangle', 783.99, 783.99, 0.065, 0.26, 0.065, 'special');
-    this.playToneSweep('triangle', 1046.5, 1046.5, 0.14, 0.28, 0.13, 'special');
+    // Uplifting cyber-shield restore synth triad
+    this.emitTelemetryBurst([523.25, 783.99, 1046.5], 0.055, {
+      type: 'triangle',
+      noteDurationSec: 0.095,
+      peakGain: 0.22,
+      category: 'special',
+      pitchSlideRatio: 1.015,
+      spaceSendGain: 0.25,
+    });
+    this.emitCyberChord([523.25, 783.99, 1046.5], {
+      type: 'sine',
+      durationSec: 0.26,
+      peakGainPerNote: 0.08,
+      startOffsetSec: 0.11,
+      category: 'special',
+      filterStartHz: 2200,
+      filterEndHz: 1100,
+      detuneCents: 6,
+      spaceSendGain: 0.3,
+    });
   }
 
   playBallLost(isGameOver = false): void {
-    if (this.theme === 'table1') {
-      if (isGameOver) {
-        // Deeper 4-note underwater Game Over cadence + sinking plunge
-        this.playNoiseBurst(0.18, 0.24, 900, 1.1, 'special');
-        this.playToneSweep('triangle', 392.0, 385, 0.12, 0.26, 0, 'special', 0.6);
-        this.playToneSweep('triangle', 349.23, 342, 0.12, 0.26, 0.12, 'special', 0.6);
-        this.playToneSweep('triangle', 311.13, 304, 0.14, 0.26, 0.24, 'special', 0.6);
-        this.playToneSweep('sine', 261.63, 130.81, 0.36, 0.3, 0.38, 'special', 0.65);
-        return;
-      }
-      // Descending underwater sinking splash (G4 -> Eb4 -> Bb3 -> deep bloop)
-      this.playNoiseBurst(0.14, 0.22, 1100, 1.2, 'special');
-      this.playToneSweep('triangle', 392.0, 360, 0.095, 0.24, 0, 'special', 0.55);
-      this.playToneSweep('triangle', 311.13, 285, 0.1, 0.24, 0.095, 'special', 0.55);
-      this.playToneSweep('sine', 233.08, 110, 0.24, 0.28, 0.195, 'special', 0.6);
-      return;
-    }
-
-    // Classic retro arcade descending drain cadence
     if (isGameOver) {
-      this.playToneSweep('square', 392.0, 392.0, 0.11, 0.2, 0, 'special', 0.55);
-      this.playToneSweep('square', 349.23, 349.23, 0.11, 0.2, 0.115, 'special', 0.55);
-      this.playToneSweep('square', 311.13, 311.13, 0.12, 0.2, 0.23, 'special', 0.55);
-      this.playToneSweep('triangle', 261.63, 130.81, 0.32, 0.26, 0.36, 'special', 0.65);
+      // Dramatic 4-step retro-synth power-down cadence + tape-stop drop
+      const steps = [392.0, 349.23, 311.13, 261.63];
+      steps.forEach((f, idx) => {
+        this.emitAnalogSweep({
+          type: 'sawtooth',
+          startFreq: f,
+          endFreq: idx === steps.length - 1 ? 73.42 : f * 0.96,
+          durationSec: idx === steps.length - 1 ? 0.46 : 0.13,
+          peakGain: 0.18,
+          startOffsetSec: idx * 0.125,
+          category: 'special',
+          detuneCents: 10,
+          filterType: 'lowpass',
+          filterStartHz: idx === steps.length - 1 ? 1200 : 1450,
+          filterEndHz: 220,
+          sustainHoldRatio: 0.62,
+          spaceSendGain: 0.32,
+        });
+      });
+      this.emitShapedNoise({
+        durationSec: 0.22,
+        peakGain: 0.16,
+        startOffsetSec: 0.32,
+        category: 'special',
+        filterType: 'lowpass',
+        startFreqHz: 1100,
+        endFreqHz: 220,
+        spaceSendGain: 0.25,
+      });
       return;
     }
-    this.playToneSweep('triangle', 392.0, 293.66, 0.1, 0.24, 0, 'special', 0.55);
-    this.playToneSweep('triangle', 293.66, 174.61, 0.18, 0.26, 0.1, 'special', 0.6);
+    // Normal drain: VHS tape-stop descending glide
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 392.0,
+      endFreq: 130.81,
+      durationSec: 0.28,
+      peakGain: 0.24,
+      category: 'special',
+      detuneCents: 9,
+      filterType: 'lowpass',
+      filterStartHz: 1400,
+      filterEndHz: 280,
+      sustainHoldRatio: 0.5,
+      spaceSendGain: 0.26,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 293.66,
+      endFreq: 98.0,
+      durationSec: 0.24,
+      peakGain: 0.12,
+      startOffsetSec: 0.04,
+      category: 'special',
+      filterType: 'lowpass',
+      filterStartHz: 980,
+      filterEndHz: 220,
+      spaceSendGain: 0.22,
+    });
   }
 
   playElectricChargeFull(): void {
-    if (this.theme === 'table1') {
-      // Rising hydro-pressure bubble chime
-      this.playToneSweep('sine', 420, 840, 0.085, 0.24, 0, 'special');
-      this.playToneSweep('sine', 640, 1280, 0.12, 0.26, 0.075, 'special');
-      this.playNoiseBurst(0.065, 0.18, 1600, 1.5, 'special');
-      return;
-    }
-    // Rising electric synth power-up chime
-    this.playToneSweep('square', 440, 880, 0.08, 0.2, 0, 'special');
-    this.playToneSweep('square', 660, 1320, 0.12, 0.24, 0.07, 'special');
-    this.playNoiseBurst(0.045, 0.16, 2600, 2.2, 'special');
+    // Capacitor rail charge-up chime (unified cyberpunk)
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 330,
+      endFreq: 987.77,
+      durationSec: 0.18,
+      peakGain: 0.15,
+      category: 'special',
+      detuneCents: 8,
+      filterType: 'lowpass',
+      filterStartHz: 1200,
+      filterEndHz: 2800,
+      spaceSendGain: 0.26,
+    });
+    this.emitCyberChord([659.25, 987.77, 1318.5], {
+      type: 'triangle',
+      durationSec: 0.22,
+      peakGainPerNote: 0.09,
+      startOffsetSec: 0.09,
+      category: 'special',
+      filterStartHz: 2400,
+      filterEndHz: 1200,
+      spaceSendGain: 0.28,
+    });
   }
 
   playElectricKickback(): void {
-    if (this.theme === 'table1') {
-      // Pressurized water-geyser whoosh & splash burst
-      this.playToneSweep('sine', 190, 740, 0.12, 0.26, 0, 'special');
-      this.playToneSweep('triangle', 320, 920, 0.09, 0.18, 0.025, 'special');
-      this.playNoiseBurst(0.11, 0.34, 1500, 1.1, 'special');
-      return;
-    }
-    // Punchy static discharge zap + upward kick
-    this.playToneSweep('sawtooth', 980, 220, 0.11, 0.28, 0, 'special');
-    this.playToneSweep('square', 240, 760, 0.09, 0.22, 0.02, 'special');
-    this.playNoiseBurst(0.075, 0.3, 2200, 1.6, 'special');
+    // EMP / relay kickback discharge (no legacy water geyser)
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 1080,
+      endFreq: 190,
+      durationSec: 0.12,
+      peakGain: 0.24,
+      category: 'special',
+      detuneCents: 12,
+      filterType: 'bandpass',
+      filterStartHz: 2200,
+      filterEndHz: 620,
+      filterQ: 1.5,
+      spaceSendGain: 0.22,
+    });
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 210,
+      endFreq: 860,
+      durationSec: 0.1,
+      peakGain: 0.2,
+      startOffsetSec: 0.018,
+      category: 'special',
+      spaceSendGain: 0.2,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.09,
+      peakGain: 0.26,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 2600,
+      endFreqHz: 950,
+      q: 1.4,
+      spaceSendGain: 0.2,
+    });
   }
 
   playItemShopOpen(): void {
-    // Bright door-unlock arpeggio (D5 -> F#5 -> A5)
-    this.playToneSweep('triangle', 587.33, 587.33, 0.06, 0.22, 0, 'special');
-    this.playToneSweep('triangle', 739.99, 739.99, 0.06, 0.24, 0.06, 'special');
-    this.playToneSweep('triangle', 880.0, 880.0, 0.12, 0.26, 0.12, 'special');
+    // Cyber-Armory airlock unlock arpeggio
+    this.emitTelemetryBurst([587.33, 739.99, 880.0, 1174.66], 0.052, {
+      type: 'triangle',
+      noteDurationSec: 0.09,
+      peakGain: 0.2,
+      category: 'special',
+      spaceSendGain: 0.26,
+    });
   }
 
   playItemShopEnter(): void {
-    // Classic 2-tone sliding shop doorbell (B5 -> G5)
-    this.playToneSweep('square', 987.77, 987.77, 0.08, 0.22, 0, 'special');
-    this.playToneSweep('square', 783.99, 783.99, 0.14, 0.24, 0.085, 'special');
+    // Warm analog Armory terminal doorbell (B5 -> F#5)
+    this.emitCyberChord([987.77, 1479.98], {
+      type: 'triangle',
+      durationSec: 0.12,
+      peakGainPerNote: 0.1,
+      category: 'special',
+      filterStartHz: 2200,
+      filterEndHz: 1100,
+      spaceSendGain: 0.24,
+    });
+    this.emitCyberChord([783.99, 1174.66], {
+      type: 'sine',
+      durationSec: 0.22,
+      peakGainPerNote: 0.1,
+      startOffsetSec: 0.09,
+      category: 'special',
+      filterStartHz: 1900,
+      filterEndHz: 950,
+      spaceSendGain: 0.28,
+    });
   }
 
   playItemShopBuy(): void {
-    // Cash register / item obtained jingle (C5 -> E5 -> G5 -> C6)
-    this.playToneSweep('square', 523.25, 523.25, 0.055, 0.2, 0, 'special');
-    this.playToneSweep('square', 659.25, 659.25, 0.055, 0.2, 0.055, 'special');
-    this.playToneSweep('square', 783.99, 783.99, 0.055, 0.22, 0.11, 'special');
-    this.playToneSweep('triangle', 1046.5, 1046.5, 0.14, 0.28, 0.165, 'special');
+    // Crisp cyber-transaction confirm jingle
+    this.emitTelemetryBurst([523.25, 659.25, 783.99, 1046.5], 0.048, {
+      type: 'triangle',
+      noteDurationSec: 0.085,
+      peakGain: 0.2,
+      category: 'special',
+      spaceSendGain: 0.24,
+    });
+    this.emitCyberChord([523.25, 783.99, 1046.5], {
+      type: 'sine',
+      durationSec: 0.22,
+      peakGainPerNote: 0.08,
+      startOffsetSec: 0.15,
+      category: 'special',
+      filterStartHz: 2200,
+      filterEndHz: 1150,
+      spaceSendGain: 0.28,
+    });
+  }
+
+  playUiDenied(): void {
+    // Short warm muted analog error double-blip (routed via 'point')
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 190,
+      endFreq: 155,
+      durationSec: 0.065,
+      peakGain: 0.16,
+      category: 'point',
+      filterType: 'lowpass',
+      filterStartHz: 780,
+      filterEndHz: 320,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 155,
+      endFreq: 115,
+      durationSec: 0.09,
+      peakGain: 0.17,
+      startOffsetSec: 0.075,
+      category: 'point',
+      filterType: 'lowpass',
+      filterStartHz: 680,
+      filterEndHz: 260,
+    });
+  }
+
+  playPerkToggle(equipped: boolean): void {
+    // Tactical Pelican Case latch lock/unlock snap (routed via 'point')
+    if (equipped) {
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 420,
+        endFreq: 880,
+        durationSec: 0.055,
+        peakGain: 0.18,
+        category: 'point',
+      });
+      this.emitShapedNoise({
+        durationSec: 0.018,
+        peakGain: 0.14,
+        category: 'point',
+        filterType: 'bandpass',
+        startFreqHz: 2400,
+        q: 2.2,
+      });
+      return;
+    }
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 660,
+      endFreq: 310,
+      durationSec: 0.055,
+      peakGain: 0.16,
+      category: 'point',
+    });
+    this.emitShapedNoise({
+      durationSec: 0.016,
+      peakGain: 0.11,
+      category: 'point',
+      filterType: 'bandpass',
+      startFreqHz: 1500,
+      q: 2.0,
+    });
+  }
+
+  playConsumableDeploy(consumableId?: string): void {
+    // Distinct tactical cyber-activation stinger for Pocket Consumables [C]
+    const id = consumableId ?? '';
+    if (id.includes('isolation') || id.includes('golden_plc') || id.includes('battery') || id.includes('maint')) {
+      // Warm containment barrier hum + shield lock
+      this.emitCyberChord([261.63, 392.0, 523.25], {
+        type: 'triangle',
+        durationSec: 0.24,
+        peakGainPerNote: 0.1,
+        category: 'special',
+        filterStartHz: 1900,
+        filterEndHz: 850,
+        spaceSendGain: 0.3,
+      });
+      this.emitAnalogSweep({
+        type: 'sine',
+        startFreq: 523.25,
+        endFreq: 1046.5,
+        durationSec: 0.16,
+        peakGain: 0.16,
+        startOffsetSec: 0.04,
+        category: 'special',
+        spaceSendGain: 0.28,
+      });
+      return;
+    }
+    if (id.includes('exploit') || id.includes('cli') || id.includes('ram')) {
+      // Punchy offensive payload surge
+      this.emitAnalogSweep({
+        type: 'sawtooth',
+        startFreq: 220,
+        endFreq: 880,
+        durationSec: 0.14,
+        peakGain: 0.18,
+        category: 'special',
+        detuneCents: 12,
+        filterType: 'lowpass',
+        filterStartHz: 1200,
+        filterEndHz: 2600,
+        spaceSendGain: 0.26,
+      });
+      this.emitShapedNoise({
+        durationSec: 0.08,
+        peakGain: 0.18,
+        category: 'special',
+        filterType: 'bandpass',
+        startFreqHz: 1600,
+        endFreqHz: 3200,
+        q: 1.5,
+        spaceSendGain: 0.2,
+      });
+      return;
+    }
+    // Telemetry / IOC / YARA / Tap / Disk Clone: rapid cyber scan sweep
+    this.emitTelemetryBurst([659.25, 880.0, 1174.66, 1318.5], 0.042, {
+      type: 'triangle',
+      noteDurationSec: 0.07,
+      peakGain: 0.18,
+      category: 'special',
+      filterHz: 1950,
+      filterQ: 1.4,
+      spaceSendGain: 0.28,
+    });
   }
 
   playCaveEnter(): void {
-    // Bubbly underwater cavern scoop-in bloop
-    this.playToneSweep('sine', 420, 210, 0.11, 0.22, 0, 'special');
-    this.playToneSweep('triangle', 320, 175, 0.09, 0.16, 0.055, 'special');
+    // Re-voiced: sub-network tunnel warp entry
+    this.emitAnalogSweep({
+      type: 'sine',
+      startFreq: 480,
+      endFreq: 165,
+      durationSec: 0.18,
+      peakGain: 0.22,
+      category: 'special',
+      spaceSendGain: 0.3,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.12,
+      peakGain: 0.14,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1600,
+      endFreqHz: 520,
+      q: 1.6,
+      spaceSendGain: 0.24,
+    });
   }
 
   playCaveTargetPush(): void {
-    // Snappy crab claw clack + upbeat shove fanfare
-    this.playToneSweep('square', 280, 520, 0.05, 0.22, 0, 'special');
-    this.playNoiseBurst(0.035, 0.22, 1800, 1.8, 'special');
-    this.playToneSweep('triangle', 587.33, 880, 0.085, 0.24, 0.045, 'special');
-    this.playToneSweep('square', 1174.66, 1174.66, 0.11, 0.2, 0.115, 'special');
+    // Re-voiced: firewall node breach shove
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 260,
+      endFreq: 560,
+      durationSec: 0.075,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'lowpass',
+      filterStartHz: 1400,
+      filterEndHz: 2400,
+      spaceSendGain: 0.2,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.045,
+      peakGain: 0.2,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1900,
+      endFreqHz: 1100,
+      q: 1.8,
+    });
+    this.emitTelemetryBurst([587.33, 880, 1174.66], 0.048, {
+      type: 'triangle',
+      noteDurationSec: 0.085,
+      peakGain: 0.18,
+      startOffsetSec: 0.04,
+      category: 'special',
+      spaceSendGain: 0.24,
+    });
   }
 
   playSideBossARoar(): void {
-    // HoleTarget -> SideBossA upgrade reveal: bold upgrade spark + sustained thunderous sea-serpent roar + ocean surge
-    this.playToneSweep('square', 392.0, 523.25, 0.075, 0.24, 0, 'special', 0.6);
-    this.playToneSweep('square', 523.25, 783.99, 0.085, 0.26, 0.07, 'special', 0.6);
-    this.playToneSweep('sawtooth', 220, 125, 0.22, 0.34, 0.14, 'special', 0.65);
-    this.playToneSweep('sawtooth', 168, 66, 0.42, 0.36, 0.28, 'special', 0.68);
-    this.playToneSweep('square', 112, 52, 0.4, 0.28, 0.3, 'special', 0.65);
-    this.playNoiseBurst(0.34, 0.36, 860, 0.85, 'special', 0.15);
+    // Re-voiced: analog cyber breach klaxon + VHS brass roar
+    this.duckActiveMusic(0.42, 480);
+    this.emitTelemetryBurst([392.0, 523.25, 783.99], 0.058, {
+      type: 'sawtooth',
+      noteDurationSec: 0.09,
+      peakGain: 0.16,
+      category: 'special',
+      filterHz: 1900,
+      spaceSendGain: 0.28,
+    });
+    this.emitCyberChord([110.0, 164.81, 220.0], {
+      type: 'sawtooth',
+      durationSec: 0.48,
+      peakGainPerNote: 0.15,
+      startOffsetSec: 0.14,
+      category: 'special',
+      detuneCents: 14,
+      filterStartHz: 1450,
+      filterEndHz: 340,
+      sustainHoldRatio: 0.65,
+      pitchDriftRatio: 0.88,
+      spaceSendGain: 0.36,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.3,
+      peakGain: 0.24,
+      startOffsetSec: 0.12,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1200,
+      endFreqHz: 380,
+      q: 1.1,
+      spaceSendGain: 0.28,
+    });
   }
 
   playSideBossAHit(): void {
-    // Epic boss hit impact + triumphant ball-upgrade fanfare
-    this.playNoiseBurst(0.08, 0.3, 1400, 1.3, 'special');
-    this.playToneSweep('square', 523.25, 523.25, 0.06, 0.24, 0, 'special');
-    this.playToneSweep('square', 659.25, 659.25, 0.06, 0.24, 0.06, 'special');
-    this.playToneSweep('square', 783.99, 783.99, 0.06, 0.26, 0.12, 'special');
-    this.playToneSweep('triangle', 1046.5, 1318.5, 0.18, 0.3, 0.18, 'special');
+    // High-impact cyber-boss hit + rising synth confirm
+    this.emitShapedNoise({
+      durationSec: 0.085,
+      peakGain: 0.24,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1850,
+      endFreqHz: 750,
+      q: 1.3,
+      spaceSendGain: 0.22,
+    });
+    this.emitTelemetryBurst([523.25, 659.25, 783.99, 1046.5], 0.052, {
+      type: 'triangle',
+      noteDurationSec: 0.09,
+      peakGain: 0.22,
+      category: 'special',
+      spaceSendGain: 0.26,
+    });
   }
 
   playBoss1CoreEmerge(): void {
-    // CaveTarget -> Boss1Core upgrade reveal: snappy upgrade spark + triple crab claw clacks + sustained crustacean bellow
-    this.playToneSweep('square', 440, 659.25, 0.07, 0.24, 0, 'special', 0.55);
-    this.playNoiseBurst(0.05, 0.34, 1950, 2.2, 'special', 0.065);
-    this.playToneSweep('square', 340, 190, 0.07, 0.28, 0.065, 'special', 0.5);
-    this.playNoiseBurst(0.055, 0.36, 2100, 2.4, 'special', 0.155);
-    this.playToneSweep('square', 380, 200, 0.07, 0.3, 0.155, 'special', 0.5);
-    this.playNoiseBurst(0.065, 0.38, 1800, 2.0, 'special', 0.25);
-    this.playToneSweep('sawtooth', 195, 82, 0.34, 0.34, 0.25, 'special', 0.65);
-    this.playToneSweep('triangle', 130, 66, 0.32, 0.3, 0.29, 'special', 0.65);
+    // Re-voiced: APT29 C2 Core reveal — breach spark + triple firewall latch + sub-bass horn
+    this.duckActiveMusic(0.4, 520);
+    this.emitTelemetryBurst([440, 659.25, 880], 0.05, {
+      type: 'sawtooth',
+      noteDurationSec: 0.07,
+      peakGain: 0.15,
+      category: 'special',
+      filterHz: 2100,
+      spaceSendGain: 0.25,
+    });
+    [0.07, 0.155, 0.24].forEach((offset) => {
+      this.emitShapedNoise({
+        durationSec: 0.05,
+        peakGain: 0.26,
+        startOffsetSec: offset,
+        category: 'special',
+        filterType: 'bandpass',
+        startFreqHz: 2100,
+        endFreqHz: 900,
+        q: 2.0,
+      });
+    });
+    this.emitCyberChord([98.0, 146.83, 196.0], {
+      type: 'sawtooth',
+      durationSec: 0.44,
+      peakGainPerNote: 0.14,
+      startOffsetSec: 0.24,
+      category: 'special',
+      detuneCents: 13,
+      filterStartHz: 1380,
+      filterEndHz: 320,
+      pitchDriftRatio: 0.9,
+      spaceSendGain: 0.36,
+    });
   }
 
   playWhirlpoolSuck(): void {
-    // Swirling underwater vortex suction sweep downward into the Pinball eye
-    this.playToneSweep('sine', 780, 180, 0.36, 0.24, 0, 'special');
-    this.playToneSweep('triangle', 520, 140, 0.32, 0.18, 0.08, 'special');
-    this.playNoiseBurst(0.28, 0.22, 1250, 1.2, 'special');
+    // Re-voiced: Data-Sink vortex ingestion sweep
+    this.emitAnalogSweep({
+      type: 'sine',
+      startFreq: 820,
+      endFreq: 160,
+      durationSec: 0.34,
+      peakGain: 0.22,
+      category: 'special',
+      spaceSendGain: 0.3,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.28,
+      peakGain: 0.19,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 2200,
+      endFreqHz: 420,
+      q: 1.5,
+      spaceSendGain: 0.26,
+    });
   }
 
   playRouletteTick(speedNorm: number): void {
-    // Crisp mechanical retro roulette peg click
-    const freq = 680 + Math.min(1, Math.max(0, speedNorm)) * 520;
-    this.playToneSweep('square', freq, freq * 0.72, 0.028, 0.18, 0, 'special');
+    // Crisp cyber-wheel peg click
+    const clamped = Math.min(1, Math.max(0, Number.isFinite(speedNorm) ? speedNorm : 0.5));
+    const freq = 680 + clamped * 520;
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: freq,
+      endFreq: freq * 0.72,
+      durationSec: 0.028,
+      peakGain: 0.18,
+      category: 'special',
+    });
   }
 
   playRouletteWin(): void {
-    // Celebratory Specimen Pinball roulette prize jingle (C5 -> E5 -> G5 -> B5 -> C6)
-    this.playToneSweep('square', 523.25, 523.25, 0.055, 0.22, 0, 'special');
-    this.playToneSweep('square', 659.25, 659.25, 0.055, 0.22, 0.055, 'special');
-    this.playToneSweep('square', 783.99, 783.99, 0.055, 0.24, 0.11, 'special');
-    this.playToneSweep('square', 987.77, 987.77, 0.06, 0.24, 0.165, 'special');
-    this.playToneSweep('triangle', 1046.5, 1318.5, 0.2, 0.3, 0.225, 'special');
+    // Celebratory VHS synth roulette prize jingle
+    this.emitTelemetryBurst([523.25, 659.25, 783.99, 987.77, 1046.5], 0.052, {
+      type: 'triangle',
+      noteDurationSec: 0.095,
+      peakGain: 0.22,
+      category: 'special',
+      spaceSendGain: 0.26,
+    });
+    this.emitCyberChord([523.25, 783.99, 1046.5, 1318.5], {
+      type: 'sawtooth',
+      durationSec: 0.32,
+      peakGainPerNote: 0.075,
+      startOffsetSec: 0.22,
+      category: 'special',
+      detuneCents: 7,
+      filterStartHz: 2200,
+      filterEndHz: 950,
+      spaceSendGain: 0.34,
+    });
   }
 
   playWhirlpoolSpit(): void {
-    // Pressurized ocean-geyser launch bursting the ball back onto the playfield
-    this.playToneSweep('sine', 210, 880, 0.14, 0.26, 0, 'special');
-    this.playToneSweep('triangle', 340, 1080, 0.12, 0.2, 0.025, 'special');
-    this.playNoiseBurst(0.12, 0.3, 1650, 1.1, 'special');
+    // Re-voiced: Data-Sink mag-eject launch burst
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 190,
+      endFreq: 920,
+      durationSec: 0.15,
+      peakGain: 0.2,
+      category: 'special',
+      detuneCents: 8,
+      filterType: 'lowpass',
+      filterStartHz: 1100,
+      filterEndHz: 2600,
+      spaceSendGain: 0.26,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.11,
+      peakGain: 0.22,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1000,
+      endFreqHz: 2600,
+      q: 1.2,
+      spaceSendGain: 0.22,
+    });
   }
 
   playMiniBossAEmerge(): void {
-    // MiniTargetA -> MiniBossA upgrade reveal: lush sustained celestial harp-wave glissando + serene harmonic bloom
-    this.playNoiseBurst(0.22, 0.22, 1850, 1.4, 'special', 0);
-    this.playToneSweep('sine', 659.25, 675, 0.11, 0.26, 0, 'special', 0.6);
-    this.playToneSweep('sine', 830.61, 850, 0.11, 0.28, 0.075, 'special', 0.6);
-    this.playToneSweep('triangle', 987.77, 1015, 0.12, 0.3, 0.15, 'special', 0.62);
-    this.playToneSweep('sine', 1244.51, 1275, 0.13, 0.3, 0.225, 'special', 0.62);
-    this.playToneSweep('sine', 1318.5, 1355, 0.34, 0.34, 0.3, 'special', 0.68);
-    this.playToneSweep('triangle', 1661.22, 1710, 0.32, 0.24, 0.36, 'special', 0.65);
+    // Re-voiced: shimmering cyber mini-boss spawn + synth brass bloom
+    this.playMiniBossSpawn(this.theme);
+  }
+
+  playMiniBossSpawn(tableId?: ThemeId): void {
+    // Escalating cyberpunk breach klaxon + VHS synth brass tailored per table
+    const tid = tableId ?? this.theme;
+    this.duckActiveMusic(0.4, 520);
+    const rootByTable: Partial<Record<ThemeId, number>> = {
+      table1: 146.83, // D3 (sonar C2)
+      table2: 164.81, // E3 (aggressive red-team)
+      table3: 174.61, // F3 (forensic high-voltage)
+      table4: 130.81, // C3 (fantasy synthwave)
+      table5: 110.0,  // A2 (industrial OT sub-bass)
+    };
+    const r = rootByTable[tid] ?? 146.83;
+    this.emitTelemetryBurst([r * 4, r * 5, r * 6, r * 8], 0.055, {
+      type: tid === 'table4' ? 'triangle' : 'sawtooth',
+      noteDurationSec: 0.085,
+      peakGain: 0.14,
+      category: 'special',
+      filterHz: tid === 'table5' ? 1400 : 2100,
+      spaceSendGain: 0.3,
+    });
+    this.emitCyberChord([r, r * 1.5, r * 2, r * 3], {
+      type: 'sawtooth',
+      durationSec: 0.42,
+      peakGainPerNote: 0.11,
+      startOffsetSec: 0.18,
+      category: 'special',
+      detuneCents: 11,
+      filterStartHz: tid === 'table5' ? 1200 : 2200,
+      filterEndHz: 520,
+      sustainHoldRatio: 0.62,
+      spaceSendGain: 0.38,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.24,
+      peakGain: 0.18,
+      startOffsetSec: 0.08,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 900,
+      endFreqHz: 2400,
+      q: 1.3,
+      spaceSendGain: 0.26,
+    });
   }
 
   playVariantSparkle(delaySec = 0): void {
-    // Classic sparkling Specimen Variant chime (B5 -> E6 -> G#6 -> B6!)
-    this.playToneSweep('triangle', 987.77, 1020, 0.09, 0.28, delaySec + 0.06, 'special', 0.55);
-    this.playToneSweep('sine', 1318.51, 1360, 0.095, 0.3, delaySec + 0.14, 'special', 0.55);
-    this.playToneSweep('triangle', 1661.22, 1700, 0.1, 0.28, delaySec + 0.22, 'special', 0.55);
-    this.playToneSweep('sine', 1975.53, 2040, 0.24, 0.32, delaySec + 0.3, 'special', 0.65);
+    // Lush VHS prismatic shimmer arpeggio (B5 -> E6 -> G#6 -> B6)
+    this.emitTelemetryBurst([987.77, 1318.51, 1661.22, 1975.53], 0.072, {
+      type: 'triangle',
+      noteDurationSec: 0.14,
+      peakGain: 0.2,
+      startOffsetSec: Math.max(0, delaySec + 0.04),
+      category: 'special',
+      pitchSlideRatio: 1.015,
+      spaceSendGain: 0.38,
+    });
+    this.emitCyberChord([987.77, 1318.51, 1975.53], {
+      type: 'sine',
+      durationSec: 0.32,
+      peakGainPerNote: 0.07,
+      startOffsetSec: Math.max(0, delaySec + 0.2),
+      category: 'special',
+      detuneCents: 7,
+      filterStartHz: 2600,
+      filterEndHz: 1400,
+      spaceSendGain: 0.4,
+    });
   }
 
-  playCatchModeStart(): void {
-    // Classic upbeat wild-Specimen encounter alert!
-    this.playToneSweep('square', 587.33, 587.33, 0.055, 0.22, 0, 'special');
-    this.playToneSweep('square', 783.99, 783.99, 0.055, 0.22, 0.06, 'special');
-    this.playToneSweep('square', 987.77, 987.77, 0.065, 0.24, 0.12, 'special');
-    this.playToneSweep('triangle', 1174.66, 1318.5, 0.14, 0.26, 0.185, 'special');
+  playCatchModeStart(tier: ThreatAudioTier = 'malware', tableId?: ThemeId): void {
+    this.playThreatEncounterStart(tier, tableId);
+  }
+
+  playThreatEncounterStart(tier: ThreatAudioTier, tableId?: ThemeId): void {
+    const tid = tableId ?? this.theme;
+    if (tier === 'apt') {
+      // APT / RARE: deeper resonant intrusion siren + VHS sub-drop + tense minor-2nd synth brass + music duck
+      this.duckActiveMusic(0.45, 420);
+      this.emitAnalogSweep({
+        type: 'sawtooth',
+        startFreq: 190,
+        endFreq: 52,
+        durationSec: 0.36,
+        peakGain: 0.24,
+        category: 'special',
+        detuneCents: 12,
+        filterType: 'lowpass',
+        filterStartHz: 1100,
+        filterEndHz: 220,
+        spaceSendGain: 0.32,
+      });
+      this.emitAnalogSweep({
+        type: 'sawtooth',
+        startFreq: tid === 'table5' ? 392 : 440,
+        endFreq: tid === 'table5' ? 587.33 : 659.25,
+        durationSec: 0.16,
+        peakGain: 0.18,
+        startOffsetSec: 0.04,
+        category: 'special',
+        detuneCents: 9,
+        filterType: 'bandpass',
+        filterStartHz: 1650,
+        filterEndHz: 2400,
+        filterQ: 1.8,
+        spaceSendGain: 0.34,
+      });
+      this.emitCyberChord([220.0, 233.08, 329.63], {
+        type: 'sawtooth',
+        durationSec: 0.34,
+        peakGainPerNote: 0.095,
+        startOffsetSec: 0.14,
+        category: 'special',
+        detuneCents: 10,
+        filterStartHz: 1850,
+        filterEndHz: 620,
+        spaceSendGain: 0.36,
+      });
+      return;
+    }
+    // Standard Malware (COMMON / UNCOMMON): snappy glitch-ping telemetry burst + dual-tone SOC alert
+    const base = tid === 'table5' ? 493.88 : tid === 'table2' ? 622.25 : 587.33;
+    this.emitTelemetryBurst([base, base * 1.25, base * 1.5, base * 2], 0.044, {
+      type: 'triangle',
+      noteDurationSec: 0.075,
+      peakGain: 0.19,
+      category: 'special',
+      filterHz: 2000,
+      filterQ: 1.4,
+      spaceSendGain: 0.24,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.04,
+      peakGain: 0.12,
+      category: 'special',
+      filterType: 'highpass',
+      startFreqHz: 2600,
+      spaceSendGain: 0.16,
+    });
   }
 
   playPinballWobble(): void {
-    // Classic suspenseful Pinball rock/wobble blip
-    this.playToneSweep('triangle', 330, 490, 0.065, 0.22, 0, 'special');
-    this.playToneSweep('triangle', 490, 310, 0.075, 0.18, 0.065, 'special');
+    // Quarantine containment lock pulse
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 340,
+      endFreq: 520,
+      durationSec: 0.07,
+      peakGain: 0.2,
+      category: 'special',
+      spaceSendGain: 0.18,
+    });
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 520,
+      endFreq: 300,
+      durationSec: 0.08,
+      peakGain: 0.16,
+      startOffsetSec: 0.068,
+      category: 'special',
+      spaceSendGain: 0.18,
+    });
   }
 
   playSpecimenCaught(): void {
-    // Iconic GOTCHA! celebratory 4-note catch jingle (C5 -> E5 -> G5 -> C6)
-    this.playToneSweep('square', 523.25, 523.25, 0.06, 0.24, 0, 'special');
-    this.playToneSweep('square', 659.25, 659.25, 0.06, 0.24, 0.065, 'special');
-    this.playToneSweep('square', 783.99, 783.99, 0.07, 0.26, 0.13, 'special');
-    this.playToneSweep('triangle', 1046.5, 1060, 0.24, 0.3, 0.205, 'special');
+    // Triumphant VHS synth "THREAT QUARANTINED" fanfare
+    this.emitTelemetryBurst([523.25, 659.25, 783.99, 1046.5], 0.056, {
+      type: 'triangle',
+      noteDurationSec: 0.095,
+      peakGain: 0.22,
+      category: 'special',
+      spaceSendGain: 0.28,
+    });
+    this.emitCyberChord([523.25, 659.25, 783.99, 1046.5], {
+      type: 'sawtooth',
+      durationSec: 0.36,
+      peakGainPerNote: 0.075,
+      startOffsetSec: 0.19,
+      category: 'special',
+      detuneCents: 8,
+      filterStartHz: 2100,
+      filterEndHz: 950,
+      spaceSendGain: 0.36,
+    });
   }
 
   playSpecimenBrokeFree(): void {
-    // Pop-open escape burst
-    this.playNoiseBurst(0.06, 0.24, 1450, 1.3, 'special');
-    this.playToneSweep('sawtooth', 420, 185, 0.14, 0.22, 0.02, 'special');
+    // Containment breach glitch-rip
+    this.emitShapedNoise({
+      durationSec: 0.075,
+      peakGain: 0.22,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 2200,
+      endFreqHz: 780,
+      q: 1.5,
+      spaceSendGain: 0.22,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 480,
+      endFreq: 165,
+      durationSec: 0.16,
+      peakGain: 0.2,
+      startOffsetSec: 0.02,
+      category: 'special',
+      detuneCents: 14,
+      filterType: 'lowpass',
+      filterStartHz: 1800,
+      filterEndHz: 420,
+      spaceSendGain: 0.24,
+    });
   }
 
   playCrewSyncEscalation(stageIndex: number): void {
+    // 4-stage escalating VHS synthwave chord bloom (FORMING -> STORMING -> NORMING -> PERFORMING)
     const clamped = Math.max(0, Math.min(3, Math.floor(stageIndex)));
     const roots = [392.0, 440.0, 523.25, 587.33];
     const root = roots[clamped] ?? 440.0;
-    this.playToneSweep('square', root, root, 0.055, 0.22, 0, 'special');
-    this.playToneSweep('square', root * 1.25, root * 1.25, 0.055, 0.24, 0.055, 'special');
-    this.playToneSweep('triangle', root * 1.5, root * 1.5, 0.08, 0.26, 0.11, 'special');
-    if (clamped >= 2) {
-      this.playToneSweep('triangle', root * 2.0, root * 2.04, 0.18, 0.28, 0.17, 'special');
-    }
-    if (clamped >= 3) {
-      this.playToneSweep('sine', root * 2.5, root * 2.55, 0.24, 0.26, 0.22, 'special');
-    }
+    const notes = clamped >= 3 ? [root, root * 1.25, root * 1.5, root * 2, root * 2.5] : clamped >= 2 ? [root, root * 1.25, root * 1.5, root * 2] : [root, root * 1.25, root * 1.5];
+    this.emitTelemetryBurst(notes, 0.05, {
+      type: 'triangle',
+      noteDurationSec: 0.095,
+      peakGain: 0.2,
+      category: 'special',
+      spaceSendGain: 0.28,
+    });
+    this.emitCyberChord(notes.slice(0, 4), {
+      type: clamped >= 2 ? 'sawtooth' : 'triangle',
+      durationSec: clamped >= 3 ? 0.42 : 0.28,
+      peakGainPerNote: 0.075 + clamped * 0.008,
+      startOffsetSec: 0.1,
+      category: 'special',
+      detuneCents: 7 + clamped * 2,
+      filterStartHz: 1600 + clamped * 260,
+      filterEndHz: 780,
+      spaceSendGain: 0.32 + clamped * 0.03,
+    });
   }
 
   playObjectiveStepComplete(phase: string): void {
     if (phase === 'POST_MISSION' || phase === 'COMPLETE') {
-      this.playToneSweep('square', 659.25, 659.25, 0.05, 0.24, 0, 'special');
-      this.playToneSweep('square', 880.0, 880.0, 0.06, 0.26, 0.055, 'special');
-      this.playToneSweep('triangle', 1174.66, 1318.5, 0.16, 0.28, 0.115, 'special');
+      this.emitTelemetryBurst([659.25, 880.0, 1174.66], 0.052, {
+        type: 'triangle',
+        noteDurationSec: 0.11,
+        peakGain: 0.22,
+        category: 'special',
+        spaceSendGain: 0.28,
+      });
+      this.emitCyberChord([659.25, 987.77, 1318.5], {
+        type: 'sine',
+        durationSec: 0.26,
+        peakGainPerNote: 0.08,
+        startOffsetSec: 0.12,
+        category: 'special',
+        spaceSendGain: 0.32,
+      });
       return;
     }
-    this.playToneSweep('square', 523.25, 523.25, 0.045, 0.2, 0, 'special');
-    this.playToneSweep('triangle', 783.99, 880.0, 0.11, 0.22, 0.05, 'special');
+    this.emitTelemetryBurst([523.25, 783.99, 987.77], 0.048, {
+      type: 'triangle',
+      noteDurationSec: 0.09,
+      peakGain: 0.2,
+      category: 'special',
+      spaceSendGain: 0.24,
+    });
   }
 
   playPostMissionTick(): void {
-    this.playToneSweep('square', 980, 740, 0.04, 0.16, 0, 'special');
+    // Tight cyber-clock countdown pulse
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 1020,
+      endFreq: 720,
+      durationSec: 0.042,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'bandpass',
+      filterStartHz: 1700,
+      filterQ: 1.8,
+    });
   }
 
   playRoeLockoutAlarm(): void {
-    this.playToneSweep('sawtooth', 260, 180, 0.14, 0.3, 0, 'special');
-    this.playToneSweep('sawtooth', 220, 140, 0.18, 0.3, 0.16, 'special');
-    this.playNoiseBurst(0.12, 0.24, 900, 1.5, 'special', 0.08);
+    // Filtered industrial ROE lockout klaxon + music duck
+    this.duckActiveMusic(0.4, 480);
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 270,
+      endFreq: 175,
+      durationSec: 0.15,
+      peakGain: 0.24,
+      category: 'special',
+      detuneCents: 14,
+      filterType: 'lowpass',
+      filterStartHz: 1500,
+      filterEndHz: 520,
+      spaceSendGain: 0.26,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 225,
+      endFreq: 135,
+      durationSec: 0.2,
+      peakGain: 0.25,
+      startOffsetSec: 0.16,
+      category: 'special',
+      detuneCents: 14,
+      filterType: 'lowpass',
+      filterStartHz: 1400,
+      filterEndHz: 420,
+      spaceSendGain: 0.28,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.12,
+      peakGain: 0.2,
+      startOffsetSec: 0.08,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 950,
+      endFreqHz: 480,
+      q: 1.6,
+    });
+  }
+
+  playRoeWaiverDeflect(): void {
+    // Crisp cyber-shield deflection ping + warm stabilization tone
+    this.emitAnalogSweep({
+      type: 'sine',
+      startFreq: 660,
+      endFreq: 1320,
+      durationSec: 0.11,
+      peakGain: 0.22,
+      category: 'special',
+      spaceSendGain: 0.3,
+    });
+    this.emitCyberChord([523.25, 783.99], {
+      type: 'triangle',
+      durationSec: 0.22,
+      peakGainPerNote: 0.09,
+      startOffsetSec: 0.05,
+      category: 'special',
+      filterStartHz: 1900,
+      filterEndHz: 900,
+      spaceSendGain: 0.28,
+    });
+  }
+
+  playMissionCompleteFanfare(grade: 'S' | 'A' | 'B' | 'C'): void {
+    // Escalating VHS synth AAR resolution scaled by grade
+    this.duckActiveMusic(0.35, 700);
+    const seq =
+      grade === 'S'
+        ? [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5]
+        : grade === 'A'
+          ? [523.25, 659.25, 783.99, 1046.5, 1174.66]
+          : grade === 'B'
+            ? [440.0, 523.25, 659.25, 880.0]
+            : [392.0, 493.88, 587.33];
+    this.emitTelemetryBurst(seq, 0.068, {
+      type: grade === 'S' ? 'sawtooth' : 'triangle',
+      noteDurationSec: 0.13,
+      peakGain: grade === 'S' ? 0.15 : 0.18,
+      category: 'special',
+      filterHz: 2200,
+      filterQ: 0.9,
+      spaceSendGain: 0.32,
+    });
+    const finalChord =
+      grade === 'S'
+        ? [523.25, 659.25, 783.99, 987.77, 1046.5]
+        : grade === 'A'
+          ? [523.25, 659.25, 783.99, 1046.5]
+          : [392.0, 493.88, 587.33];
+    this.emitCyberChord(finalChord, {
+      type: 'sawtooth',
+      durationSec: grade === 'S' ? 0.62 : 0.44,
+      peakGainPerNote: grade === 'S' ? 0.08 : 0.075,
+      startOffsetSec: seq.length * 0.065,
+      category: 'special',
+      detuneCents: 9,
+      filterStartHz: grade === 'S' ? 2500 : 1900,
+      filterEndHz: 780,
+      sustainHoldRatio: 0.65,
+      spaceSendGain: 0.4,
+    });
+  }
+
+  playMultiballLaunch(tableId?: ThemeId): void {
+    // Dramatic rising VHS synth siren + multi-ball lock-release chord
+    const tid = tableId ?? this.theme;
+    this.duckActiveMusic(0.42, 500);
+    const root = tid === 'table5' ? 130.81 : tid === 'table4' ? 174.61 : tid === 'table3' ? 196.0 : 164.81;
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: root * 2,
+      endFreq: root * 6,
+      durationSec: 0.28,
+      peakGain: 0.18,
+      category: 'special',
+      detuneCents: 10,
+      filterType: 'lowpass',
+      filterStartHz: 1100,
+      filterEndHz: 2900,
+      spaceSendGain: 0.34,
+    });
+    this.emitTelemetryBurst([root * 2, root * 3, root * 4, root * 6], 0.055, {
+      type: 'triangle',
+      noteDurationSec: 0.11,
+      peakGain: 0.18,
+      startOffsetSec: 0.08,
+      category: 'special',
+      spaceSendGain: 0.3,
+    });
+    this.emitCyberChord([root, root * 1.5, root * 2, root * 3], {
+      type: 'sawtooth',
+      durationSec: 0.42,
+      peakGainPerNote: 0.09,
+      startOffsetSec: 0.22,
+      category: 'special',
+      detuneCents: 10,
+      filterStartHz: 2400,
+      filterEndHz: 950,
+      spaceSendGain: 0.38,
+    });
+  }
+
+  playTableBossCue(event: TableBossAudioEvent, tableId?: ThemeId): void {
+    // Bespoke per-table Boss Arena signatures across all 5 cyberpunk tables
+    const tid = tableId ?? this.theme;
+    const cfg =
+      tid === 'table1'
+        ? { root: 146.83, osc: 'triangle' as OscillatorType, filter: 1950, q: 1.4, label: 'apt29' }
+        : tid === 'table2'
+          ? { root: 164.81, osc: 'sawtooth' as OscillatorType, filter: 2400, q: 1.6, label: 'fin7' }
+          : tid === 'table3'
+            ? { root: 174.61, osc: 'sawtooth' as OscillatorType, filter: 2600, q: 1.9, label: 'lazarus' }
+            : tid === 'table4'
+              ? { root: 130.81, osc: 'triangle' as OscillatorType, filter: 2050, q: 1.1, label: 'classified' }
+              : { root: 110.0, osc: 'sawtooth' as OscillatorType, filter: 1350, q: 1.5, label: 'sandworm' };
+
+    switch (event) {
+      case 'warp':
+        this.duckActiveMusic(0.45, 420);
+        this.emitAnalogSweep({
+          type: cfg.osc,
+          startFreq: cfg.root * 4,
+          endFreq: cfg.root * 0.75,
+          durationSec: 0.34,
+          peakGain: 0.22,
+          category: 'special',
+          detuneCents: 12,
+          filterType: 'lowpass',
+          filterStartHz: cfg.filter,
+          filterEndHz: 260,
+          spaceSendGain: 0.36,
+        });
+        this.emitShapedNoise({
+          durationSec: 0.28,
+          peakGain: 0.2,
+          category: 'special',
+          filterType: 'bandpass',
+          startFreqHz: cfg.filter,
+          endFreqHz: 320,
+          q: cfg.q,
+          spaceSendGain: 0.28,
+        });
+        break;
+      case 'hit':
+        this.duckBossMusic(0.55, 130);
+        this.emitAnalogSweep({
+          type: cfg.osc,
+          startFreq: cfg.root * 2.4,
+          endFreq: cfg.root * 0.85,
+          durationSec: 0.11,
+          peakGain: 0.24,
+          category: 'special',
+          filterType: 'lowpass',
+          filterStartHz: cfg.filter,
+          filterEndHz: 420,
+          spaceSendGain: 0.22,
+        });
+        this.emitShapedNoise({
+          durationSec: 0.055,
+          peakGain: 0.2,
+          category: 'special',
+          filterType: 'bandpass',
+          startFreqHz: tid === 'table5' ? 980 : 1850,
+          endFreqHz: 620,
+          q: cfg.q,
+        });
+        break;
+      case 'crit':
+        this.duckBossMusic(0.45, 180);
+        this.emitShapedNoise({
+          durationSec: 0.09,
+          peakGain: 0.26,
+          category: 'special',
+          filterType: 'bandpass',
+          startFreqHz: 2300,
+          endFreqHz: 850,
+          q: 1.4,
+          spaceSendGain: 0.24,
+        });
+        this.emitTelemetryBurst([cfg.root * 4, cfg.root * 5, cfg.root * 6, cfg.root * 8], 0.042, {
+          type: 'triangle',
+          noteDurationSec: 0.085,
+          peakGain: 0.21,
+          category: 'special',
+          spaceSendGain: 0.28,
+        });
+        break;
+      case 'guardBlock':
+        this.emitAnalogSweep({
+          type: 'square',
+          startFreq: tid === 'table5' ? 680 : 980,
+          endFreq: tid === 'table5' ? 320 : 1280,
+          durationSec: 0.065,
+          peakGain: 0.16,
+          category: 'special',
+          filterType: 'bandpass',
+          filterStartHz: 2100,
+          filterQ: 2.6,
+          spaceSendGain: 0.2,
+        });
+        this.emitShapedNoise({
+          durationSec: 0.028,
+          peakGain: 0.16,
+          category: 'special',
+          filterType: 'highpass',
+          startFreqHz: 2600,
+        });
+        break;
+      case 'pillarShatter':
+        this.duckBossMusic(0.42, 240);
+        this.emitShapedNoise({
+          durationSec: 0.14,
+          peakGain: 0.24,
+          category: 'special',
+          filterType: 'bandpass',
+          startFreqHz: 2900,
+          endFreqHz: 950,
+          q: 1.8,
+          spaceSendGain: 0.28,
+        });
+        this.emitTelemetryBurst([cfg.root * 6, cfg.root * 9, cfg.root * 4], 0.036, {
+          type: cfg.osc,
+          noteDurationSec: 0.09,
+          peakGain: 0.17,
+          category: 'special',
+          filterHz: cfg.filter,
+          spaceSendGain: 0.26,
+        });
+        break;
+      case 'hazardSpawn':
+        this.emitAnalogSweep({
+          type: 'sine',
+          startFreq: cfg.root * 5,
+          endFreq: cfg.root * 1.1,
+          durationSec: 0.28,
+          peakGain: 0.2,
+          category: 'special',
+          spaceSendGain: 0.3,
+        });
+        this.emitShapedNoise({
+          durationSec: 0.22,
+          peakGain: 0.17,
+          category: 'special',
+          filterType: 'bandpass',
+          startFreqHz: 1900,
+          endFreqHz: 460,
+          q: 1.6,
+          spaceSendGain: 0.24,
+        });
+        break;
+      case 'telegraph':
+        this.emitAnalogSweep({
+          type: 'sawtooth',
+          startFreq: cfg.root * 1.5,
+          endFreq: cfg.root * 3.8,
+          durationSec: 0.22,
+          peakGain: 0.19,
+          category: 'special',
+          detuneCents: 11,
+          filterType: 'lowpass',
+          filterStartHz: 900,
+          filterEndHz: cfg.filter,
+          spaceSendGain: 0.28,
+        });
+        break;
+      case 'slam':
+        this.duckBossMusic(0.4, 220);
+        this.emitAnalogSweep({
+          type: 'sawtooth',
+          startFreq: cfg.root * 1.2,
+          endFreq: 38,
+          durationSec: 0.26,
+          peakGain: 0.3,
+          category: 'special',
+          detuneCents: 12,
+          filterType: 'lowpass',
+          filterStartHz: 1100,
+          filterEndHz: 180,
+          spaceSendGain: 0.28,
+        });
+        this.emitShapedNoise({
+          durationSec: 0.2,
+          peakGain: 0.28,
+          category: 'special',
+          filterType: 'lowpass',
+          startFreqHz: 850,
+          endFreqHz: 190,
+          spaceSendGain: 0.24,
+        });
+        break;
+      case 'enraged':
+        // Phase-2 overload siren + synth brass swell + smart music duck
+        this.duckActiveMusic(0.38, 520);
+        this.emitAnalogSweep({
+          type: 'sawtooth',
+          startFreq: cfg.root * 2,
+          endFreq: cfg.root * 4.5,
+          durationSec: 0.28,
+          peakGain: 0.22,
+          category: 'special',
+          detuneCents: 15,
+          filterType: 'bandpass',
+          filterStartHz: 1200,
+          filterEndHz: 2800,
+          filterQ: 1.8,
+          spaceSendGain: 0.36,
+        });
+        this.emitCyberChord([cfg.root, cfg.root * 1.414, cfg.root * 2, cfg.root * 3], {
+          type: 'sawtooth',
+          durationSec: 0.52,
+          peakGainPerNote: 0.11,
+          startOffsetSec: 0.14,
+          category: 'special',
+          detuneCents: 14,
+          filterStartHz: cfg.filter,
+          filterEndHz: 480,
+          sustainHoldRatio: 0.65,
+          spaceSendGain: 0.4,
+        });
+        break;
+      case 'victory':
+        // Bespoke boss-defeat synthwave fanfare + smart music duck
+        this.duckActiveMusic(0.35, 650);
+        this.emitTelemetryBurst(
+          [cfg.root * 4, cfg.root * 5, cfg.root * 6, cfg.root * 8, cfg.root * 7.5, cfg.root * 8, cfg.root * 10],
+          0.072,
+          {
+            type: tid === 'table4' ? 'triangle' : 'sawtooth',
+            noteDurationSec: 0.13,
+            peakGain: 0.16,
+            category: 'special',
+            filterHz: cfg.filter,
+            filterQ: 0.9,
+            spaceSendGain: 0.34,
+          },
+        );
+        this.emitCyberChord([cfg.root * 2, cfg.root * 3, cfg.root * 4, cfg.root * 5], {
+          type: 'sawtooth',
+          durationSec: 0.65,
+          peakGainPerNote: 0.085,
+          startOffsetSec: 0.42,
+          category: 'special',
+          detuneCents: 9,
+          filterStartHz: 2500,
+          filterEndHz: 850,
+          sustainHoldRatio: 0.68,
+          spaceSendGain: 0.42,
+        });
+        break;
+    }
   }
 
   private getCurrentAmbientIntervalMs(): number {
@@ -2603,20 +4225,62 @@ export class RetroAudio {
   }
 
   playFrenzyTargetChomp(): void {
-    // Snappy jagged-teeth bite crunch + shimmering Psychic Fangs rising prism chord
-    this.playNoiseBurst(0.065, 0.16, 2600, 2.2, 'special');
-    this.playToneSweep('sawtooth', 260, 95, 0.09, 0.15, 0, 'special', 0.3);
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-    notes.forEach((freq, i) => {
-      this.playToneSweep('triangle', freq, freq * 1.02, 0.19, 0.11, 0.06 + i * 0.065, 'special', 0.55);
+    // Re-voiced: sandbox trap clamp crunch + shimmering quarantine chord
+    this.emitShapedNoise({
+      durationSec: 0.06,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 2400,
+      endFreqHz: 1100,
+      q: 2.0,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 260,
+      endFreq: 92,
+      durationSec: 0.095,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'lowpass',
+      filterStartHz: 1400,
+      filterEndHz: 340,
+    });
+    this.emitTelemetryBurst([523.25, 659.25, 783.99, 1046.5, 1318.5], 0.058, {
+      type: 'triangle',
+      noteDurationSec: 0.15,
+      peakGain: 0.12,
+      startOffsetSec: 0.05,
+      category: 'special',
+      spaceSendGain: 0.28,
     });
   }
 
   playFrenzyTargetSpit(): void {
-    // Energetic psychic wave release launching the ball out of FrenzyTarget's jaws
-    this.playNoiseBurst(0.08, 0.12, 1800, 1.8, 'special');
-    this.playToneSweep('square', 320, 880, 0.14, 0.11, 0, 'special', 0.4);
-    this.playToneSweep('triangle', 640, 1180, 0.16, 0.09, 0.03, 'special', 0.45);
+    // Re-voiced: sandbox quarantine release surge
+    this.emitShapedNoise({
+      durationSec: 0.08,
+      peakGain: 0.14,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1400,
+      endFreqHz: 2600,
+      q: 1.6,
+      spaceSendGain: 0.2,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 320,
+      endFreq: 960,
+      durationSec: 0.14,
+      peakGain: 0.14,
+      category: 'special',
+      detuneCents: 8,
+      filterType: 'lowpass',
+      filterStartHz: 1200,
+      filterEndHz: 2400,
+      spaceSendGain: 0.24,
+    });
   }
 
   startItemShopMusic(): void {
@@ -2702,29 +4366,100 @@ export class RetroAudio {
   }
 
   playCannonFuse(): void {
-    // Brief sizzling cannon fuse spark while barrel extends and aims
-    this.playNoiseBurst(0.24, 0.08, 3600, 2.2, 'special');
-    this.playToneSweep('triangle', 520, 780, 0.18, 0.05, 0.04, 'special', 0.4);
+    // Re-voiced: packet railgun capacitor spool-up
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 380,
+      endFreq: 1120,
+      durationSec: 0.24,
+      peakGain: 0.1,
+      category: 'special',
+      filterType: 'bandpass',
+      filterStartHz: 1400,
+      filterEndHz: 3200,
+      filterQ: 2.0,
+      spaceSendGain: 0.22,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.22,
+      peakGain: 0.09,
+      category: 'special',
+      filterType: 'highpass',
+      startFreqHz: 2800,
+      endFreqHz: 4200,
+    });
   }
 
   playCannonFire(): void {
-    // Punchy nautical pirate cannon BOOM!
-    this.playToneSweep('sine', 150, 36, 0.3, 0.38, 0, 'special', 0.22);
-    this.playToneSweep('triangle', 220, 52, 0.2, 0.24, 0.01, 'special', 0.2);
-    this.playNoiseBurst(0.22, 0.3, 520, 0.9, 'special');
-    this.playNoiseBurst(0.11, 0.18, 1600, 1.4, 'special');
+    // Re-voiced: heavy plasma railgun boom!
+    this.emitAnalogSweep({
+      type: 'sine',
+      startFreq: 170,
+      endFreq: 36,
+      durationSec: 0.3,
+      peakGain: 0.34,
+      category: 'special',
+      spaceSendGain: 0.28,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 280,
+      endFreq: 54,
+      durationSec: 0.2,
+      peakGain: 0.2,
+      startOffsetSec: 0.008,
+      category: 'special',
+      detuneCents: 12,
+      filterType: 'lowpass',
+      filterStartHz: 1600,
+      filterEndHz: 240,
+      spaceSendGain: 0.26,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.22,
+      peakGain: 0.26,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 950,
+      endFreqHz: 280,
+      q: 0.9,
+      spaceSendGain: 0.24,
+    });
   }
 
   playMenuTick(): void {
-    // Crisp retro menu blip when cycling Tables on the Title Screen
-    this.playToneSweep('triangle', 660, 880, 0.055, 0.1, 0, 'point', 0.35);
+    // Crisp retro-analog UI menu tick
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 680,
+      endFreq: 920,
+      durationSec: 0.048,
+      peakGain: 0.12,
+      category: 'point',
+      detuneCents: 4,
+    });
   }
 
   playGameStart(): void {
-    // Cheerful 4-note arcade start jingle when launching a Table
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, i) => {
-      this.playToneSweep('triangle', freq, freq * 1.01, 0.11, 0.16, i * 0.065, 'special', 0.5);
+    // Warm 80s CRT synth boot-up chord + rising shimmer
+    this.emitTelemetryBurst([392.0, 493.88, 587.33, 783.99], 0.055, {
+      type: 'triangle',
+      noteDurationSec: 0.12,
+      peakGain: 0.18,
+      category: 'special',
+      spaceSendGain: 0.28,
+    });
+    this.emitCyberChord([261.63, 392.0, 493.88, 659.25], {
+      type: 'sawtooth',
+      durationSec: 0.52,
+      peakGainPerNote: 0.075,
+      startOffsetSec: 0.14,
+      category: 'special',
+      detuneCents: 9,
+      filterStartHz: 2300,
+      filterEndHz: 880,
+      sustainHoldRatio: 0.62,
+      spaceSendGain: 0.38,
     });
   }
 
@@ -2820,119 +4555,271 @@ export class RetroAudio {
   }
 
   playSkywayLaunch(): void {
-    // Shimmering aqua-gold crystal launch surge
-    this.playNoiseBurst(0.2, 0.22, 1950, 1.35, 'special');
-    this.playToneSweep('sine', 392.0, 987.77, 0.22, 0.24, 0, 'special', 0.5);
-    this.playToneSweep('triangle', 587.33, 1318.5, 0.2, 0.18, 0.035, 'special', 0.55);
+    // Re-voiced: high-speed fiber skyway mag-launch surge
+    this.emitShapedNoise({
+      durationSec: 0.22,
+      peakGain: 0.2,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1100,
+      endFreqHz: 2900,
+      q: 1.3,
+      spaceSendGain: 0.28,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 392.0,
+      endFreq: 1046.5,
+      durationSec: 0.24,
+      peakGain: 0.16,
+      category: 'special',
+      detuneCents: 9,
+      filterType: 'lowpass',
+      filterStartHz: 1600,
+      filterEndHz: 2800,
+      spaceSendGain: 0.32,
+    });
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 587.33,
+      endFreq: 1318.5,
+      durationSec: 0.22,
+      peakGain: 0.16,
+      startOffsetSec: 0.035,
+      category: 'special',
+      spaceSendGain: 0.3,
+    });
   }
 
   playDiverterClick(): void {
-    // Crisp mechanical crystal diverter switch snap
-    this.playToneSweep('square', 780, 1180, 0.04, 0.16, 0, 'flipper');
-    this.playNoiseBurst(0.018, 0.14, 2400, 2.2, 'flipper');
+    // Crisp cyber-logic diverter switch snap (dry 'flipper' core)
+    this.emitAnalogSweep({
+      type: 'square',
+      startFreq: 820,
+      endFreq: 1240,
+      durationSec: 0.035,
+      peakGain: 0.14,
+      category: 'flipper',
+      filterType: 'bandpass',
+      filterStartHz: 1900,
+      filterQ: 2.0,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.016,
+      peakGain: 0.13,
+      category: 'flipper',
+      filterType: 'bandpass',
+      startFreqHz: 2400,
+      q: 2.2,
+    });
   }
 
   playShellSnap(isImpact = false): void {
-    // Crisp hollow ClampB clam-shell clack on chute seal or live-ball deflection
+    // Re-voiced: crisp firewall gate slam (dry mechanical)
     if (isImpact) {
-      this.playToneSweep('triangle', 560, 210, 0.065, 0.2, 0, 'bumper');
-      this.playToneSweep('square', 1460, 680, 0.028, 0.12, 0, 'flipper');
-      this.playNoiseBurst(0.028, 0.16, 2250, 2.1, 'flipper');
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 540,
+        endFreq: 190,
+        durationSec: 0.065,
+        peakGain: 0.2,
+        category: 'bumper',
+      });
+      this.emitAnalogSweep({
+        type: 'square',
+        startFreq: 1380,
+        endFreq: 640,
+        durationSec: 0.026,
+        peakGain: 0.11,
+        category: 'flipper',
+        filterType: 'bandpass',
+        filterStartHz: 2100,
+        filterQ: 2.0,
+      });
+      this.emitShapedNoise({
+        durationSec: 0.024,
+        peakGain: 0.15,
+        category: 'flipper',
+        filterType: 'bandpass',
+        startFreqHz: 2250,
+        q: 2.1,
+      });
     } else {
-      this.playToneSweep('triangle', 440, 165, 0.06, 0.18, 0, 'flipper');
-      this.playToneSweep('square', 1240, 520, 0.024, 0.11, 0, 'flipper');
-      this.playNoiseBurst(0.022, 0.14, 2050, 2.3, 'flipper');
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 420,
+        endFreq: 155,
+        durationSec: 0.055,
+        peakGain: 0.17,
+        category: 'flipper',
+      });
+      this.emitShapedNoise({
+        durationSec: 0.02,
+        peakGain: 0.13,
+        category: 'flipper',
+        filterType: 'bandpass',
+        startFreqHz: 2050,
+        q: 2.3,
+      });
     }
   }
 
   playRescueBoostFire(): void {
-    // Deep retro ink-cannon bloop-pop blasting up the Hydro-Barrel chute
-    this.playToneSweep('sine', 165, 420, 0.085, 0.28, 0, 'special', 0.45);
-    this.playToneSweep('triangle', 260, 580, 0.075, 0.2, 0.015, 'special', 0.35);
-    this.playNoiseBurst(0.05, 0.18, 1250, 1.4, 'special');
+    // Re-voiced: emergency mag-boost launch pulse
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 175,
+      endFreq: 520,
+      durationSec: 0.1,
+      peakGain: 0.24,
+      category: 'special',
+      spaceSendGain: 0.22,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.06,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1150,
+      endFreqHz: 2200,
+      q: 1.4,
+    });
   }
 
   playRescueBoostImpact(): void {
-    // Punchy mid-air ink-splat boom launching the ball out of the chute!
-    this.playToneSweep('sawtooth', 320, 95, 0.14, 0.24, 0, 'special');
-    this.playToneSweep('sine', 520, 180, 0.12, 0.28, 0.01, 'special', 0.5);
-    this.playNoiseBurst(0.095, 0.26, 1550, 1.1, 'special');
+    // Re-voiced: punchy cyber-boost release boom
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 340,
+      endFreq: 90,
+      durationSec: 0.15,
+      peakGain: 0.22,
+      category: 'special',
+      detuneCents: 10,
+      filterType: 'lowpass',
+      filterStartHz: 1600,
+      filterEndHz: 320,
+      spaceSendGain: 0.24,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.095,
+      peakGain: 0.22,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1750,
+      endFreqHz: 680,
+      q: 1.2,
+      spaceSendGain: 0.2,
+    });
   }
 
   playAbyssalWarp(): void {
-    // Deep subterranean cave vortex plunge / return whoosh
-    this.playNoiseBurst(0.32, 0.24, 900, 1.2, 'special');
-    this.playToneSweep('sine', 420, 110, 0.28, 0.26, 0, 'special', 0.55);
-    this.playToneSweep('triangle', 620, 210, 0.24, 0.2, 0.06, 'special', 0.5);
+    this.playTableBossCue('warp', this.theme);
   }
 
   playPillarShatter(): void {
-    // Crystalline coral stalagmite crack shattering Boss1Core's guard!
-    this.playToneSweep('square', 980, 1620, 0.07, 0.18, 0, 'special');
-    this.playToneSweep('triangle', 1420, 740, 0.12, 0.2, 0.03, 'special');
-    this.playNoiseBurst(0.06, 0.18, 2800, 2.0, 'special');
+    this.playTableBossCue('pillarShatter', this.theme);
   }
 
   playPowerSlamTelegraph(): void {
-    // Rising danger warning whine before PowerSlam ground-slam
-    this.playToneSweep('sawtooth', 190, 460, 0.22, 0.2, 0, 'special');
-    this.playToneSweep('square', 380, 620, 0.14, 0.14, 0.12, 'special');
+    this.playTableBossCue('telegraph', this.theme);
   }
 
   playPowerSlamSlam(): void {
-    // Heavy subterranean PowerSlam ground-slam impact boom!
-    this.playToneSweep('sawtooth', 160, 48, 0.24, 0.34, 0, 'special');
-    this.playToneSweep('triangle', 220, 62, 0.2, 0.3, 0.01, 'special');
-    this.playNoiseBurst(0.18, 0.32, 720, 0.9, 'special');
+    this.playTableBossCue('slam', this.theme);
   }
 
   playTableBoss1Emerge(): void {
-    // Dramatic Table1 Final Boss wave swell + shimmering aquatic cry
-    this.playNoiseBurst(0.32, 0.3, 1150, 1.0, 'special');
-    this.playToneSweep('sine', 261.63, 523.25, 0.14, 0.28, 0, 'special', 0.6);
-    this.playToneSweep('triangle', 392.0, 783.99, 0.16, 0.28, 0.09, 'special', 0.6);
-    this.playToneSweep('sine', 523.25, 1046.5, 0.22, 0.3, 0.18, 'special', 0.65);
-    this.playToneSweep('triangle', 1046.5, 1318.5, 0.3, 0.26, 0.3, 'special', 0.68);
+    // APT29 Cozy Bear dramatic cyber-boss emerge + music duck
+    this.duckActiveMusic(0.38, 560);
+    this.emitTelemetryBurst([261.63, 392.0, 523.25, 783.99], 0.085, {
+      type: 'sawtooth',
+      noteDurationSec: 0.18,
+      peakGain: 0.16,
+      category: 'special',
+      filterHz: 1950,
+      spaceSendGain: 0.34,
+    });
+    this.emitCyberChord([130.81, 196.0, 261.63, 392.0], {
+      type: 'sawtooth',
+      durationSec: 0.56,
+      peakGainPerNote: 0.1,
+      startOffsetSec: 0.26,
+      category: 'special',
+      detuneCents: 12,
+      filterStartHz: 2100,
+      filterEndHz: 520,
+      sustainHoldRatio: 0.68,
+      spaceSendGain: 0.4,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.28,
+      peakGain: 0.22,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1450,
+      endFreqHz: 420,
+      q: 1.1,
+      spaceSendGain: 0.3,
+    });
   }
 
   playTableBoss1Shot(): void {
-    // Pressurized Water Pulse orb launch
-    this.playToneSweep('sine', 640, 260, 0.12, 0.22, 0, 'special', 0.4);
-    this.playToneSweep('triangle', 880, 420, 0.09, 0.14, 0.02, 'special', 0.35);
-    this.playNoiseBurst(0.055, 0.16, 1750, 1.6, 'special');
+    // Pressurized C2 packet pulse orb launch
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 680,
+      endFreq: 240,
+      durationSec: 0.13,
+      peakGain: 0.18,
+      category: 'special',
+      filterType: 'lowpass',
+      filterStartHz: 1950,
+      filterEndHz: 520,
+      spaceSendGain: 0.24,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.055,
+      peakGain: 0.14,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1850,
+      q: 1.6,
+    });
   }
 
   playTableBoss1Repel(): void {
-    // Splashy hydro-burst pushing the ball back!
-    this.playNoiseBurst(0.11, 0.28, 1350, 1.2, 'special');
-    this.playToneSweep('sine', 220, 560, 0.11, 0.28, 0, 'special', 0.45);
-    this.playToneSweep('sawtooth', 320, 140, 0.1, 0.16, 0.02, 'special');
+    // Cyber firewall pulse repulsion burst
+    this.emitShapedNoise({
+      durationSec: 0.11,
+      peakGain: 0.24,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1550,
+      endFreqHz: 620,
+      q: 1.3,
+      spaceSendGain: 0.22,
+    });
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 240,
+      endFreq: 620,
+      durationSec: 0.11,
+      peakGain: 0.2,
+      category: 'special',
+      filterType: 'lowpass',
+      filterStartHz: 1400,
+      filterEndHz: 2400,
+      spaceSendGain: 0.22,
+    });
   }
 
   playTableBoss1Hit(): void {
-    // Crisp boss impact + rising crystal chime
-    this.playNoiseBurst(0.06, 0.24, 1550, 1.5, 'special');
-    this.playToneSweep('square', 440, 659.25, 0.065, 0.22, 0, 'special');
-    this.playToneSweep('triangle', 659.25, 987.77, 0.11, 0.26, 0.06, 'special', 0.5);
+    this.playTableBossCue('crit', 'table1');
   }
 
   playTableBoss1Victory(): void {
-    // Grand Table Leader / Final Boss Victory Fanfare!
-    const fanfare = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5];
-    fanfare.forEach((f, idx) => {
-      const isLast = idx === fanfare.length - 1;
-      this.playToneSweep(
-        isLast ? 'triangle' : 'square',
-        f,
-        f * 1.008,
-        isLast ? 0.36 : 0.095,
-        isLast ? 0.32 : 0.22,
-        idx * 0.085,
-        'special',
-        0.65,
-      );
-    });
-    this.playNoiseBurst(0.22, 0.2, 2200, 1.4, 'special', 0.45);
+    this.playTableBossCue('victory', 'table1');
   }
 
   startBossMusic(mode: BossMusicMode = 'main', enraged = false): void {
@@ -3058,83 +4945,198 @@ export class RetroAudio {
     tickBossMusicStep(this.bossMusicMode, stepRaw, this.bossMusicEnraged, voices);
   }
 
-  /** Table 3: ScoutNode amber whisker-pulse rollover chirp (routed via sfxGain). */
+  /** Table 3: ScoutNode forensic pulse rollover chirp (routed via 'point'). */
   playElectricScoutPulse(): void {
-    this.playToneSweep('triangle', 880, 1174.66, 0.065, 0.2, 0, 'point');
-    this.playToneSweep('sine', 1318.5, 1396.9, 0.075, 0.16, 0.045, 'point');
+    this.emitTelemetryBurst([880, 1318.5], 0.042, {
+      type: 'triangle',
+      noteDurationSec: 0.075,
+      peakGain: 0.18,
+      category: 'point',
+      pitchSlideRatio: 1.08,
+    });
   }
 
-  /** Table 3: CapacitorNode static-charge step & tier-2 discharge burst (routed via sfxGain). */
+  /** Table 3: CapacitorNode static-charge step & tier-3 discharge burst (routed via 'special'). */
   playElectricCapacitorStep(tier: number): void {
     if (tier <= 1) {
-      this.playToneSweep('triangle', 523.25, 659.25, 0.11, 0.2, 0, 'special');
-      this.playNoiseBurst(0.035, 0.1, 2400, 2.2, 'special', 0.02);
+      this.emitAnalogSweep({
+        type: 'triangle',
+        startFreq: 523.25,
+        endFreq: 698.46,
+        durationSec: 0.11,
+        peakGain: 0.2,
+        category: 'special',
+        spaceSendGain: 0.2,
+      });
+      this.emitShapedNoise({
+        durationSec: 0.035,
+        peakGain: 0.11,
+        startOffsetSec: 0.02,
+        category: 'special',
+        filterType: 'bandpass',
+        startFreqHz: 2400,
+        q: 2.2,
+      });
       return;
     }
     if (tier === 2) {
-      this.playToneSweep('triangle', 659.25, 987.77, 0.14, 0.24, 0, 'special');
-      this.playNoiseBurst(0.06, 0.14, 2800, 2.4, 'special', 0.04);
+      this.emitAnalogSweep({
+        type: 'sawtooth',
+        startFreq: 659.25,
+        endFreq: 987.77,
+        durationSec: 0.14,
+        peakGain: 0.18,
+        category: 'special',
+        detuneCents: 8,
+        filterType: 'lowpass',
+        filterStartHz: 2200,
+        filterEndHz: 1100,
+        spaceSendGain: 0.26,
+      });
+      this.emitShapedNoise({
+        durationSec: 0.06,
+        peakGain: 0.14,
+        startOffsetSec: 0.04,
+        category: 'special',
+        filterType: 'bandpass',
+        startFreqHz: 2800,
+        q: 2.4,
+      });
       return;
     }
-    // Full static discharge release
-    this.playToneSweep('sawtooth', 440, 1320, 0.16, 0.22, 0, 'special');
-    this.playToneSweep('triangle', 880, 260, 0.22, 0.2, 0.06, 'special');
-    this.playNoiseBurst(0.14, 0.22, 1950, 1.5, 'special', 0.02);
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 440,
+      endFreq: 1320,
+      durationSec: 0.16,
+      peakGain: 0.2,
+      category: 'special',
+      detuneCents: 10,
+      filterType: 'lowpass',
+      filterStartHz: 1600,
+      filterEndHz: 2900,
+      spaceSendGain: 0.28,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.14,
+      peakGain: 0.22,
+      startOffsetSec: 0.02,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 2200,
+      endFreqHz: 950,
+      q: 1.5,
+      spaceSendGain: 0.24,
+    });
   }
 
-  /** Table 3: SweepC cross-lane arc snap (routed via sfxGain). */
+  /** Table 3: SweepC cross-lane arc snap (routed via 'special'). */
   playElectricSweepSnap(): void {
-    this.playToneSweep('triangle', 740, 1046.5, 0.065, 0.2, 0, 'special');
-    this.playNoiseBurst(0.042, 0.14, 2600, 2.6, 'special', 0.01);
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: 740,
+      endFreq: 1108.73,
+      durationSec: 0.068,
+      peakGain: 0.2,
+      category: 'special',
+      spaceSendGain: 0.18,
+    });
+    this.emitShapedNoise({
+      durationSec: 0.042,
+      peakGain: 0.14,
+      startOffsetSec: 0.01,
+      category: 'special',
+      filterType: 'highpass',
+      startFreqHz: 2600,
+    });
   }
 
   /** Table 3: BossStage2 -> Boss3Core dynamo upgrade cue with boss ducking. */
   playBossUpgradeCue(): void {
     this.duckBossMusic(0.38, 420);
-    const notes = [261.63, 392.0, 523.25, 783.99];
-    notes.forEach((f, idx) => {
-      this.playToneSweep('triangle', f, f * 1.12, 0.18, 0.2, idx * 0.09, 'special');
+    this.duckActiveMusic(0.45, 420);
+    this.emitTelemetryBurst([261.63, 392.0, 523.25, 783.99], 0.085, {
+      type: 'sawtooth',
+      noteDurationSec: 0.16,
+      peakGain: 0.16,
+      category: 'special',
+      filterHz: 2100,
+      spaceSendGain: 0.34,
     });
-    this.playNoiseBurst(0.22, 0.18, 1800, 1.4, 'special', 0.28);
+    this.emitShapedNoise({
+      durationSec: 0.2,
+      peakGain: 0.16,
+      startOffsetSec: 0.24,
+      category: 'special',
+      filterType: 'bandpass',
+      startFreqHz: 1800,
+      endFreqHz: 2800,
+      q: 1.4,
+      spaceSendGain: 0.26,
+    });
   }
 
   /** Table 3: BossStage2/Boss3Core impact cue (vulnerable crunch vs. shielded ping). */
   playElectricBossHit(vulnerable: boolean): void {
-    this.duckBossMusic(0.48, 170);
     if (vulnerable) {
-      this.playToneSweep('sawtooth', 240, 88, 0.12, 0.26, 0, 'special');
-      this.playToneSweep('triangle', 660, 320, 0.09, 0.18, 0.03, 'special');
-      this.playNoiseBurst(0.065, 0.2, 1650, 1.5, 'special', 0);
+      this.playTableBossCue('crit', 'table3');
       return;
     }
-    this.playToneSweep('sine', 980, 1280, 0.08, 0.18, 0, 'special');
-    this.playNoiseBurst(0.025, 0.12, 3200, 3.2, 'special', 0);
+    this.playTableBossCue('guardBlock', 'table3');
   }
 
-  /** Table 3: Boss3Core defeat fanfare chord (routed via sfxGain). */
+  /** Table 3: Boss3Core defeat fanfare chord (routed via 'special'). */
   playBossDefeatCue(): void {
-    this.duckBossMusic(0.35, 450);
-    const chord = [523.25, 659.25, 783.99, 1046.5];
-    chord.forEach((f, idx) => {
-      this.playToneSweep('triangle', f, f * 1.005, 0.42, 0.16, idx * 0.06, 'special', 0.45);
-    });
-    this.playNoiseBurst(0.18, 0.15, 2200, 1.3, 'special', 0.18);
+    this.playTableBossCue('victory', 'table3');
   }
 
   playXpOrbCollect(orbIndex: number): void {
     const notes = [523.25, 659.25, 783.99];
     const base = notes[Math.max(0, Math.min(2, orbIndex))];
-    this.playToneSweep('triangle', base, base * 1.25, 0.14, 0.18, 0, 'special');
-    this.playToneSweep('sine', base * 1.5, base * 2, 0.18, 0.14, 0.06, 'special');
+    this.emitAnalogSweep({
+      type: 'triangle',
+      startFreq: base,
+      endFreq: base * 1.25,
+      durationSec: 0.13,
+      peakGain: 0.18,
+      category: 'special',
+      spaceSendGain: 0.22,
+    });
+    this.emitAnalogSweep({
+      type: 'sine',
+      startFreq: base * 1.5,
+      endFreq: base * 2,
+      durationSec: 0.18,
+      peakGain: 0.14,
+      startOffsetSec: 0.055,
+      category: 'special',
+      spaceSendGain: 0.28,
+    });
   }
 
   playUpgradeFanfare(): void {
+    // Lush VHS synth upgrade shimmer + resolution chord
+    this.duckActiveMusic(0.45, 720);
     const shimmer = [392.0, 440.0, 493.88, 523.25, 587.33, 659.25, 783.99];
-    shimmer.forEach((f, idx) => {
-      this.playToneSweep('triangle', f, f * 1.01, 0.14, 0.13, idx * 0.11, 'special');
+    this.emitTelemetryBurst(shimmer, 0.095, {
+      type: 'triangle',
+      noteDurationSec: 0.16,
+      peakGain: 0.14,
+      category: 'special',
+      pitchSlideRatio: 1.012,
+      spaceSendGain: 0.34,
     });
-    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-      this.playToneSweep('sine', f, f, 0.55, 0.12, 0.92 + idx * 0.02, 'special');
+    this.emitCyberChord([523.25, 659.25, 783.99, 1046.5], {
+      type: 'sawtooth',
+      durationSec: 0.62,
+      peakGainPerNote: 0.08,
+      startOffsetSec: 0.68,
+      category: 'special',
+      detuneCents: 9,
+      filterStartHz: 2300,
+      filterEndHz: 950,
+      sustainHoldRatio: 0.64,
+      spaceSendGain: 0.42,
     });
   }
 
@@ -3145,18 +5147,26 @@ export class RetroAudio {
         : tier === 'silver'
           ? [523.25, 659.25, 783.99, 1046.5]
           : [523.25, 659.25, 783.99];
-    notes.forEach((f, idx) => {
-      const isLast = idx === notes.length - 1;
-      this.playToneSweep(
-        isLast ? 'triangle' : 'square',
-        f,
-        f * 1.008,
-        isLast ? 0.24 : 0.065,
-        isLast ? 0.24 : 0.17,
-        idx * 0.06,
-        'special',
-        0.55,
-      );
+    this.emitTelemetryBurst(notes, 0.056, {
+      type: tier === 'gold' ? 'sawtooth' : 'triangle',
+      noteDurationSec: 0.1,
+      peakGain: tier === 'gold' ? 0.15 : 0.18,
+      category: 'special',
+      filterHz: 2200,
+      spaceSendGain: 0.3,
     });
+    if (tier === 'gold' || tier === 'silver') {
+      this.emitCyberChord(notes.slice(0, 4), {
+        type: 'triangle',
+        durationSec: tier === 'gold' ? 0.42 : 0.28,
+        peakGainPerNote: 0.08,
+        startOffsetSec: notes.length * 0.055,
+        category: 'special',
+        detuneCents: 7,
+        filterStartHz: 2400,
+        filterEndHz: 1100,
+        spaceSendGain: 0.36,
+      });
+    }
   }
 }

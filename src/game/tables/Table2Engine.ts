@@ -1,5 +1,6 @@
 import Matter from 'matter-js';
 import type { RetroAudio } from '../../audio/RetroAudio';
+import { classifyThreatAudioTier } from '../../audio/CyberSfxVoices';
 import {
   BALL_CONFIG,
   COLLISION_CATEGORY,
@@ -628,24 +629,26 @@ export class Table2Engine {
     this.camera = camera;
 
     this.bossArena = new BossArenaEngine({
-      onWarp: () => this.audio.playAbyssalWarp(),
+      onWarp: () => this.audio.playTableBossCue('warp', 'table2'),
       onBossHit: (_d, c, x, y) => {
         this.state.addScore(SCORE_VALUES.CAVE_BOSS_HIT, true, x, y, '#FFE066');
         this.state.shopStore.addCredits(CREDIT_REWARDS.CAVE_BOSS_HIT);
-        if (c) this.audio.playSideBossAHit();
-        else this.audio.playPopBumper();
+        this.audio.playTableBossCue(c ? 'crit' : 'hit', 'table2');
       },
-      onGuardBlock: () => this.audio.playShellSnap(true),
-      onPillarShatter: () => this.audio.playPillarShatter(),
-      onWhirlpoolSpawn: () => this.audio.playWhirlpoolSuck(),
-      onPowerSlamTelegraph: () => this.audio.playPowerSlamTelegraph(),
-      onPowerSlamSlam: () => this.audio.playPowerSlamSlam(),
+      onGuardBlock: () => this.audio.playTableBossCue('guardBlock', 'table2'),
+      onPillarShatter: () => this.audio.playTableBossCue('pillarShatter', 'table2'),
+      onWhirlpoolSpawn: () => this.audio.playTableBossCue('hazardSpawn', 'table2'),
+      onPowerSlamTelegraph: () => this.audio.playTableBossCue('telegraph', 'table2'),
+      onPowerSlamSlam: () => this.audio.playTableBossCue('slam', 'table2'),
       onFlipperSwing: () => this.audio.playFlipperUp(),
       onFlipperRelease: () => this.audio.playFlipperDown(),
       onCenterPinHit: () => this.audio.playSlingshot(),
-      onEnraged: () => this.audio.setBossMusicEnraged(true),
+      onEnraged: () => {
+        this.audio.setBossMusicEnraged(true);
+        this.audio.playTableBossCue('enraged', 'table2');
+      },
       onDrainPenalty: () => this.audio.playTilt(),
-      onVictory: () => this.audio.playRouletteWin(),
+      onVictory: () => this.audio.playTableBossCue('victory', 'table2'),
       onTimeout: () => this.audio.playBallLost(false),
       onExitComplete: (result) => this.handleBossArenaExit(result),
       onShake: (i, d) => this.camera.triggerShake(i, d),
@@ -1833,7 +1836,7 @@ export class Table2Engine {
     });
     this.lavaCave.flashMs = 360;
     this.state.ballSaverRemainingMs = Math.max(this.state.ballSaverRemainingMs, 6000);
-    this.audio.playRouletteWin();
+    this.audio.playMultiballLaunch('table2');
     this.camera.triggerShake(3.0, 180);
     this.triggerHaptic(32);
     this.state.showBanner('C2 MULTIBALL!', '2-BALL EXPLOIT!', PALETTE.WHITE, '#F2643B', 2200);
@@ -2022,7 +2025,7 @@ export class Table2Engine {
     fb.wingPhase = 0;
     this.lastFireBossHitMs.clear();
 
-    this.audio.playSideBossARoar();
+    this.audio.playMiniBossSpawn('table2');
     this.audio.startBossMusic('main', false);
     this.camera.triggerShake(2.6, 160);
     this.triggerHaptic(28);
@@ -2192,7 +2195,7 @@ export class Table2Engine {
     fc.recoilMs = 0;
     this.lastFireCatchHitMs.clear();
 
-    this.audio.playCatchModeStart();
+    this.audio.playThreatEncounterStart(classifyThreatAudioTier(spec), 'table2');
     if (isVariant && alreadyCaught) {
       this.audio.playVariantSparkle();
     }

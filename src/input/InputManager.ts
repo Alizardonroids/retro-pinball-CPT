@@ -197,7 +197,7 @@ export class InputManager {
         const res = this.state.deployPocketConsumable(0);
         if (res.ok) {
           haptics.triggerGesture('medium');
-          this.audio.playItemShopBuy();
+          this.audio.playConsumableDeploy(res.spec?.id);
           this.engine.syncHardwareMods();
         }
         return;
@@ -402,7 +402,7 @@ export class InputManager {
         const res = this.state.deployPocketConsumable(0);
         if (res.ok) {
           haptics.triggerGesture('medium');
-          this.audio.playItemShopBuy();
+          this.audio.playConsumableDeploy(res.spec?.id);
           this.engine.syncHardwareMods();
           return;
         }

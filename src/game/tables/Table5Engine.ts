@@ -1,5 +1,6 @@
 import Matter from 'matter-js';
 import type { RetroAudio } from '../../audio/RetroAudio';
+import { classifyThreatAudioTier } from '../../audio/CyberSfxVoices';
 import {
   BALL_CONFIG,
   COLLISION_CATEGORY,
@@ -513,25 +514,28 @@ export class Table5Engine {
 
     this.bossArena = new BossArenaEngine({
       onWarp: () => {
-        this.audio.playCaveEnter();
+        this.audio.playTableBossCue('warp', 'table5');
         if (this.bossArena.phase === 'ENTERING') {
           this.audio.startBossMusic('cave', false);
         }
       },
-      onBossHit: (_dmg, _crit, x, y) => {
+      onBossHit: (_dmg, crit, x, y) => {
         this.state.addScore(SCORE_VALUES.CAVE_BOSS_HIT, true, x, y, '#72D9E6');
         this.state.shopStore.addCredits(CREDIT_REWARDS.CAVE_BOSS_HIT);
-        this.audio.playSideBossAHit();
+        this.audio.playTableBossCue(crit ? 'crit' : 'hit', 'table5');
       },
-      onGuardBlock: () => this.audio.playPopBumper(),
-      onPillarShatter: () => this.audio.playBankClear(),
-      onWhirlpoolSpawn: () => this.audio.playWhirlpoolSuck(),
-      onPowerSlamTelegraph: () => this.audio.playSideBossARoar(),
-      onPowerSlamSlam: () => this.audio.playPopBumper(),
+      onGuardBlock: () => this.audio.playTableBossCue('guardBlock', 'table5'),
+      onPillarShatter: () => this.audio.playTableBossCue('pillarShatter', 'table5'),
+      onWhirlpoolSpawn: () => this.audio.playTableBossCue('hazardSpawn', 'table5'),
+      onPowerSlamTelegraph: () => this.audio.playTableBossCue('telegraph', 'table5'),
+      onPowerSlamSlam: () => this.audio.playTableBossCue('slam', 'table5'),
       onFlipperSwing: () => this.audio.playFlipperUp(),
       onFlipperRelease: () => this.audio.playFlipperDown(),
       onCenterPinHit: () => this.audio.playSlingshot(),
-      onEnraged: () => this.audio.setBossMusicEnraged(true),
+      onEnraged: () => {
+        this.audio.setBossMusicEnraged(true);
+        this.audio.playTableBossCue('enraged', 'table5');
+      },
       onDrainPenalty: () => this.audio.playBallLost(false),
       onVictory: (res) => {
         this.state.addScore(res.config.victoryScore, false, this.foundryPos.x, this.foundryPos.y - 24, '#F0A848');
@@ -542,6 +546,7 @@ export class Table5Engine {
         this.state.completeChallenge('bossBreaker', this.foundryPos.x, this.foundryPos.y);
         this.state.awardTopLanesComplete(this.foundryPos.x, this.foundryPos.y);
         this.audio.stopBossMusic();
+        this.audio.playTableBossCue('victory', 'table5');
       },
       onTimeout: (res) => {
         if (!res.resetByDrains && res.damageDealt > 0) {
@@ -2674,6 +2679,7 @@ export class Table5Engine {
       elevationScale: 1.0,
       mezzStallMs: 0,
     });
+    this.audio.playMultiballLaunch('table5');
     this.state.showBanner(
       'BUS MULTIBALL!',
       '2-BALL SCADA SURGE ACTIVE!',
@@ -3736,7 +3742,7 @@ export class Table5Engine {
       radius: 25,
     };
     this.skywayBossHitCooldownMs = 0;
-    this.audio.playSideBossARoar();
+    this.audio.playMiniBossSpawn('table5');
     if (isVariant) this.audio.playVariantSparkle(0.15);
     const speciesName = TABLE5_SPECIMEN_BY_ID[this.skywayBoss.species]?.name ?? 'FROSTYGOOP';
     const title = `${isVariant ? '★ PRISMATIC ' : ''}${speciesName} BOSS!`;
@@ -3832,6 +3838,7 @@ export class Table5Engine {
     };
     this.catchHitCooldownMs = 0;
     this.triggerHaptic(20);
+    this.audio.playThreatEncounterStart(classifyThreatAudioTier(spec), 'table5');
     if (isVariant && alreadyCaught) this.audio.playVariantSparkle(0.12);
     const catchTitle = alreadyCaught
       ? `${isVariant ? '★ PRISMATIC ' : ''}${spec.name} APPEARED!`

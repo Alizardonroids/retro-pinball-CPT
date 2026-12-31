@@ -150,6 +150,7 @@ export class GameState {
     | null = null;
   private onPostMissionTick: (() => void) | null = null;
   private onRoeLockout: (() => void) | null = null;
+  private onRoeWaiverUsed: (() => void) | null = null;
   private onCrewSyncEscalated: ((stageIndex: number) => void) | null = null;
 
   skillShotRemainingMs = 0;
@@ -205,6 +206,10 @@ export class GameState {
 
   setOnRoeLockout(cb: (() => void) | null): void {
     this.onRoeLockout = cb;
+  }
+
+  setOnRoeWaiverUsed(cb: (() => void) | null): void {
+    this.onRoeWaiverUsed = cb;
   }
 
   setOnCrewSyncEscalated(cb: ((stageIndex: number) => void) | null): void {
@@ -2036,6 +2041,7 @@ export class GameState {
         this.roeWaiverCharges -= 1;
         this.tiltMeter = Math.max(0, effectiveThreshold - 1.5);
         this.tiltDecayGraceMs = 450;
+        this.onRoeWaiverUsed?.();
         this.showBanner(
           'ROE WAIVER USED!',
           `TILT ABSORBED · ${this.roeWaiverCharges} LEFT`,

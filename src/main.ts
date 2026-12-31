@@ -239,6 +239,9 @@ function bootstrap(): void {
   state.setOnRoeLockout(() => {
     audio.playRoeLockoutAlarm();
   });
+  state.setOnRoeWaiverUsed(() => {
+    audio.playRoeWaiverDeflect();
+  });
   state.setOnCrewSyncEscalated((stageIndex) => {
     audio.playCrewSyncEscalation(stageIndex);
   });
@@ -346,7 +349,8 @@ function bootstrap(): void {
       pauseModal.refreshIfOpen();
     });
   });
-  state.setOnMissionCompleted(() => {
+  state.setOnMissionCompleted((report) => {
+    audio.playMissionCompleteFanfare(report.grade);
     gameOverModal.open();
   });
   const isTitleOverlayOpen = (): boolean => splashTitle.getIsOpen() || titleScreen.getIsOpen();
