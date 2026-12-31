@@ -82,10 +82,14 @@ export interface MissionStepEventResult {
   readonly progressed: boolean;
   readonly stepCompleted: boolean;
   readonly completedStep?: MissionObjectiveSpec;
+  readonly nextStep?: MissionObjectiveSpec | null;
   readonly isPrimaryMatch: boolean;
   readonly phaseChangedTo?: MissionPhaseId;
   readonly mitreUnlocked?: MitreTCodeId;
   readonly missionFinished?: boolean;
+  readonly progress?: number;
+  readonly required?: number;
+  readonly featureLabel?: string;
 }
 
 export interface MissionTimerTickResult {
@@ -302,19 +306,70 @@ export class CptMissionController {
     return { phaseChangedTo, missionFinished: false };
   }
 
+  private completeStepInternal(
+    step: MissionObjectiveSpec,
+    isPrimaryMatch: boolean,
+    viaLabel?: string,
+  ): MissionStepEventResult {
+    let mitreUnlocked: MitreTCodeId | undefined;
+    if (step.mitreCode) {
+      mitreUnlocked = step.mitreCode;
+      if (!this.run.unlockedMitreThisRun.includes(step.mitreCode)) {
+        this.run.unlockedMitreThisRun.push(step.mitreCode);
+      }
+      this.addPositiveOutcome(`Completed ${step.mitreCode}: ${step.shortLabel}`);
+      this.onMitreTaskCompleted?.(step.mitreCode);
+    } else if (step.phase === 'POST_MISSION') {
+      this.addPositiveOutcome(`Beat timer: ${step.shortLabel}`);
+    } else if (viaLabel) {
+      this.addPositiveOutcome(`${viaLabel}: ${step.shortLabel}`);
+    } else if (step.primaryTarget === 'capture_or_boss') {
+      this.addPositiveOutcome(`Cleared encounter: ${step.shortLabel}`);
+    }
+
+    const adv = this.advanceToNextStep(false);
+    this.onStepCompleted?.(step, adv.phaseChangedTo);
+
+    return {
+      progressed: true,
+      stepCompleted: true,
+      completedStep: step,
+      nextStep: this.getCurrentObjective(),
+      isPrimaryMatch,
+      phaseChangedTo: adv.phaseChangedTo,
+      mitreUnlocked,
+      missionFinished: adv.missionFinished,
+      progress: step.requiredHits,
+      required: step.requiredHits,
+      featureLabel: step.targetHint,
+    };
+  }
+
+  /**
+   * Strict feature-specific event handler: ONLY exact targetKind matches
+   * advance the active mission step. Universal off-target fallback is removed.
+   */
   recordPinballEvent(targetKind: PinballTargetKind, bonusPip = 0): MissionStepEventResult {
     const step = this.getCurrentObjective();
     if (!step || this.run.phase === 'COMPLETE') {
-      return { progressed: false, stepCompleted: false, isPrimaryMatch: false };
+      return { progressed: false, stepCompleted: false, isPrimaryMatch: false, nextStep: null };
     }
 
-    const isPrimaryMatch =
-      step.primaryTarget === targetKind ||
-      (targetKind === 'capture_or_boss' && step.phase === 'EXEC');
-    const perks = this.getEquippedPerks(this.run.tableId);
+    const isPrimaryMatch = step.primaryTarget === targetKind;
+    if (!isPrimaryMatch) {
+      return {
+        progressed: false,
+        stepCompleted: false,
+        isPrimaryMatch: false,
+        nextStep: step,
+        progress: this.run.objectiveProgress,
+        required: step.requiredHits,
+        featureLabel: step.targetHint,
+      };
+    }
 
-    // Primary target grants +2 pips; universal fallback grants +1 pip so players never stall
-    let delta = isPrimaryMatch ? 2 : 1;
+    const perks = this.getEquippedPerks(this.run.tableId);
+    let delta = 1;
     if (
       step.phase === 'EXEC' &&
       perks.includes('sensors') &&
@@ -326,36 +381,43 @@ export class CptMissionController {
 
     this.run.objectiveProgress = Math.min(step.requiredHits, this.run.objectiveProgress + delta);
     if (this.run.objectiveProgress < step.requiredHits) {
-      return { progressed: true, stepCompleted: false, isPrimaryMatch };
+      return {
+        progressed: true,
+        stepCompleted: false,
+        isPrimaryMatch: true,
+        nextStep: step,
+        progress: this.run.objectiveProgress,
+        required: step.requiredHits,
+        featureLabel: step.targetHint,
+      };
     }
 
-    // Step completed!
-    let mitreUnlocked: MitreTCodeId | undefined;
-    if (step.mitreCode) {
-      mitreUnlocked = step.mitreCode;
-      if (!this.run.unlockedMitreThisRun.includes(step.mitreCode)) {
-        this.run.unlockedMitreThisRun.push(step.mitreCode);
-      }
-      this.addPositiveOutcome(`Completed ${step.mitreCode}: ${step.shortLabel}`);
-      this.onMitreTaskCompleted?.(step.mitreCode);
-    } else if (step.phase === 'POST_MISSION') {
-      this.addPositiveOutcome(`Beat timer: ${step.shortLabel}`);
-    } else if (targetKind === 'capture_or_boss') {
-      this.addPositiveOutcome(`Cleared encounter: ${step.shortLabel}`);
+    return this.completeStepInternal(step, true);
+  }
+
+  advanceActiveObjectiveByConsumable(
+    pips: number,
+    sourceLabel: string,
+  ): MissionStepEventResult {
+    const step = this.getCurrentObjective();
+    if (!step || this.run.phase === 'COMPLETE' || pips <= 0) {
+      return { progressed: false, stepCompleted: false, isPrimaryMatch: false, nextStep: step };
     }
 
-    const adv = this.advanceToNextStep(false);
-    this.onStepCompleted?.(step, adv.phaseChangedTo);
+    this.run.objectiveProgress = Math.min(step.requiredHits, this.run.objectiveProgress + Math.floor(pips));
+    if (this.run.objectiveProgress < step.requiredHits) {
+      return {
+        progressed: true,
+        stepCompleted: false,
+        isPrimaryMatch: true,
+        nextStep: step,
+        progress: this.run.objectiveProgress,
+        required: step.requiredHits,
+        featureLabel: step.targetHint,
+      };
+    }
 
-    return {
-      progressed: true,
-      stepCompleted: true,
-      completedStep: step,
-      isPrimaryMatch,
-      phaseChangedTo: adv.phaseChangedTo,
-      mitreUnlocked,
-      missionFinished: adv.missionFinished,
-    };
+    return this.completeStepInternal(step, true, sourceLabel);
   }
 
   stepTimers(dtMs: number): MissionTimerTickResult {

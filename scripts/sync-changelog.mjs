@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -192,10 +193,120 @@ export function syncChangelog({
   return { version, entries, outPath, changed };
 }
 
+export function getUndocumentedGitCommits(rootDir) {
+  try {
+    const lastChangelogHash = execFileSync(
+      'git',
+      ['log', '-n', '1', '--format=%H', '--', 'CHANGELOG.md'],
+      { cwd: rootDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    if (!lastChangelogHash) {
+      return { supported: true, lastChangelogHash: null, commits: [], changelogDirty: false };
+    }
+    const statusOut = execFileSync(
+      'git',
+      ['status', '--porcelain', '--', 'CHANGELOG.md'],
+      { cwd: rootDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    const logOut = execFileSync(
+      'git',
+      ['log', `${lastChangelogHash}..HEAD`, '--format=%h%x09%ad%x09%s', '--date=short'],
+      { cwd: rootDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    const commits = logOut
+      ? logOut.split(/\r?\n/).map((line) => {
+          const [hash = '', date = '', subject = ''] = line.split('\t');
+          return { hash, date, subject };
+        })
+      : [];
+    return {
+      supported: true,
+      lastChangelogHash,
+      commits,
+      changelogDirty: statusOut.length > 0,
+    };
+  } catch {
+    return { supported: false, lastChangelogHash: null, commits: [], changelogDirty: false };
+  }
+}
+
+export function inferCommitBadge(subject) {
+  const lower = String(subject).toLowerCase();
+  if (lower.includes('audio') || lower.includes('soundtrack') || lower.includes('music')) return 'AUDIO';
+  if (lower.includes('table1') || lower.includes('threat hunt')) return 'TABLE1';
+  if (lower.includes('table2') || lower.includes('pentest')) return 'TABLE2';
+  if (lower.includes('table3') || lower.includes('dfir') || lower.includes('incident')) return 'TABLE3';
+  if (lower.includes('table4')) return 'TABLE4';
+  if (lower.includes('table5') || lower.includes('ot/ics') || lower.includes('scada')) return 'TABLE5';
+  if (lower.includes('mode') || lower.includes('armory') || lower.includes('mission')) return 'MODES';
+  if (lower.includes('feel') || lower.includes('hud') || lower.includes('ui')) return 'FEEL';
+  return 'NEW';
+}
+
+export function formatDraftChangelogBullets(commits) {
+  return commits
+    .map((c) => `- <!-- badge: ${inferCommitBadge(c.subject)} --> ${c.subject} (\`${c.hash}\`)`)
+    .join('\n');
+}
+
+export function checkGitDrift(rootDir) {
+  const verified = verifyThreeWayVersionSync(rootDir);
+  const entries = parseChangelogMarkdown(verified.changelogSrc, DEFAULT_MIN_VERSION);
+  const expectedGenerated = formatGeneratedModule(entries);
+  const outPath = path.join(rootDir, GENERATED_REL_PATH);
+  const existingGenerated = fs.existsSync(outPath) ? fs.readFileSync(outPath, 'utf8') : null;
+  if (existingGenerated !== expectedGenerated) {
+    throw new Error(
+      `generatedChangelog.ts is out of sync with CHANGELOG.md.\nRun \`npm run sync-changelog\` to regenerate it.`,
+    );
+  }
+
+  const gitInfo = getUndocumentedGitCommits(rootDir);
+  if (gitInfo.supported && gitInfo.commits.length > 0 && !gitInfo.changelogDirty) {
+    const list = gitInfo.commits.map((c) => `  - ${c.hash} (${c.date}) ${c.subject}`).join('\n');
+    throw new Error(
+      `Changelog drift detected! ${gitInfo.commits.length} commit(s) landed since the last CHANGELOG.md update (${gitInfo.lastChangelogHash?.slice(0, 7)}):\n` +
+        `${list}\nRun \`npm run changelog:draft\` to generate draft entries, update CHANGELOG.md, bump version, and run \`npm run sync-changelog\`.`,
+    );
+  }
+
+  return {
+    version: verified.version,
+    entryCount: entries.length,
+    undocumentedCount: gitInfo.commits.length,
+    changelogDirty: gitInfo.changelogDirty,
+    gitSupported: gitInfo.supported,
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const args = new Set(process.argv.slice(2));
   const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const result = syncChangelog({ rootDir, write: true, enforceVersionMatch: true });
-  console.log(
-    `[sync-changelog] Verified v${result.version} (${result.entries.length} entries >= ${DEFAULT_MIN_VERSION}, ${result.changed ? 'updated' : 'up-to-date'}).`,
-  );
+
+  if (args.has('--draft-unreleased')) {
+    const info = getUndocumentedGitCommits(rootDir);
+    if (!info.supported) {
+      console.log('[sync-changelog] Git unavailable; cannot draft unreleased commits.');
+    } else if (info.commits.length === 0) {
+      console.log('[sync-changelog] No undocumented commits since the last CHANGELOG.md update.');
+    } else {
+      console.log(formatDraftChangelogBullets(info.commits));
+    }
+  } else if (args.has('--check-git-drift')) {
+    const res = checkGitDrift(rootDir);
+    if (res.undocumentedCount > 0 && res.changelogDirty) {
+      console.log(
+        `[sync-changelog] Check passed for v${res.version} (pending CHANGELOG.md edits cover ${res.undocumentedCount} commit(s)).`,
+      );
+    } else {
+      console.log(
+        `[sync-changelog] Drift check passed: v${res.version} (${res.entryCount} entries, zero undocumented commits).`,
+      );
+    }
+  } else {
+    const result = syncChangelog({ rootDir, write: true, enforceVersionMatch: true });
+    console.log(
+      `[sync-changelog] Verified v${result.version} (${result.entries.length} entries >= ${DEFAULT_MIN_VERSION}, ${result.changed ? 'updated' : 'up-to-date'}).`,
+    );
+  }
 }

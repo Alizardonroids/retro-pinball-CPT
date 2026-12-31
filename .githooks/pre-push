@@ -1,0 +1,3 @@
+#!/bin/sh
+# Verify CHANGELOG.md, package.json, APP_VERSION, and generatedChangelog.ts stay in sync with git pushes.
+node scripts/sync-changelog.mjs --check-git-drift

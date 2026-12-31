@@ -4,7 +4,7 @@ import {
   GAME_RULES,
   HUD_HEIGHT,
 } from '../config/constants';
-import { CREW_SYNC_STAGES, getOtIcsSiteSpec } from '../config/cptConfig';
+import { CREW_SYNC_STAGES, getFieldConsumableSpec, getOtIcsSiteSpec } from '../config/cptConfig';
 import { getEffectiveTablePalette, PALETTE, TABLE_THEMES } from '../config/palette';
 import type { GameState } from '../game/GameState';
 import type { HudSettings } from '../game/types';
@@ -39,6 +39,13 @@ export const BOSS_ARENA_NUDGE_BUTTON = {
   h: 26,
 } as const;
 
+export const HUD_POCKET_PILL_RECT = {
+  x: 10,
+  y: 606,
+  w: 88,
+  h: 26,
+} as const;
+
 export function getNudgeButtonRect(
   inBossArena = false,
 ): { x: number; y: number; w: number; h: number } {
@@ -56,6 +63,7 @@ export class HudRenderer {
     this.drawDmdBezel(ctx, state, settings);
     this.drawMissionObjectiveTicker(ctx, state, settings);
     this.drawBottomNudgeButton(ctx, state, settings, inPlungerLane && !inBossArena, inBossArena);
+    this.drawPocketConsumablePill(ctx, state, settings, inBossArena);
     this.drawBannersAndPrompts(ctx, state, settings, inPlungerLane && !inBossArena);
 
     if (settings.crtScanlines) {
@@ -116,9 +124,32 @@ export class HudRenderer {
     ctx.strokeRect(4.5, barY + 3.5, 55, 11);
     drawPixelText(ctx, phaseText, 32, barY + 6, PALETTE.WHITE, 1, 'center');
 
-    // Center active objective short label + target hint
-    const midLabel = `${obj.shortLabel} > ${obj.targetHint}`;
-    drawPixelText(ctx, midLabel, 66, barY + 6, PALETTE.WHITE, 1, 'left', t.outline);
+    // Center active objective short label + pulsing highlighted target feature pill
+    const shortEndX = 64 + measurePixelTextWidth(obj.shortLabel, 1) + 4;
+    drawPixelText(ctx, obj.shortLabel, 64, barY + 6, PALETTE.WHITE, 1, 'left', t.outline);
+
+    const featMaxRight = isPost
+      ? CANVAS_WIDTH - 46
+      : CANVAS_WIDTH - 10 - obj.requiredHits * 8 - (state.activeTableId === 'table5' ? 62 : 0);
+    const featText = `▸${obj.targetHint}`;
+    const featW = measurePixelTextWidth(featText, 1) + 6;
+    if (shortEndX + featW <= featMaxRight) {
+      ctx.fillStyle = pulseOn ? '#3D310A' : '#1A2D42';
+      ctx.fillRect(shortEndX, barY + 3, featW, 12);
+      ctx.strokeStyle = pulseOn ? '#FFE066' : t.accentPrimary;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(shortEndX + 0.5, barY + 3.5, featW - 1, 11);
+      drawPixelText(
+        ctx,
+        featText,
+        shortEndX + 3,
+        barY + 6,
+        pulseOn ? '#FFF6B8' : t.charge,
+        1,
+        'left',
+        t.outline,
+      );
+    }
 
     // Right: countdown timer (POST) or OT site tag + progress pips
     if (isPost) {
@@ -1094,6 +1125,58 @@ export class HudRenderer {
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  private drawPocketConsumablePill(
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    settings: HudSettings,
+    inBossArena: boolean,
+  ): void {
+    if (inBossArena || state.phase !== 'PLAYING' || state.pocketConsumables.length === 0) {
+      return;
+    }
+    const spec = getFieldConsumableSpec(state.pocketConsumables[0]);
+    if (!spec) return;
+    const t = getEffectiveTablePalette(settings.theme, state.getActiveOtSiteId());
+    const r = HUD_POCKET_PILL_RECT;
+    const pulse = Math.floor(performance.now() / 360) % 2 === 0;
+
+    ctx.save();
+    ctx.fillStyle = '#080E18';
+    ctx.fillRect(r.x + 1, r.y + 2, r.w, r.h);
+
+    ctx.fillStyle = '#112238';
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = pulse ? '#FFE066' : spec.accentColor;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+
+    // Compact key badge
+    ctx.fillStyle = spec.accentColor;
+    ctx.fillRect(r.x + 3, r.y + 4, 16, r.h - 8);
+    drawPixelText(ctx, 'C', r.x + 11, r.y + 9, '#091321', 1, 'center');
+
+    // Pocketed consumable tag
+    drawPixelText(
+      ctx,
+      spec.hudTag,
+      r.x + 24,
+      r.y + 9,
+      PALETTE.WHITE,
+      1,
+      'left',
+      t.outline,
+    );
+
+    // Second slot dot indicator when 2/2 items pocketed
+    if (state.pocketConsumables.length >= 2) {
+      ctx.fillStyle = '#FFE066';
+      ctx.beginPath();
+      ctx.arc(r.x + r.w - 7, r.y + 6, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 

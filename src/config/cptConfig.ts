@@ -18,9 +18,313 @@ export type PinballTargetKind =
   | 'drop_targets'
   | 'spinner_orbit'
   | 'ramp'
+  | 'skyway_ramp'
+  | 'bumpers'
   | 'center_pocket'
-  | 'capture_or_boss'
-  | 'any_major';
+  | 'armory_door'
+  | 'capture_or_boss';
+
+export const TABLE_FEATURE_LABELS: Record<
+  ActiveCptTableId,
+  Record<PinballTargetKind, string>
+> = {
+  table1: {
+    rollovers: 'CREW LANES',
+    drop_targets: 'IOC DROP BANK',
+    spinner_orbit: 'PACKET SPINNER',
+    ramp: 'FIBER RAMP',
+    skyway_ramp: 'SKYWAY RAMP',
+    bumpers: 'SOC BUMPERS',
+    center_pocket: 'DATA SINK',
+    armory_door: 'ARMORY GATE',
+    capture_or_boss: 'CATCH / APT29',
+  },
+  table2: {
+    rollovers: 'CREW LANES',
+    drop_targets: 'EXPLOIT TARGETS',
+    spinner_orbit: 'SCAN SPINNER',
+    ramp: 'MAGMA RAMP',
+    skyway_ramp: 'FLAME SKYWAY',
+    bumpers: 'PROXY BUMPERS',
+    center_pocket: 'C2 VORTEX',
+    armory_door: 'MANSION ARMORY',
+    capture_or_boss: 'CATCH / FIN7',
+  },
+  table3: {
+    rollovers: 'CREW LANES',
+    drop_targets: 'EVIDENCE BANK',
+    spinner_orbit: 'DISK SPINNER',
+    ramp: 'SURGE RAMP',
+    skyway_ramp: 'UPPER WIREFORM',
+    bumpers: 'TRIAGE BUMPERS',
+    center_pocket: 'TESLA VAULT',
+    armory_door: 'LAB ARMORY',
+    capture_or_boss: 'CATCH / LAZARUS',
+  },
+  table5: {
+    rollovers: 'CREW LANES',
+    drop_targets: 'PLC BREAKER BANK',
+    spinner_orbit: 'BUS SPINNER',
+    ramp: 'OT BUSWAY',
+    skyway_ramp: 'GIRDER RAMP',
+    bumpers: 'RELAY BUMPERS',
+    center_pocket: 'FOUNDRY LOCK',
+    armory_door: 'OT ARMORY',
+    capture_or_boss: 'CATCH / APT44',
+  },
+};
+
+export type FieldConsumableScope = 'shared' | ActiveCptTableId;
+export type FieldConsumableTrigger = 'instant' | 'pocket';
+
+export type FieldConsumableId =
+  // Shared (4)
+  | 'field_battery'
+  | 'evo_accelerator'
+  | 'crew_sync_boost'
+  | 'extra_ball_req'
+  // Table 1 Threat Hunting (3)
+  | 'th_ioc_pack'
+  | 'th_yara_sweep'
+  | 'th_pcap_dump'
+  // Table 2 Pentesting (3)
+  | 'pt_cli_macro'
+  | 'pt_exploit_payload'
+  | 'pt_roe_waiver'
+  // Table 3 Incident Response (3)
+  | 'ir_disk_cloner'
+  | 'ir_host_isolation'
+  | 'ir_ram_dump'
+  // Table 5 OT / ICS (3)
+  | 'ot_network_tap'
+  | 'ot_golden_plc'
+  | 'ot_maint_window';
+
+export interface FieldConsumableSpec {
+  readonly id: FieldConsumableId;
+  readonly name: string;
+  readonly hudTag: string;
+  readonly scope: FieldConsumableScope;
+  readonly trigger: FieldConsumableTrigger;
+  readonly cost: number;
+  readonly icon: string;
+  readonly shortEffect: string;
+  readonly description: string;
+  readonly accentColor: string;
+}
+
+export const MAX_POCKET_CONSUMABLES = 2;
+export const MAX_EXTRA_BALLS_PURCHASED = 2;
+
+export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
+  // Shared (4)
+  {
+    id: 'field_battery',
+    name: 'FIELD BATTERY',
+    hudTag: 'BATT',
+    scope: 'shared',
+    trigger: 'instant',
+    cost: 220,
+    icon: '🔋',
+    shortEffect: '15S BALL SAVER',
+    description: 'Restores/activates a 15-second Ball Saver shield immediately on exit.',
+    accentColor: '#48C26A',
+  },
+  {
+    id: 'evo_accelerator',
+    name: 'EVO ACCELERATOR',
+    hudTag: 'EVO',
+    scope: 'shared',
+    trigger: 'instant',
+    cost: 280,
+    icon: '🧬',
+    shortEffect: 'QUEUE UPGRADE',
+    description: 'Queues immediate Upgrade Mode progress (or +3,000 bonus pts if maxed).',
+    accentColor: '#FFE066',
+  },
+  {
+    id: 'crew_sync_boost',
+    name: 'CREW SYNC BOOST',
+    hudTag: 'SYNC',
+    scope: 'shared',
+    trigger: 'instant',
+    cost: 200,
+    icon: '📡',
+    shortEffect: '+1X MULT BURST',
+    description: 'Grants +1x table score multiplier and an instant +1,500 score burst.',
+    accentColor: '#3EC4D4',
+  },
+  {
+    id: 'extra_ball_req',
+    name: 'EXTRA BALL REQ',
+    hudTag: '+BALL',
+    scope: 'shared',
+    trigger: 'instant',
+    cost: 450,
+    icon: '◎',
+    shortEffect: '+1 EXTRA BALL',
+    description: 'Requisitions +1 Extra Ball for this run (max 2 purchased per run).',
+    accentColor: '#A855F7',
+  },
+  // Table 1 Threat Hunting (3)
+  {
+    id: 'th_ioc_pack',
+    name: 'IOC FEED PACK',
+    hudTag: 'IOC',
+    scope: 'table1',
+    trigger: 'pocket',
+    cost: 180,
+    icon: '🎯',
+    shortEffect: '+1 TASK · CATCH+',
+    description: 'Pocket [C]: Advances active task +1 pip & boosts Capture window/score.',
+    accentColor: '#38D4EC',
+  },
+  {
+    id: 'th_yara_sweep',
+    name: 'YARA RULE SWEEP',
+    hudTag: 'YARA',
+    scope: 'table1',
+    trigger: 'pocket',
+    cost: 210,
+    icon: '🔍',
+    shortEffect: '+1 TASK · +2.5K',
+    description: 'Pocket [C]: Advances active task +1 pip & scores a YARA Threat Sweep.',
+    accentColor: '#6CE6FF',
+  },
+  {
+    id: 'th_pcap_dump',
+    name: 'PCAP CAPTURE DUMP',
+    hudTag: 'PCAP',
+    scope: 'table1',
+    trigger: 'instant',
+    cost: 190,
+    icon: '📦',
+    shortEffect: '+1 TASK · +80 CR',
+    description: 'Instant: Advances active task +1 pip, logs telemetry & rebates +80 CR.',
+    accentColor: '#48C2E6',
+  },
+  // Table 2 Pentesting (3)
+  {
+    id: 'pt_cli_macro',
+    name: 'CLI COMMAND MACRO',
+    hudTag: 'CLI',
+    scope: 'table2',
+    trigger: 'pocket',
+    cost: 180,
+    icon: '⌨',
+    shortEffect: '+1 TASK · +2.5K',
+    description: 'Pocket [C]: Chains automated CLI recon to advance active task +1 pip.',
+    accentColor: '#FF8C2E',
+  },
+  {
+    id: 'pt_exploit_payload',
+    name: 'EXPLOIT PAYLOAD',
+    hudTag: 'EXPL',
+    scope: 'table2',
+    trigger: 'pocket',
+    cost: 240,
+    icon: '💥',
+    shortEffect: '+2 BOSS DMG · +1',
+    description: 'Pocket [C]: Grants +2 Boss Arena bonus damage & advances active task +1 pip.',
+    accentColor: '#F2643B',
+  },
+  {
+    id: 'pt_roe_waiver',
+    name: 'ROE WAIVER',
+    hudTag: 'ROE',
+    scope: 'table2',
+    trigger: 'instant',
+    cost: 160,
+    icon: '📜',
+    shortEffect: 'ABSORB 1 TILT',
+    description: 'Instant: Stores +1 ROE Waiver that automatically absorbs the next tilt.',
+    accentColor: '#FFD166',
+  },
+  // Table 3 Incident Response (3)
+  {
+    id: 'ir_disk_cloner',
+    name: 'DISK CLONING RIG',
+    hudTag: 'CLONE',
+    scope: 'table3',
+    trigger: 'pocket',
+    cost: 200,
+    icon: '💾',
+    shortEffect: '+1 TASK · +3K',
+    description: 'Pocket [C]: Clones target disk to advance active task +1 pip & +3K pts.',
+    accentColor: '#F2C94C',
+  },
+  {
+    id: 'ir_host_isolation',
+    name: 'HOST ISOLATION',
+    hudTag: 'ISOL',
+    scope: 'table3',
+    trigger: 'pocket',
+    cost: 220,
+    icon: '🛡',
+    shortEffect: '15S SAVE · +1',
+    description: 'Pocket [C]: Triggers 15s Containment Saver & advances active task +1 pip.',
+    accentColor: '#5CE1E6',
+  },
+  {
+    id: 'ir_ram_dump',
+    name: 'VOLATILE RAM DUMP',
+    hudTag: 'RAM',
+    scope: 'table3',
+    trigger: 'instant',
+    cost: 190,
+    icon: '⚡',
+    shortEffect: '+1 TASK · +1X',
+    description: 'Instant: Advances active task +1 pip & grants +1x table score multiplier.',
+    accentColor: '#FFE066',
+  },
+  // Table 5 OT / ICS (3)
+  {
+    id: 'ot_network_tap',
+    name: 'PASSIVE NETWORK TAP',
+    hudTag: 'TAP',
+    scope: 'table5',
+    trigger: 'pocket',
+    cost: 190,
+    icon: '🔌',
+    shortEffect: '+1 TASK · +2.5K',
+    description: 'Pocket [C]: Taps SCADA bus to advance active task +1 pip & score bonus.',
+    accentColor: '#72D9E6',
+  },
+  {
+    id: 'ot_golden_plc',
+    name: 'GOLDEN PLC IMAGE',
+    hudTag: 'PLC',
+    scope: 'table5',
+    trigger: 'pocket',
+    cost: 230,
+    icon: '🏭',
+    shortEffect: '15S SAVE · CLR',
+    description: 'Pocket [C]: 15s Interlock Saver, clears nudge heat & +1 task pip.',
+    accentColor: '#9BB0C9',
+  },
+  {
+    id: 'ot_maint_window',
+    name: 'MAINT WINDOW PASS',
+    hudTag: 'MAINT',
+    scope: 'table5',
+    trigger: 'instant',
+    cost: 170,
+    icon: '🛠',
+    shortEffect: 'ROE+1 · +12S',
+    description: 'Instant: Adds +1 ROE Waiver charge & extends Ball Saver shield by 12s.',
+    accentColor: '#F0A848',
+  },
+] as const;
+
+export function getConsumablesForTable(tableId: string): FieldConsumableSpec[] {
+  const unique = FIELD_CONSUMABLE_CATALOG.filter((c) => c.scope === tableId);
+  const shared = FIELD_CONSUMABLE_CATALOG.filter((c) => c.scope === 'shared');
+  return [...unique, ...shared];
+}
+
+export function getFieldConsumableSpec(id: FieldConsumableId): FieldConsumableSpec | undefined {
+  return FIELD_CONSUMABLE_CATALOG.find((c) => c.id === id);
+}
 
 export type ToolsetPerkId =
   | 'fly_away_kit'
@@ -320,6 +624,7 @@ export interface MissionObjectiveSpec {
   readonly shortLabel: string;
   readonly primaryTarget: PinballTargetKind;
   readonly targetHint: string;
+  readonly actionInstruction: string;
   readonly requiredHits: number;
   readonly timeLimitMs?: number;
   readonly mitreCode?: MitreTCodeId;
@@ -397,8 +702,8 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
   // Incident Response (table3) + OT (table5)
   {
     id: 'disk_imaging',
-    name: 'DISK IMAGING',
-    shortTag: 'IMG',
+    name: 'WRITE-BLOCKER RIG',
+    shortTag: 'WBLK',
     category: 'FORENSIC',
     cost: 850,
     description: '+20% evidence/capture pts, +1 Doc Findings pip & save pulse',
@@ -502,77 +807,104 @@ export function buildMissionQueue(
   tableId: ActiveCptTableId,
   otSiteId: OtIcsSiteId = 'power_plant',
 ): MissionObjectiveSpec[] {
+  const labels = TABLE_FEATURE_LABELS[tableId];
+  const makeStep = (
+    step: Omit<MissionObjectiveSpec, 'targetHint' | 'actionInstruction'>,
+    actionInstruction?: string,
+  ): MissionObjectiveSpec => {
+    const hint = labels[step.primaryTarget];
+    return {
+      ...step,
+      targetHint: hint,
+      actionInstruction: actionInstruction ?? `SHOOT ${hint}`,
+    };
+  };
+
   const prepSteps: MissionObjectiveSpec[] = [
-    {
-      id: 'prep_kit',
-      phase: 'PREP',
-      index: 0,
-      label: 'Kit Prep',
-      shortLabel: 'KIT PREP',
-      primaryTarget: 'drop_targets',
-      targetHint: 'DROP TARGET',
-      requiredHits: 2,
-    },
-    {
-      id: 'prep_travel',
-      phase: 'PREP',
-      index: 1,
-      label: 'Travel Prep',
-      shortLabel: 'TRAVEL PREP',
-      primaryTarget: 'spinner_orbit',
-      targetHint: 'ORBIT/SPIN',
-      requiredHits: 2,
-    },
-    {
-      id: 'prep_intro_call',
-      phase: 'PREP',
-      index: 2,
-      label: 'Intro Call w/ Affected Company',
-      shortLabel: 'INTRO CALL',
-      primaryTarget: 'rollovers',
-      targetHint: 'CREW LANES',
-      requiredHits: 2,
-    },
-    {
-      id: 'prep_scoping',
-      phase: 'PREP',
-      index: 3,
-      label: 'Scoping Call',
-      shortLabel: 'SCOPING CALL',
-      primaryTarget: 'ramp',
-      targetHint: 'MAIN RAMP',
-      requiredHits: 2,
-    },
-    {
-      id: 'prep_intel',
-      phase: 'PREP',
-      index: 4,
-      label: 'Intel Report',
-      shortLabel: 'INTEL REPORT',
-      primaryTarget: 'drop_targets',
-      targetHint: 'DROP TARGET',
-      requiredHits: 2,
-    },
-    {
-      id: 'prep_som',
-      phase: 'PREP',
-      index: 5,
-      label: 'Scheme of Maneuver',
-      shortLabel: 'MANEUVER',
-      primaryTarget: 'center_pocket',
-      targetHint: 'CENTER/HOLE',
-      requiredHits: 2,
-    },
-    {
-      id: 'prep_risk',
-      phase: 'PREP',
-      index: 6,
-      label: 'Risk Assessment',
-      shortLabel: 'RISK ASSESS',
-      primaryTarget: 'rollovers',
-      targetHint: 'CREW LANES',
-      requiredHits: 2,
-    },
+    makeStep(
+      {
+        id: 'prep_kit',
+        phase: 'PREP',
+        index: 0,
+        label: 'Kit Prep',
+        shortLabel: 'KIT PREP',
+        primaryTarget: 'drop_targets',
+        requiredHits: 2,
+      },
+      `HIT ${labels.drop_targets} 2X`,
+    ),
+    makeStep(
+      {
+        id: 'prep_travel',
+        phase: 'PREP',
+        index: 1,
+        label: 'Travel Prep',
+        shortLabel: 'TRAVEL PREP',
+        primaryTarget: 'spinner_orbit',
+        requiredHits: 2,
+      },
+      `SPIN ${labels.spinner_orbit} 2X`,
+    ),
+    makeStep(
+      {
+        id: 'prep_intro_call',
+        phase: 'PREP',
+        index: 2,
+        label: 'Intro Call w/ Affected Company',
+        shortLabel: 'INTRO CALL',
+        primaryTarget: 'rollovers',
+        requiredHits: 1,
+      },
+      `CLEAR ${labels.rollovers}`,
+    ),
+    makeStep(
+      {
+        id: 'prep_scoping',
+        phase: 'PREP',
+        index: 3,
+        label: 'Scoping Call',
+        shortLabel: 'SCOPING CALL',
+        primaryTarget: 'bumpers',
+        requiredHits: 4,
+      },
+      `HIT ${labels.bumpers} 4X`,
+    ),
+    makeStep(
+      {
+        id: 'prep_intel',
+        phase: 'PREP',
+        index: 4,
+        label: 'Intel Report',
+        shortLabel: 'INTEL REPORT',
+        primaryTarget: 'ramp',
+        requiredHits: 1,
+      },
+      `CLIMB ${labels.ramp}`,
+    ),
+    makeStep(
+      {
+        id: 'prep_som',
+        phase: 'PREP',
+        index: 5,
+        label: 'Scheme of Maneuver',
+        shortLabel: 'MANEUVER',
+        primaryTarget: 'center_pocket',
+        requiredHits: 1,
+      },
+      `ENTER ${labels.center_pocket}`,
+    ),
+    makeStep(
+      {
+        id: 'prep_risk',
+        phase: 'PREP',
+        index: 6,
+        label: 'Risk Assessment',
+        shortLabel: 'RISK ASSESS',
+        primaryTarget: 'armory_door',
+        requiredHits: 1,
+      },
+      `CHECK ${labels.armory_door}`,
+    ),
   ];
 
   let listCode: MitreTCodeId;
@@ -601,106 +933,124 @@ export function buildMissionQueue(
   }
 
   const execSteps: MissionObjectiveSpec[] = [
-    {
-      id: 'exec_connect',
-      phase: 'EXEC',
-      index: 7,
-      label: 'Travel / Remote Connection',
-      shortLabel: 'REMOTE CONN',
-      primaryTarget: 'ramp',
-      targetHint: 'MAIN RAMP',
-      requiredHits: 2,
-    },
-    {
-      id: 'exec_onsite_kit',
-      phase: 'EXEC',
-      index: 8,
-      label: 'Onsite Kit Setup',
-      shortLabel: 'ONSITE KIT',
-      primaryTarget: 'drop_targets',
-      targetHint: 'DROP TARGET',
-      requiredHits: 2,
-    },
-    {
-      id: 'exec_mitre_list',
-      phase: 'EXEC',
-      index: 9,
-      label: listLabel,
-      shortLabel: `TTP ${listCode}`,
-      primaryTarget: 'spinner_orbit',
-      targetHint: 'ORBIT/SPIN',
-      requiredHits: 2,
-      mitreCode: listCode,
-    },
-    {
-      id: 'exec_task_complete',
-      phase: 'EXEC',
-      index: 10,
-      label: taskLabel,
-      shortLabel: `TASK ${taskCode}`,
-      primaryTarget: 'capture_or_boss',
-      targetHint: 'CATCH/BOSS',
-      requiredHits: 2,
-      mitreCode: taskCode,
-    },
-    {
-      id: 'exec_doc_findings',
-      phase: 'EXEC',
-      index: 11,
-      label: docLabel,
-      shortLabel: `DOC ${docCode}`,
-      primaryTarget: 'center_pocket',
-      targetHint: 'CENTER/HOLE',
-      requiredHits: 2,
-      mitreCode: docCode,
-    },
+    makeStep(
+      {
+        id: 'exec_connect',
+        phase: 'EXEC',
+        index: 7,
+        label: 'Travel / Remote Connection',
+        shortLabel: 'REMOTE CONN',
+        primaryTarget: 'skyway_ramp',
+        requiredHits: 1,
+      },
+      `RIDE ${labels.skyway_ramp}`,
+    ),
+    makeStep(
+      {
+        id: 'exec_onsite_kit',
+        phase: 'EXEC',
+        index: 8,
+        label: 'Onsite Kit Setup',
+        shortLabel: 'ONSITE KIT',
+        primaryTarget: 'drop_targets',
+        requiredHits: 3,
+      },
+      `HIT ${labels.drop_targets} 3X`,
+    ),
+    makeStep(
+      {
+        id: 'exec_mitre_list',
+        phase: 'EXEC',
+        index: 9,
+        label: listLabel,
+        shortLabel: `TTP ${listCode}`,
+        primaryTarget: 'spinner_orbit',
+        requiredHits: 2,
+        mitreCode: listCode,
+      },
+      `SPIN ${labels.spinner_orbit} 2X`,
+    ),
+    makeStep(
+      {
+        id: 'exec_task_complete',
+        phase: 'EXEC',
+        index: 10,
+        label: taskLabel,
+        shortLabel: `TASK ${taskCode}`,
+        primaryTarget: 'capture_or_boss',
+        requiredHits: 2,
+        mitreCode: taskCode,
+      },
+      `PLAY ${labels.capture_or_boss}`,
+    ),
+    makeStep(
+      {
+        id: 'exec_doc_findings',
+        phase: 'EXEC',
+        index: 11,
+        label: docLabel,
+        shortLabel: `DOC ${docCode}`,
+        primaryTarget: 'center_pocket',
+        requiredHits: 2,
+        mitreCode: docCode,
+      },
+      `ENTER ${labels.center_pocket} 2X`,
+    ),
   ];
 
   const postSteps: MissionObjectiveSpec[] = [
-    {
-      id: 'post_outbrief',
-      phase: 'POST_MISSION',
-      index: 12,
-      label: 'Mission Out Brief',
-      shortLabel: 'OUT BRIEF',
-      primaryTarget: 'rollovers',
-      targetHint: 'CREW LANES',
-      requiredHits: 2,
-      timeLimitMs: 28_000,
-    },
-    {
-      id: 'post_draft_report',
-      phase: 'POST_MISSION',
-      index: 13,
-      label: 'Draft Report of Findings',
-      shortLabel: 'DRAFT RPT',
-      primaryTarget: 'drop_targets',
-      targetHint: 'DROP TARGET',
-      requiredHits: 2,
-      timeLimitMs: 28_000,
-    },
-    {
-      id: 'post_recommendations',
-      phase: 'POST_MISSION',
-      index: 14,
-      label: 'Make Recommendations',
-      shortLabel: 'RECOMMEND',
-      primaryTarget: 'ramp',
-      targetHint: 'MAIN RAMP',
-      requiredHits: 2,
-      timeLimitMs: 26_000,
-    },
-    {
-      id: 'post_submit_final',
-      phase: 'POST_MISSION',
-      index: 15,
-      label: 'Submit Final Report',
-      shortLabel: 'SUBMIT RPT',
-      primaryTarget: 'center_pocket',
-      targetHint: 'CENTER/HOLE',
-      requiredHits: 2,
-      timeLimitMs: 26_000,
-    },
+    makeStep(
+      {
+        id: 'post_outbrief',
+        phase: 'POST_MISSION',
+        index: 12,
+        label: 'Mission Out Brief',
+        shortLabel: 'OUT BRIEF',
+        primaryTarget: 'rollovers',
+        requiredHits: 1,
+        timeLimitMs: 28_000,
+      },
+      `CLEAR ${labels.rollovers}`,
+    ),
+    makeStep(
+      {
+        id: 'post_draft_report',
+        phase: 'POST_MISSION',
+        index: 13,
+        label: 'Draft Report of Findings',
+        shortLabel: 'DRAFT RPT',
+        primaryTarget: 'drop_targets',
+        requiredHits: 2,
+        timeLimitMs: 28_000,
+      },
+      `HIT ${labels.drop_targets} 2X`,
+    ),
+    makeStep(
+      {
+        id: 'post_recommendations',
+        phase: 'POST_MISSION',
+        index: 14,
+        label: 'Make Recommendations',
+        shortLabel: 'RECOMMEND',
+        primaryTarget: 'ramp',
+        requiredHits: 1,
+        timeLimitMs: 26_000,
+      },
+      `CLIMB ${labels.ramp}`,
+    ),
+    makeStep(
+      {
+        id: 'post_submit_final',
+        phase: 'POST_MISSION',
+        index: 15,
+        label: 'Submit Final Report',
+        shortLabel: 'SUBMIT RPT',
+        primaryTarget: 'center_pocket',
+        requiredHits: 1,
+        timeLimitMs: 26_000,
+      },
+      `LOCK ${labels.center_pocket}`,
+    ),
   ];
 
   return [...prepSteps, ...execSteps, ...postSteps];

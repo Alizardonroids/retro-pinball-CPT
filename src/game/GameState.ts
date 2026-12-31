@@ -1,8 +1,13 @@
 import { GAME_RULES, CREDIT_REWARDS, SCORE_VALUES } from '../config/constants';
 import {
   CREW_SYNC_STAGES,
+  getFieldConsumableSpec,
   isActiveCptTable,
   isRoeEnforcedTable,
+  MAX_EXTRA_BALLS_PURCHASED,
+  MAX_POCKET_CONSUMABLES,
+  type FieldConsumableId,
+  type FieldConsumableSpec,
   type OtIcsSiteId,
   type PinballTargetKind,
 } from '../config/cptConfig';
@@ -17,6 +22,7 @@ import {
 import {
   CptMissionController,
   type AarReportSnapshot,
+  type MissionStepEventResult,
 } from './CptMissionController';
 import {
   DailyChallengeStore,
@@ -108,6 +114,11 @@ export class GameState {
   comboCount = 0;
   comboTimerMs = 0;
   runConsumablePurchases: Partial<Record<ConsumableItemId, number>> = {};
+  pocketConsumables: FieldConsumableId[] = [];
+  roeWaiverCharges = 0;
+  tempBossBonusDamage = 0;
+  extraBallsPurchasedThisRun = 0;
+  activeCaptureBoostTimerMs = 0;
   readonly runChallenges = {
     wildCatch: false,
     bossBreaker: false,
@@ -215,36 +226,65 @@ export class GameState {
     }
   }
 
-  reportMissionEvent(targetKind: PinballTargetKind, x?: number, y?: number, bonusPip = 0): void {
-    if (this.isTilted || this.phase === 'GAME_OVER' || this.phase === 'BONUS_TALLY') return;
-    if (this.mission.getState().phase === 'COMPLETE') return;
-    const res = this.mission.recordPinballEvent(targetKind, bonusPip);
-    if (!res.stepCompleted || !res.completedStep) return;
+  showNextTaskBanner(prefix = 'NEXT TASK'): void {
+    const obj = this.mission.getCurrentObjective();
+    if (!obj || this.mission.getState().phase === 'COMPLETE') return;
+    this.showBanner(
+      `${prefix}: ${obj.shortLabel}`,
+      obj.actionInstruction,
+      '#FFE066',
+      '#162C47',
+      2200,
+    );
+  }
 
+  private handleMissionStepResult(
+    res: MissionStepEventResult,
+    x?: number,
+    y?: number,
+    sourceLabel?: string,
+  ): void {
     const px = x ?? 180;
     const py = y ?? 420;
+    if (!res.progressed) return;
+
+    if (!res.stepCompleted || !res.completedStep) {
+      if (res.progress !== undefined && res.required !== undefined) {
+        this.pushPopup({
+          x: px,
+          y: py - 24,
+          text: `${sourceLabel ? `${sourceLabel} ` : ''}+1 TASK ${res.progress}/${res.required}`,
+          color: '#7CE8FF',
+          lifeMs: 950,
+          maxLifeMs: 950,
+        });
+      }
+      return;
+    }
+
     this.shopStore.addCredits(120);
     this.addScore(1500, true, px, py - 24, PALETTE.YELLOW);
 
+    const nextHint = res.nextStep ? `NEXT: ${res.nextStep.actionInstruction}` : 'OBJECTIVE CLEARED';
     if (res.phaseChangedTo === 'EXEC') {
-      this.showBanner('PREP COMPLETE!', 'PHASE 2: EXECUTION LIVE', PALETTE.WHITE, PALETTE.BLUE, 2100);
+      this.showBanner('PREP COMPLETE!', `PHASE 2 · ${nextHint}`, PALETTE.WHITE, PALETTE.BLUE, 2400);
     } else if (res.phaseChangedTo === 'POST_MISSION') {
-      this.showBanner('EXEC COMPLETE!', 'TIMED POST-MISSION!', PALETTE.WHITE, PALETTE.RED, 2200);
+      this.showBanner('EXEC COMPLETE!', `TIMED POST · ${nextHint}`, PALETTE.WHITE, PALETTE.RED, 2500);
     } else if (res.mitreUnlocked) {
       this.showBanner(
         `TTP ${res.mitreUnlocked}!`,
-        res.completedStep.shortLabel,
+        nextHint,
         PALETTE.WHITE,
         PALETTE.PURPLE,
-        1900,
+        2200,
       );
     } else {
       this.showBanner(
         `${res.completedStep.shortLabel} OK!`,
-        res.isPrimaryMatch ? 'PRIMARY TARGET +2' : 'OBJECTIVE CLEARED',
+        nextHint,
         PALETTE.WHITE,
         PALETTE.GREEN,
-        1450,
+        2000,
       );
     }
 
@@ -257,6 +297,189 @@ export class GameState {
     if (res.missionFinished) {
       this.completeMissionNow();
     }
+  }
+
+  reportMissionEvent(targetKind: PinballTargetKind, x?: number, y?: number, bonusPip = 0): void {
+    if (this.isTilted || this.phase === 'GAME_OVER' || this.phase === 'BONUS_TALLY') return;
+    if (this.mission.getState().phase === 'COMPLETE') return;
+    const res = this.mission.recordPinballEvent(targetKind, bonusPip);
+    this.handleMissionStepResult(res, x, y);
+  }
+
+  serializeFieldGear(): {
+    pocketConsumables: FieldConsumableId[];
+    roeWaiverCharges: number;
+    tempBossBonusDamage: number;
+    extraBallsPurchasedThisRun: number;
+    activeCaptureBoostTimerMs: number;
+  } {
+    return {
+      pocketConsumables: [...this.pocketConsumables],
+      roeWaiverCharges: this.roeWaiverCharges,
+      tempBossBonusDamage: this.tempBossBonusDamage,
+      extraBallsPurchasedThisRun: this.extraBallsPurchasedThisRun,
+      activeCaptureBoostTimerMs: Math.round(this.activeCaptureBoostTimerMs),
+    };
+  }
+
+  hydrateFieldGear(raw: unknown): void {
+    if (!raw || typeof raw !== 'object') return;
+    const obj = raw as Record<string, unknown>;
+    if (Array.isArray(obj.pocketConsumables)) {
+      this.pocketConsumables = obj.pocketConsumables
+        .filter((id): id is FieldConsumableId => typeof id === 'string' && Boolean(getFieldConsumableSpec(id as FieldConsumableId)))
+        .slice(0, MAX_POCKET_CONSUMABLES);
+    }
+    if (typeof obj.roeWaiverCharges === 'number') {
+      this.roeWaiverCharges = safeInt(obj.roeWaiverCharges, 0, 10, 0);
+    }
+    if (typeof obj.tempBossBonusDamage === 'number') {
+      this.tempBossBonusDamage = safeInt(obj.tempBossBonusDamage, 0, 10, 0);
+    }
+    if (typeof obj.extraBallsPurchasedThisRun === 'number') {
+      this.extraBallsPurchasedThisRun = safeInt(obj.extraBallsPurchasedThisRun, 0, MAX_EXTRA_BALLS_PURCHASED, 0);
+    }
+    if (typeof obj.activeCaptureBoostTimerMs === 'number') {
+      this.activeCaptureBoostTimerMs = safeInt(obj.activeCaptureBoostTimerMs, 0, 120_000, 0);
+    }
+  }
+
+  private applyFieldConsumableEffect(spec: FieldConsumableSpec, source: 'purchase' | 'deploy'): string {
+    switch (spec.id) {
+      case 'field_battery':
+        this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 15_000);
+        return '15S BALL SAVER ARMED!';
+      case 'evo_accelerator':
+        if (!this.upgradeModeQueued && getUnupgradedCandidates(this, this.activeTableId).length > 0) {
+          this.upgradeModeQueued = true;
+          return 'UPGRADE MODE QUEUED!';
+        }
+        this.addScore(3000, false, 180, 320, '#FFE066');
+        return '+3,000 EVO BONUS!';
+      case 'crew_sync_boost':
+        this.multiplier = Math.min(GAME_RULES.MAX_MULTIPLIER, this.multiplier + 1);
+        this.addScore(1500, true, 180, 320, '#3EC4D4');
+        return `MULT ${this.multiplier}X + BURST!`;
+      case 'extra_ball_req':
+        this.extraBallsPurchasedThisRun += 1;
+        this.ballsTotal += 1;
+        this.recordExtraBallEarned();
+        return '+1 EXTRA BALL!';
+      case 'th_ioc_pack': {
+        this.activeCaptureBoostTimerMs = Math.max(this.activeCaptureBoostTimerMs, 25_000);
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return 'IOC +1 TASK · CATCH+';
+      }
+      case 'th_yara_sweep': {
+        this.addScore(2500, true, 180, 320, '#6CE6FF');
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return 'YARA SWEEP +2.5K!';
+      }
+      case 'th_pcap_dump': {
+        this.toolsetStore.addCredits(80, true);
+        this.addScore(1500, true, 180, 320, '#48C2E6');
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return 'PCAP +1 TASK +80 CR';
+      }
+      case 'pt_cli_macro': {
+        this.addScore(2500, true, 180, 320, '#FF8C2E');
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return 'CLI MACRO +2.5K!';
+      }
+      case 'pt_exploit_payload': {
+        this.tempBossBonusDamage = Math.min(6, this.tempBossBonusDamage + 2);
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return `+2 BOSS DMG (${this.tempBossBonusDamage})!`;
+      }
+      case 'pt_roe_waiver':
+        this.roeWaiverCharges += 1;
+        return `ROE WAIVER READY (${this.roeWaiverCharges})`;
+      case 'ir_disk_cloner': {
+        this.addScore(3000, true, 180, 320, '#F2C94C');
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return 'DISK CLONE +3K!';
+      }
+      case 'ir_host_isolation': {
+        this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 15_000);
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return '15S ISOLATION +1!';
+      }
+      case 'ir_ram_dump': {
+        this.multiplier = Math.min(GAME_RULES.MAX_MULTIPLIER, this.multiplier + 1);
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return `RAM DUMP +1X (${this.multiplier}X)`;
+      }
+      case 'ot_network_tap': {
+        this.addScore(2500, true, 180, 320, '#72D9E6');
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return 'OT TAP +1 TASK!';
+      }
+      case 'ot_golden_plc': {
+        this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 15_000);
+        this.tiltMeter = 0;
+        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+        return 'PLC SAFE +15S +1!';
+      }
+      case 'ot_maint_window':
+        this.roeWaiverCharges += 1;
+        this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 12_000);
+        return `ROE+${this.roeWaiverCharges} · +12S SAVE`;
+    }
+    return source === 'deploy' ? 'DEPLOYED!' : 'ACTIVATED!';
+  }
+
+  purchaseFieldConsumable(
+    id: FieldConsumableId,
+  ): { ok: boolean; reason?: string; detail?: string; spec?: FieldConsumableSpec } {
+    const spec = getFieldConsumableSpec(id);
+    if (!spec) return { ok: false, reason: 'UNKNOWN ITEM' };
+    if (spec.scope !== 'shared' && spec.scope !== this.activeTableId) {
+      return { ok: false, reason: 'WRONG TABLE' };
+    }
+    if (spec.id === 'extra_ball_req' && this.extraBallsPurchasedThisRun >= MAX_EXTRA_BALLS_PURCHASED) {
+      return { ok: false, reason: 'LIMIT REACHED (2/2)' };
+    }
+    if (spec.trigger === 'pocket' && this.pocketConsumables.length >= MAX_POCKET_CONSUMABLES) {
+      return { ok: false, reason: `POCKET FULL (${MAX_POCKET_CONSUMABLES}/${MAX_POCKET_CONSUMABLES})` };
+    }
+    if (!this.toolsetStore.spendCredits(spec.cost, this.activeTableId)) {
+      return { ok: false, reason: `NEED CR ${spec.cost}` };
+    }
+    this.achievementStore.incrementCounter('martPurchases', 1);
+    this.emitDailyEvent('shopBuy', 1, this.activeTableId, 'increment');
+
+    if (spec.trigger === 'pocket') {
+      this.pocketConsumables.push(spec.id);
+      return {
+        ok: true,
+        spec,
+        detail: `Stowed in pocket (${this.pocketConsumables.length}/${MAX_POCKET_CONSUMABLES}). Press [C] to deploy!`,
+      };
+    }
+
+    const detail = this.applyFieldConsumableEffect(spec, 'purchase');
+    return { ok: true, spec, detail };
+  }
+
+  deployPocketConsumable(index = 0): { ok: boolean; spec?: FieldConsumableSpec; detail?: string } {
+    if (this.phase !== 'PLAYING' || this.isTilted) return { ok: false };
+    if (index < 0 || index >= this.pocketConsumables.length) return { ok: false };
+    const [id] = this.pocketConsumables.splice(index, 1);
+    const spec = getFieldConsumableSpec(id);
+    if (!spec) return { ok: false };
+    const detail = this.applyFieldConsumableEffect(spec, 'deploy');
+    this.showBanner(`${spec.name}!`, detail, '#FFFFFF', spec.accentColor, 1800);
+    return { ok: true, spec, detail };
   }
 
   completeMissionNow(): AarReportSnapshot {
@@ -581,6 +804,11 @@ export class GameState {
       this.captureModeQueued = false;
       this.upgradeModeQueued = false;
       this.runConsumablePurchases = {};
+      this.pocketConsumables = [];
+      this.roeWaiverCharges = 0;
+      this.tempBossBonusDamage = 0;
+      this.extraBallsPurchasedThisRun = 0;
+      this.activeCaptureBoostTimerMs = 0;
       this.shopStore.setTemporaryCreditMultiplier(1);
       if (isActiveCptTable(tableId)) {
         this.mission.resetForTable(tableId, this.missionLog.getSelectedOtSite());
@@ -631,6 +859,11 @@ export class GameState {
     this.comboCount = 0;
     this.comboTimerMs = 0;
     this.runConsumablePurchases = {};
+    this.pocketConsumables = [];
+    this.roeWaiverCharges = 0;
+    this.tempBossBonusDamage = 0;
+    this.extraBallsPurchasedThisRun = 0;
+    this.activeCaptureBoostTimerMs = 0;
     this.runChallenges.wildCatch = false;
     this.runChallenges.bossBreaker = false;
     this.runChallenges.comboAce = false;
@@ -682,6 +915,9 @@ export class GameState {
   armSkillShot(): void {
     this.phase = 'PLAYING';
     this.skillShotRemainingMs = GAME_RULES.SKILL_SHOT_WINDOW_MS;
+    if (!this.banner) {
+      this.showNextTaskBanner('NEXT TASK');
+    }
   }
 
   consumeSkillShotIfActive(x: number, y: number): number {
@@ -937,7 +1173,8 @@ export class GameState {
     }
 
     const baseRate = GAME_RULES.BALL_STAGE_CAPTURE_RATES[stageIdx] ?? 0.45;
-    const catchProb = Math.min(0.95, baseRate + this.catchRateBonus);
+    const iocBoost = this.activeCaptureBoostTimerMs > 0 ? 0.2 : 0;
+    const catchProb = Math.min(0.95, baseRate + this.catchRateBonus + iocBoost);
     return {
       willCatch: Math.random() < catchProb,
       usedMartTier4Ball: false,
@@ -1234,7 +1471,7 @@ export class GameState {
     this.shopStore.addCredits(CREDIT_REWARDS.RAMP_COMPLETE);
     const pts = this.addScore(SCORE_VALUES.UPPER_RAMP, true, x, y, PALETTE.BLUE);
     this.registerMajorShot(x, y);
-    this.reportMissionEvent('ramp', x, y);
+    this.reportMissionEvent('skyway_ramp', x, y);
 
     if (tableBoss1AlreadyActive) {
       if (!suppressBanner) {
@@ -1274,7 +1511,7 @@ export class GameState {
     this.shopStore.addCredits(CREDIT_REWARDS.SKYWAY_RAMP);
     const pts = this.addScore(SCORE_VALUES.SKYWAY_RAMP, true, x, y, PALETTE.YELLOW);
     this.registerMajorShot(x, y);
-    this.reportMissionEvent('ramp', x, y);
+    this.reportMissionEvent('skyway_ramp', x, y);
 
     if (catchModeAlreadyActive) {
       const routeTag = route === 'flipper' ? 'FLIPPER FEED' : 'BUMPER DROP';
@@ -1795,6 +2032,19 @@ export class GameState {
     this.tiltMeter = Math.min(effectiveThreshold, this.tiltMeter + 1.08);
     this.tiltDecayGraceMs = 450;
     if (this.tiltMeter >= effectiveThreshold) {
+      if (this.roeWaiverCharges > 0) {
+        this.roeWaiverCharges -= 1;
+        this.tiltMeter = Math.max(0, effectiveThreshold - 1.5);
+        this.tiltDecayGraceMs = 450;
+        this.showBanner(
+          'ROE WAIVER USED!',
+          `TILT ABSORBED · ${this.roeWaiverCharges} LEFT`,
+          '#151A20',
+          '#FFD166',
+          1900,
+        );
+        return false;
+      }
       this.isTilted = true;
       this.tiltMeter = effectiveThreshold;
       this.tiltLockRemainingMs = GAME_RULES.TILT_LOCK_DURATION_MS;
@@ -1973,6 +2223,10 @@ export class GameState {
 
     if (this.phase === 'PLAYING' && this.frenzyRemainingMs > 0) {
       this.frenzyRemainingMs = Math.max(0, this.frenzyRemainingMs - dtMs);
+    }
+
+    if (this.phase === 'PLAYING' && this.activeCaptureBoostTimerMs > 0) {
+      this.activeCaptureBoostTimerMs = Math.max(0, this.activeCaptureBoostTimerMs - dtMs);
     }
 
     if (this.phase === 'PLAYING' && this.comboTimerMs > 0) {

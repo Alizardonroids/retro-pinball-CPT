@@ -64,12 +64,18 @@ export function drawSpecimenSprite(
   let opts: SpecimenDrawOptions | undefined;
 
   if (typeof tableIdOrIdOrSpec === 'object' && tableIdOrIdOrSpec !== null) {
-    // Legacy: (ctx, spec, cx, cy, opts)
+    // Legacy: (ctx, spec, opts) OR (ctx, spec, cx, cy, opts)
     specimenId = tableIdOrIdOrSpec.id;
     tableId = inferTableId(specimenId);
-    cx = typeof specimenIdOrOptsOrCx === 'number' ? specimenIdOrOptsOrCx : 0;
-    cy = typeof cxOrCy === 'number' ? cxOrCy : 0;
-    opts = typeof cyOrOpts === 'object' ? cyOrOpts : undefined;
+    if (typeof specimenIdOrOptsOrCx === 'object' && specimenIdOrOptsOrCx !== null) {
+      opts = specimenIdOrOptsOrCx;
+      cx = opts.x ?? 0;
+      cy = opts.y ?? 0;
+    } else {
+      cx = typeof specimenIdOrOptsOrCx === 'number' ? specimenIdOrOptsOrCx : 0;
+      cy = typeof cxOrCy === 'number' ? cxOrCy : 0;
+      opts = typeof cyOrOpts === 'object' ? cyOrOpts : undefined;
+    }
     drawSize = Math.round(38 * (opts?.scale ?? 1));
   } else if (
     typeof specimenIdOrOptsOrCx === 'object' &&

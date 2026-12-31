@@ -4,7 +4,7 @@ import type { Camera } from '../game/Camera';
 import type { GameState } from '../game/GameState';
 import type { Table1Engine } from '../game/tables/Table1Engine';
 import type { HudSettings } from '../game/types';
-import { getNudgeButtonRect, HUD_BUTTONS } from '../render/HudRenderer';
+import { getNudgeButtonRect, HUD_BUTTONS, HUD_POCKET_PILL_RECT } from '../render/HudRenderer';
 
 import { haptics } from './HapticsManager';
 
@@ -184,6 +184,25 @@ export class InputManager {
     }
 
     const inBossArena = this.engine.isBossArenaActive();
+
+    // Bottom-left Field Consumable Pocket Deploy pill
+    if (!inBossArena && this.state.phase === 'PLAYING' && this.state.pocketConsumables.length > 0) {
+      const pr = HUD_POCKET_PILL_RECT;
+      if (
+        canvasX >= pr.x - 2 &&
+        canvasX <= pr.x + pr.w + 2 &&
+        canvasY >= pr.y - 2 &&
+        canvasY <= pr.y + pr.h + 2
+      ) {
+        const res = this.state.deployPocketConsumable(0);
+        if (res.ok) {
+          haptics.triggerGesture('medium');
+          this.audio.playItemShopBuy();
+          this.engine.syncHardwareMods();
+        }
+        return;
+      }
+    }
 
     // Centered bottom NUDGE button (checked before flipper halves so tapping it never flips)
     const nudgeRect = getNudgeButtonRect(inBossArena);
@@ -379,6 +398,15 @@ export class InputManager {
     } else if (e.code === 'KeyM' && !e.repeat) {
       void this.toggleSetting('mute');
     } else if (e.code === 'KeyC' && !e.repeat) {
+      if (this.state.phase === 'PLAYING' && this.state.pocketConsumables.length > 0) {
+        const res = this.state.deployPocketConsumable(0);
+        if (res.ok) {
+          haptics.triggerGesture('medium');
+          this.audio.playItemShopBuy();
+          this.engine.syncHardwareMods();
+          return;
+        }
+      }
       void this.toggleSetting('crt');
     }
   };

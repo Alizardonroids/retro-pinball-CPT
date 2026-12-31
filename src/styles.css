@@ -4443,6 +4443,54 @@ html[data-theme='table5'] .pause-challenge-row.done {
   display: flex;
   flex-direction: column;
 }
+.armory-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.armory-tab {
+  appearance: none;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: #141E2E;
+  border: 1px solid rgba(155, 176, 201, 0.35);
+  color: #A8B9CC;
+  font-family: inherit;
+  font-size: 8.2px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.armory-tab.active {
+  background: #1E4E6E;
+  border-color: #7EE0F0;
+  color: #FFFFFF;
+}
+.consumable-sec-hdr {
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #9BB0C9;
+  padding: 4px 2px 2px;
+  border-bottom: 1px solid rgba(155, 176, 201, 0.25);
+  margin-top: 2px;
+}
+.consumable-sec-hdr.unique {
+  color: #FFE066;
+  border-bottom-color: rgba(255, 224, 102, 0.45);
+}
+.consumable-row.unique {
+  border-color: rgba(255, 224, 102, 0.38);
+  background: rgba(34, 28, 14, 0.55);
+}
+.toolset-cat.cat-pocket { background: #1E546E; color: #C2F4FF; }
+.toolset-cat.cat-instant { background: #4F3A08; color: #FFF0A8; }
+.toolset-slot-chip.waiver {
+  background: #4F3A08;
+  border-color: #FFD166;
+  color: #FFF4B8;
+}
 .toolset-title-wrap {
   display: flex;
   flex-direction: column;
@@ -4697,16 +4745,53 @@ html[data-theme='table5'] .pause-challenge-row.done {
   border-color: rgba(126, 224, 240, 0.45);
   background: #132234;
 }
+.t-intel-sprite-box {
+  flex: 0 0 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.t-intel-sprite-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #0D1422;
+  border: 1px solid rgba(155, 176, 201, 0.3);
+  border-radius: 5px;
+  padding: 2px;
+}
+.t-intel-sprite-box.seen .t-intel-sprite-img {
+  border-color: #3EC4D4;
+}
+.t-intel-sprite-box.caught .t-intel-sprite-img {
+  border-color: #6CE69A;
+  background: #10241C;
+}
 .t-intel-num {
-  flex: 0 0 42px;
-  padding: 4px 2px;
-  border-radius: 4px;
-  font-size: 8px;
+  width: 100%;
+  padding: 1px 2px;
+  border-radius: 3px;
+  font-size: 7px;
   font-weight: 900;
   text-align: center;
   background: #1D2736;
   color: #7D93AE;
   border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.upgrade-picker-sprite {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  vertical-align: middle;
+  background: rgba(8, 12, 22, 0.72);
+  border: 1px solid rgba(155, 176, 201, 0.3);
+  border-radius: 4px;
+  padding: 1px;
+  margin: 0 3px;
+  flex-shrink: 0;
 }
 .t-intel-num.seen {
   background: #183E54;

@@ -12,7 +12,9 @@ import {
   SCORE_VALUES,
   WORLD_HEIGHT,
 } from '../../config/constants';
+import type { PinballTargetKind } from '../../config/cptConfig';
 import { PALETTE } from '../../config/palette';
+import type { MissionFeatureAnchor } from '../../render/MissionBeaconRenderer';
 import type { TableSlotId } from '../../config/tables';
 import type { SavedRunPreview } from '../../ui/TitleScreenModal';
 import {
@@ -351,6 +353,7 @@ interface ElectricSavedRunState {
   dynamoStonesCollected?: number;
   dynamoStoneCollectedFlags?: boolean[];
   cptMission?: unknown;
+  fieldGear?: unknown;
   powerBoostActive?: boolean;
   creditBoostActive?: boolean;
   guaranteedCaptureActive?: boolean;
@@ -1684,7 +1687,9 @@ export class Table3Engine {
   }
 
   syncHardwareMods(): void {
-    this.bossArena.setBonusDamage(this.state.toolsetStore.getBossBonusDamage('table3'));
+    this.bossArena.setBonusDamage(
+      this.state.toolsetStore.getBossBonusDamage('table3') + this.state.tempBossBonusDamage,
+    );
     const pinSpec = this.state.getEffectiveCenterPinSpec();
     if (this.centerPinBody) {
       Matter.Composite.remove(this.world, this.centerPinBody);
@@ -2194,6 +2199,7 @@ export class Table3Engine {
       const xAtk = this.state.powerBoostActive ? 2 : 1;
       this.state.addScore(SCORE_VALUES.POP_BUMPER * xAtk, true, b.x, b.y - 12, '#FFE066');
       this.state.shopStore.addCredits(CREDIT_REWARDS.POP_BUMPER);
+      this.state.reportMissionEvent('bumpers', b.x, b.y);
       this.stepCapacitorNodeCharge(1);
       this.armVoltWarpCircuit();
       this.audio.playPopBumper();
@@ -2473,6 +2479,7 @@ export class Table3Engine {
       const xAtk = this.state.powerBoostActive ? 2 : 1;
       this.state.addScore(SCORE_VALUES.DROP_TARGET * xAtk, true, dt.x - 16, dt.y, '#5CE1E6');
       this.state.shopStore.addCredits(CREDIT_REWARDS.DROP_TARGET);
+      this.state.reportMissionEvent('drop_targets', dt.x, dt.y);
       this.addVoltCharge(12);
       this.stepCapacitorNodeCharge(1);
       this.audio.playDropTargetHit();
@@ -2631,6 +2638,7 @@ export class Table3Engine {
       this.voltVaultCycles += 1;
       this.state.addScore(SCORE_VALUES.CAVE_ENTRY, true, this.teslaVaultPos.x, this.teslaVaultPos.y - 12, '#FFE066');
       this.state.shopStore.addCredits(CREDIT_REWARDS.CAVE_ENTRY);
+      this.state.reportMissionEvent('center_pocket', this.teslaVaultPos.x, this.teslaVaultPos.y);
       this.audio.playCaveEnter();
       this.triggerHaptic(22);
       this.camera.triggerShake(2.0, 120);
@@ -2732,6 +2740,7 @@ export class Table3Engine {
       if (this.martDoorHits < 3) {
         this.state.addScore(SCORE_VALUES.SHOP_DOOR_HIT, true, this.voltMartGatePos.x, this.voltMartGatePos.y - 10, '#5CE1E6');
         this.state.shopStore.addCredits(CREDIT_REWARDS.SHOP_DOOR_HIT);
+        this.state.reportMissionEvent('armory_door', this.voltMartGatePos.x, this.voltMartGatePos.y);
         this.spawnLightningArc(266, 248, 294, 246, '#FFE066');
         this.state.showBanner(
           'ARMORY GATE',
@@ -2745,6 +2754,7 @@ export class Table3Engine {
         this.martCooldownMs = 1500;
         this.state.itemShopOpen = true;
         this.state.phase = 'ITEM_SHOP';
+        this.state.reportMissionEvent('armory_door', this.voltMartGatePos.x, this.voltMartGatePos.y);
         this.audio.playItemShopOpen();
         this.onOpenItemShop?.();
       }
@@ -2791,6 +2801,7 @@ export class Table3Engine {
       this.state.rampCompletions += 1;
       this.state.addScore(SCORE_VALUES.SKYWAY_RAMP, true, 180, 48, '#5CE1E6');
       this.state.shopStore.addCredits(CREDIT_REWARDS.SKYWAY_RAMP);
+      this.state.reportMissionEvent('skyway_ramp', 180, 48);
       this.audio.playRampComplete();
       if (this.state.skywayPipCount >= 5 && !this.skywayBoss.active) {
         this.state.skywayPipCount = 0;
@@ -4544,6 +4555,7 @@ export class Table3Engine {
                 this.camera.triggerShake(1.4, 90);
                 this.state.shopStore.addCredits(CREDIT_REWARDS.CAPTURE_HIT);
                 const pts = this.state.addScore(SCORE_VALUES.CAPTURE_HIT, true, enc.x, enc.y - 12, '#5CE1E6');
+                this.state.reportMissionEvent('capture_or_boss', enc.x, enc.y);
                 if (enc.hits === 1 && !enc.alreadyCaught) {
                   this.state.showBanner(
                     `${enc.isVariant ? '★ PRISMATIC ' : ''}${spec.name} 1/3!`,
@@ -4595,6 +4607,7 @@ export class Table3Engine {
             this.state.addScore(SCORE_VALUES.CAPTURE_SUCCESS * mult, true, enc.x, enc.y, '#5CE1E6');
             this.state.shopStore.addCredits(CREDIT_REWARDS.CAPTURE_SUCCESS * mult);
             this.state.completeChallenge('wildCatch', enc.x, enc.y);
+            this.state.reportMissionEvent('capture_or_boss', enc.x, enc.y);
             this.state.catchRateBonus = 0;
             if (enc.usedMartTier4Ball) {
               this.state.guaranteedCaptureActive = false;
@@ -5267,6 +5280,7 @@ export class Table3Engine {
       this.state.rampCompletions += 1;
       this.state.addScore(SCORE_VALUES.UPPER_RAMP, true, at.orbX, at.orbY - 12, '#FFE066');
       this.state.shopStore.addCredits(CREDIT_REWARDS.RAMP_COMPLETE);
+      this.state.reportMissionEvent('ramp', at.orbX, at.orbY);
       this.addVoltCharge(20);
       this.armVoltWarpCircuit();
       this.audio.playRampComplete();
@@ -5803,6 +5817,47 @@ export class Table3Engine {
     this.triggerTestRampShot();
   }
 
+  getMissionFeatureAnchors(kind: PinballTargetKind): MissionFeatureAnchor[] {
+    switch (kind) {
+      case 'rollovers': {
+        const unlit = this.topLanes.filter((l) => !l.lit);
+        const list = unlit.length > 0 ? unlit : this.topLanes;
+        return list.map((l) => ({ x: l.x, y: l.y, radius: 14, arrowDir: 'down' as const }));
+      }
+      case 'drop_targets': {
+        const up = this.dropTargets.filter((d) => !d.isDown);
+        const list = up.length > 0 ? up : this.dropTargets;
+        return list.map((d) => ({ x: d.x, y: d.y, radius: 15, arrowDir: 'left' as const }));
+      }
+      case 'spinner_orbit':
+        return [{ x: this.spinnerPos.x, y: this.spinnerPos.y, radius: 18, arrowDir: 'down' }];
+      case 'ramp':
+        return [{ x: this.surgeRampPoints[0]?.x ?? 116, y: this.surgeRampPoints[0]?.y ?? 298, radius: 20, arrowDir: 'up' }];
+      case 'skyway_ramp':
+        return [{ x: this.skywayPoints[0]?.x ?? 262, y: this.skywayPoints[0]?.y ?? 220, radius: 20, arrowDir: 'up' }];
+      case 'bumpers':
+        return this.bumpers.map((b) => ({ x: b.x, y: b.y, radius: b.radius + 4, arrowDir: 'down' as const }));
+      case 'center_pocket':
+        return [
+          { x: this.teslaVaultPos.x, y: this.teslaVaultPos.y, radius: 20, arrowDir: 'down' },
+          { x: this.teslaRoulette.x, y: this.teslaRoulette.y, radius: 20, arrowDir: 'down' },
+        ];
+      case 'armory_door':
+        return [{ x: this.voltMartGatePos.x, y: this.voltMartGatePos.y, radius: 20, arrowDir: 'left' }];
+      case 'capture_or_boss':
+        if (this.catchEncounter.active) {
+          return [{ x: this.catchEncounter.x, y: this.catchEncounter.y, radius: 26, arrowDir: 'down' }];
+        }
+        if (this.skywayBoss.active) {
+          return [{ x: this.skywayBoss.x, y: this.skywayBoss.y, radius: 26, arrowDir: 'down' }];
+        }
+        return [
+          { x: this.teslaVaultPos.x, y: this.teslaVaultPos.y, radius: 22, arrowDir: 'down' },
+          { x: this.skywayPoints[0]?.x ?? 262, y: this.skywayPoints[0]?.y ?? 220, radius: 20, arrowDir: 'up' },
+        ];
+    }
+  }
+
   // Per-table Save/Resume persistence
   saveRunState(tableId: TableSlotId = 'table3'): void {
     if (tableId !== 'table3' || !this.state.hasActiveRunToSave()) return;
@@ -5846,6 +5901,7 @@ export class Table3Engine {
       ballSaverRemainingMs: this.state.ballSaverRemainingMs,
       runConsumablePurchases: { ...this.state.runConsumablePurchases },
       cptMission: this.state.mission.serialize(),
+      fieldGear: this.state.serializeFieldGear(),
     };
     try {
       window.localStorage.setItem(ELECTRIC_SAVE_KEY, JSON.stringify(payload));
@@ -5869,6 +5925,9 @@ export class Table3Engine {
       this.state.multiplier = safeInt(saved.multiplier, 1, GAME_RULES.MAX_MULTIPLIER, 1);
       if (saved.cptMission) {
         this.state.mission.hydrate(saved.cptMission);
+      }
+      if (saved.fieldGear) {
+        this.state.hydrateFieldGear(saved.fieldGear);
       }
       this.state.ballColorIndex = safeInt(saved.ballColorIndex, 0, 3, 0);
       this.state.ballColorMultiplier = safeInt(saved.ballColorMultiplier, 1, GAME_RULES.MAX_MULTIPLIER, 1);

@@ -167,6 +167,16 @@ export class ToolsetRackStore {
     return gained;
   }
 
+  spendCredits(amount: number, tableId: TableSlotId = this.activeTableId): boolean {
+    if (!Number.isFinite(amount) || amount <= 0) return false;
+    const cost = Math.round(amount);
+    const data = this.tables[tableId];
+    if (!data || data.credits < cost) return false;
+    data.credits -= cost;
+    this.saveTable(tableId);
+    return true;
+  }
+
   isPerkAllowedOnTable(perkId: ToolsetPerkId, tableId: TableSlotId = this.activeTableId): boolean {
     return getPerksForTable(tableId).some((p) => p.id === perkId);
   }

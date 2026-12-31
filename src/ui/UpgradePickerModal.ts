@@ -2,6 +2,11 @@ import type { RetroAudio } from '../audio/RetroAudio';
 import type { UpgradeCandidate } from '../game/UpgradeSystem';
 import type { GameState } from '../game/GameState';
 import { haptics } from '../input/HapticsManager';
+import {
+  getSpecimenAtlasDataUrl,
+  onSpecimenAtlasReady,
+  preloadSpecimenAtlas,
+} from '../render/SpecimenAtlasRenderer';
 
 export class UpgradePickerModal {
   private readonly root: HTMLElement;
@@ -10,6 +15,11 @@ export class UpgradePickerModal {
   private isOpen = false;
   private pausedBySelf = false;
   private onCancelHandler: (() => void) | null = null;
+  private unsubAtlas: (() => void) | null = null;
+  private lastCandidates: readonly UpgradeCandidate[] = [];
+  private lastOnSelect: ((chosen: UpgradeCandidate) => void) | null = null;
+  private lastOnCancel: (() => void) | null = null;
+  private lastCancelLabel = 'SKIP (+2,000 PTS)';
 
   private onKeyDown = (e: KeyboardEvent): void => {
     if (!this.isOpen) return;
@@ -45,7 +55,28 @@ export class UpgradePickerModal {
     }
     this.isOpen = true;
     this.onCancelHandler = onCancel;
+    this.lastCandidates = candidates;
+    this.lastOnSelect = onSelect;
+    this.lastOnCancel = onCancel;
+    this.lastCancelLabel = cancelLabel;
+    const firstTable = candidates[0]?.tableId;
+    if (firstTable) preloadSpecimenAtlas(firstTable);
+    this.unsubAtlas = onSpecimenAtlasReady(() => {
+      if (this.isOpen && this.lastOnSelect && this.lastOnCancel) {
+        this.renderPicker(this.lastCandidates, this.lastOnSelect, this.lastOnCancel, this.lastCancelLabel);
+      }
+    });
     window.addEventListener('keydown', this.onKeyDown);
+    this.renderPicker(candidates, onSelect, onCancel, cancelLabel);
+    this.root.classList.remove('hidden');
+  }
+
+  private renderPicker(
+    candidates: readonly UpgradeCandidate[],
+    onSelect: (chosen: UpgradeCandidate) => void,
+    onCancel: () => void,
+    cancelLabel: string,
+  ): void {
     this.root.replaceChildren();
 
     const backdrop = document.createElement('div');
@@ -80,12 +111,33 @@ export class UpgradePickerModal {
       btn.className = 'upgrade-picker-item';
       const names = document.createElement('span');
       names.className = 'upgrade-picker-names';
+      const fromUrl = getSpecimenAtlasDataUrl(c.tableId, c.fromId, { isVariant: c.isVariant });
+      const toUrl = getSpecimenAtlasDataUrl(c.tableId, c.toId, {
+        silhouette: c.isNewUpgrade,
+        silhouetteColor: '#2a3548',
+        isVariant: c.isVariant,
+      });
+      if (fromUrl) {
+        const fromImg = document.createElement('img');
+        fromImg.className = 'upgrade-picker-sprite';
+        fromImg.src = fromUrl;
+        fromImg.alt = c.fromName;
+        names.appendChild(fromImg);
+      }
       const prefix = document.createTextNode(`${c.isVariant ? '★ ' : ''}${c.fromName}`);
       const arrow = document.createElement('span');
       arrow.className = 'upgrade-picker-arrow';
       arrow.textContent = '→';
+      names.append(prefix, arrow);
+      if (toUrl) {
+        const toImg = document.createElement('img');
+        toImg.className = 'upgrade-picker-sprite';
+        toImg.src = toUrl;
+        toImg.alt = c.toName;
+        names.appendChild(toImg);
+      }
       const suffix = document.createTextNode(c.toName);
-      names.append(prefix, arrow, suffix);
+      names.appendChild(suffix);
 
       const emblem = document.createElement('span');
       if (c.isNewUpgrade) {
@@ -123,13 +175,14 @@ export class UpgradePickerModal {
 
     backdrop.appendChild(card);
     this.root.appendChild(backdrop);
-    this.root.classList.remove('hidden');
   }
 
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
     this.onCancelHandler = null;
+    this.unsubAtlas?.();
+    this.unsubAtlas = null;
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.classList.add('hidden');
     this.root.replaceChildren();

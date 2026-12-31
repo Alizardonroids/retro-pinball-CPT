@@ -1,7 +1,11 @@
 import type { RetroAudio } from '../audio/RetroAudio';
 import {
+  getConsumablesForTable,
+  getFieldConsumableSpec,
   getPerksForTable,
   MAX_EQUIPPED_PERKS,
+  MAX_POCKET_CONSUMABLES,
+  type FieldConsumableSpec,
   type ToolsetPerkSpec,
 } from '../config/cptConfig';
 import { TABLE_CATALOG, type TableSlotId } from '../config/tables';
@@ -27,6 +31,7 @@ export class ItemShopModal {
 
   private isOpen = false;
   private allowPurchase = true;
+  private activeTab: 'equippables' | 'consumables' = 'equippables';
   private standaloneTableId: TableSlotId | null = null;
   private standaloneOnClose: (() => void) | null = null;
   private selectedIndex = 0;
@@ -113,6 +118,7 @@ export class ItemShopModal {
     this.standaloneTableId = null;
     this.standaloneOnClose = null;
     this.allowPurchase = true;
+    this.activeTab = 'equippables';
     if (!this.isOpen) {
       window.addEventListener('keydown', this.onKeyDown);
     }
@@ -120,7 +126,7 @@ export class ItemShopModal {
     this.selectedIndex = 0;
     this.feedback = {
       headline: 'TABLE ARMORY',
-      detail: `Buy perks with CR & lock up to ${MAX_EQUIPPED_PERKS} active mods.`,
+      detail: `Pelican Case mods & Table-Unique Field Consumables.`,
       tone: 'ok',
     };
     this.root.classList.remove('hidden');
@@ -135,6 +141,7 @@ export class ItemShopModal {
     this.standaloneTableId = tableId;
     this.standaloneOnClose = onClose ?? null;
     this.allowPurchase = false;
+    this.activeTab = 'equippables';
     if (!this.isOpen) {
       window.addEventListener('keydown', this.onKeyDown);
     }
@@ -261,6 +268,39 @@ export class ItemShopModal {
     this.render();
   }
 
+  private handleConsumableAction(spec: FieldConsumableSpec): void {
+    haptics.triggerGesture('light');
+    if (!this.allowPurchase) {
+      this.audio.playMenuTick?.();
+      this.feedback = {
+        headline: 'ARMORY REQUIRED',
+        detail: `Visit the on-table Armory to acquire ${spec.name}.`,
+        tone: 'warn',
+      };
+      this.render();
+      return;
+    }
+    const res = this.state.purchaseFieldConsumable(spec.id);
+    if (!res.ok) {
+      this.audio.playMenuTick?.();
+      this.feedback = {
+        headline: res.reason ?? 'UNAVAILABLE',
+        detail: spec.description,
+        tone: 'warn',
+      };
+      this.render();
+      return;
+    }
+    this.audio.playItemShopBuy();
+    this.engine.syncHardwareMods();
+    this.feedback = {
+      headline: `${spec.trigger === 'pocket' ? 'STOWED' : 'ACTIVE'}: ${spec.name}`,
+      detail: res.detail ?? spec.shortEffect,
+      tone: 'ok',
+    };
+    this.render();
+  }
+
   private render(): void {
     if (!this.isOpen) return;
     const tid = this.getTargetTableId();
@@ -269,6 +309,8 @@ export class ItemShopModal {
     const perks = this.getOrderedPerks(tid);
     const equipped = store.getEquippedPerks(tid);
     const balance = store.getBalanceForTable(tid);
+    const showTabs = this.allowPurchase;
+    const showingConsumables = showTabs && this.activeTab === 'consumables';
 
     this.root.replaceChildren();
 
@@ -286,12 +328,12 @@ export class ItemShopModal {
     const title = document.createElement('div');
     title.className = 'mart-title';
     title.textContent = this.allowPurchase
-      ? '⚙ ARMORY · PELICAN CASE'
+      ? '⚙ ARMORY'
       : '⚙ PELICAN CASE TOOLSET';
     const sub = document.createElement('div');
     sub.className = 'toolset-subtitle';
     sub.textContent = this.allowPurchase
-      ? `${tableSpec.title} · BUY & EQUIP`
+      ? `${tableSpec.title} · CASE & CONSUMABLES`
       : `${tableSpec.title} · EQUIP OWNED ONLY`;
     titleWrap.append(title, sub);
 
@@ -301,21 +343,74 @@ export class ItemShopModal {
     header.append(titleWrap, balPill);
     card.appendChild(header);
 
-    // 4-Slot Active Loadout Bar
+    // Two-tab switcher in On-Table Armory mode
+    if (showTabs) {
+      const tabs = document.createElement('div');
+      tabs.className = 'armory-tabs';
+      const eqTab = document.createElement('button');
+      eqTab.type = 'button';
+      eqTab.className = `armory-tab${!showingConsumables ? ' active' : ''}`;
+      eqTab.textContent = `PELICAN CASE (${equipped.length}/${MAX_EQUIPPED_PERKS})`;
+      eqTab.addEventListener('click', () => {
+        if (this.activeTab === 'equippables') return;
+        this.activeTab = 'equippables';
+        this.selectedIndex = 0;
+        this.feedback = null;
+        this.audio.playMenuTick?.();
+        this.render();
+      });
+
+      const conTab = document.createElement('button');
+      conTab.type = 'button';
+      conTab.className = `armory-tab${showingConsumables ? ' active' : ''}`;
+      conTab.textContent = `CONSUMABLES (${this.state.pocketConsumables.length}/${MAX_POCKET_CONSUMABLES})`;
+      conTab.addEventListener('click', () => {
+        if (this.activeTab === 'consumables') return;
+        this.activeTab = 'consumables';
+        this.selectedIndex = 0;
+        this.feedback = null;
+        this.audio.playMenuTick?.();
+        this.render();
+      });
+
+      tabs.append(eqTab, conTab);
+      card.appendChild(tabs);
+    }
+
+    // Active Slot Bar (Pelican Case) OR Field Pocket Bar (Consumables)
     const slotBar = document.createElement('div');
     slotBar.className = 'toolset-slot-bar';
     const slotLbl = document.createElement('span');
     slotLbl.className = 'toolset-slot-lbl';
-    slotLbl.textContent = `ACTIVE SLOTS ${equipped.length}/${MAX_EQUIPPED_PERKS}`;
     const slotChips = document.createElement('div');
     slotChips.className = 'toolset-slot-chips';
-    for (let i = 0; i < MAX_EQUIPPED_PERKS; i++) {
-      const id = equipped[i];
-      const spec = id ? perks.find((p) => p.id === id) : undefined;
-      const chip = document.createElement('span');
-      chip.className = `toolset-slot-chip${spec ? ' filled' : ''}`;
-      chip.textContent = spec ? spec.shortTag : 'EMPTY';
-      slotChips.appendChild(chip);
+
+    if (showingConsumables) {
+      slotLbl.textContent = `FIELD POCKET ${this.state.pocketConsumables.length}/${MAX_POCKET_CONSUMABLES}`;
+      for (let i = 0; i < MAX_POCKET_CONSUMABLES; i++) {
+        const cid = this.state.pocketConsumables[i];
+        const cspec = cid ? getFieldConsumableSpec(cid) : undefined;
+        const chip = document.createElement('span');
+        chip.className = `toolset-slot-chip${cspec ? ' filled' : ''}`;
+        chip.textContent = cspec ? `[C] ${cspec.hudTag}` : 'EMPTY';
+        slotChips.appendChild(chip);
+      }
+      if (this.state.roeWaiverCharges > 0) {
+        const wChip = document.createElement('span');
+        wChip.className = 'toolset-slot-chip filled waiver';
+        wChip.textContent = `ROE×${this.state.roeWaiverCharges}`;
+        slotChips.appendChild(wChip);
+      }
+    } else {
+      slotLbl.textContent = `ACTIVE SLOTS ${equipped.length}/${MAX_EQUIPPED_PERKS}`;
+      for (let i = 0; i < MAX_EQUIPPED_PERKS; i++) {
+        const id = equipped[i];
+        const spec = id ? perks.find((p) => p.id === id) : undefined;
+        const chip = document.createElement('span');
+        chip.className = `toolset-slot-chip${spec ? ' filled' : ''}`;
+        chip.textContent = spec ? spec.shortTag : 'EMPTY';
+        slotChips.appendChild(chip);
+      }
     }
     slotBar.append(slotLbl, slotChips);
     card.appendChild(slotBar);
@@ -332,62 +427,116 @@ export class ItemShopModal {
       card.appendChild(fb);
     }
 
-    // Perk List
     const list = document.createElement('div');
     list.className = 'toolset-list';
-    perks.forEach((spec, idx) => {
-      const unlocked = store.isUnlocked(spec.id, tid);
-      const isEq = store.isEquipped(spec.id, tid);
-      const canAfford = balance >= spec.cost;
-      const armoryLocked = !unlocked && !this.allowPurchase;
 
-      const row = document.createElement('div');
-      row.className = `toolset-row${idx === this.selectedIndex ? ' selected' : ''}${isEq ? ' equipped' : ''}${armoryLocked ? ' armory-locked' : ''}`;
-      row.addEventListener('click', () => {
-        this.selectedIndex = idx;
-        this.handlePerkAction(spec);
+    if (showingConsumables) {
+      const items = getConsumablesForTable(tid);
+      const uniqueItems = items.filter((c) => c.scope !== 'shared');
+      const sharedItems = items.filter((c) => c.scope === 'shared');
+
+      const renderConsumableSection = (labelText: string, group: FieldConsumableSpec[], isUnique: boolean) => {
+        if (group.length === 0) return;
+        const hdr = document.createElement('div');
+        hdr.className = `consumable-sec-hdr${isUnique ? ' unique' : ''}`;
+        hdr.textContent = labelText;
+        list.appendChild(hdr);
+
+        for (const spec of group) {
+          const canAfford = balance >= spec.cost;
+          const pocketFull =
+            spec.trigger === 'pocket' && this.state.pocketConsumables.length >= MAX_POCKET_CONSUMABLES;
+          const row = document.createElement('div');
+          row.className = `toolset-row consumable-row${isUnique ? ' unique' : ''}`;
+          row.addEventListener('click', () => this.handleConsumableAction(spec));
+
+          const left = document.createElement('div');
+          left.className = 'toolset-row-info';
+          const top = document.createElement('div');
+          top.className = 'toolset-row-top';
+          const name = document.createElement('span');
+          name.className = 'toolset-row-name';
+          name.textContent = `${spec.icon} ${spec.name}`;
+          const tag = document.createElement('span');
+          tag.className = `toolset-cat ${spec.trigger === 'pocket' ? 'cat-pocket' : 'cat-instant'}`;
+          tag.textContent = spec.trigger === 'pocket' ? 'POCKET [C]' : 'INSTANT';
+          top.append(name, tag);
+          const desc = document.createElement('div');
+          desc.className = 'toolset-row-desc';
+          desc.textContent = `${spec.shortEffect} · ${spec.description}`;
+          left.append(top, desc);
+
+          const buyBtn = document.createElement('button');
+          buyBtn.type = 'button';
+          buyBtn.className = `toolset-act-btn buy${canAfford && !pocketFull ? '' : ' disabled'}`;
+          buyBtn.textContent = pocketFull ? 'FULL' : formatCredits(spec.cost);
+          buyBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.handleConsumableAction(spec);
+          });
+
+          row.append(left, buyBtn);
+          list.appendChild(row);
+        }
+      };
+
+      renderConsumableSection(`★ ${tableSpec.title} UNIQUE GEAR`, uniqueItems, true);
+      renderConsumableSection('SHARED FIELD CONSUMABLES', sharedItems, false);
+    } else {
+      perks.forEach((spec, idx) => {
+        const unlocked = store.isUnlocked(spec.id, tid);
+        const isEq = store.isEquipped(spec.id, tid);
+        const canAfford = balance >= spec.cost;
+        const armoryLocked = !unlocked && !this.allowPurchase;
+
+        const row = document.createElement('div');
+        row.className = `toolset-row${idx === this.selectedIndex ? ' selected' : ''}${isEq ? ' equipped' : ''}${armoryLocked ? ' armory-locked' : ''}`;
+        row.addEventListener('click', () => {
+          this.selectedIndex = idx;
+          this.handlePerkAction(spec);
+        });
+
+        const left = document.createElement('div');
+        left.className = 'toolset-row-info';
+        const top = document.createElement('div');
+        top.className = 'toolset-row-top';
+        const name = document.createElement('span');
+        name.className = 'toolset-row-name';
+        name.textContent = spec.name;
+        const cat = document.createElement('span');
+        cat.className = `toolset-cat cat-${spec.category.toLowerCase()}`;
+        cat.textContent = spec.category;
+        top.append(name, cat);
+        const desc = document.createElement('div');
+        desc.className = 'toolset-row-desc';
+        desc.textContent = spec.description;
+        left.append(top, desc);
+
+        const actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        if (armoryLocked) {
+          actionBtn.className = 'toolset-act-btn armory-only';
+          actionBtn.textContent = `ARMORY · ${formatCredits(spec.cost)}`;
+        } else if (!unlocked) {
+          actionBtn.className = `toolset-act-btn buy${canAfford ? '' : ' disabled'}`;
+          actionBtn.textContent = formatCredits(spec.cost);
+        } else if (isEq) {
+          actionBtn.className = 'toolset-act-btn locked';
+          actionBtn.textContent = 'LOCKED ✓';
+        } else {
+          actionBtn.className = 'toolset-act-btn equip';
+          actionBtn.textContent = 'EQUIP';
+        }
+        actionBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.selectedIndex = idx;
+          this.handlePerkAction(spec);
+        });
+
+        row.append(left, actionBtn);
+        list.appendChild(row);
       });
-
-      const left = document.createElement('div');
-      left.className = 'toolset-row-info';
-      const top = document.createElement('div');
-      top.className = 'toolset-row-top';
-      const name = document.createElement('span');
-      name.className = 'toolset-row-name';
-      name.textContent = spec.name;
-      const cat = document.createElement('span');
-      cat.className = `toolset-cat cat-${spec.category.toLowerCase()}`;
-      cat.textContent = spec.category;
-      top.append(name, cat);
-      const desc = document.createElement('div');
-      desc.className = 'toolset-row-desc';
-      desc.textContent = spec.description;
-      left.append(top, desc);
-
-      const actionBtn = document.createElement('button');
-      actionBtn.type = 'button';
-      if (armoryLocked) {
-        actionBtn.className = 'toolset-act-btn armory-only';
-        actionBtn.textContent = `ARMORY · ${formatCredits(spec.cost)}`;
-      } else if (!unlocked) {
-        actionBtn.className = `toolset-act-btn buy${canAfford ? '' : ' disabled'}`;
-        actionBtn.textContent = formatCredits(spec.cost);
-      } else if (isEq) {
-        actionBtn.className = 'toolset-act-btn locked';
-        actionBtn.textContent = 'LOCKED ✓';
-      } else {
-        actionBtn.className = 'toolset-act-btn equip';
-        actionBtn.textContent = 'EQUIP';
-      }
-      actionBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.selectedIndex = idx;
-        this.handlePerkAction(spec);
-      });
-
-      row.append(left, actionBtn);
-      list.appendChild(row);
-    });
+    }
     card.appendChild(list);
 
     // Footer

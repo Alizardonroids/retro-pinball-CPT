@@ -146,12 +146,12 @@ export default defineConfig({
             norm.includes('/src/config/') ||
             norm.includes('/src/game/storageSanitizers.ts') ||
             norm.includes('/src/game/BallRoll.ts') ||
-            norm.includes('/src/game/UpgradeSystem.ts') ||
             norm.includes('/src/game/CatchPatrol.ts') ||
             norm.includes('/src/game/Camera.ts') ||
             norm.includes('/src/game/BossArenaConfig.ts') ||
             norm.includes('/src/input/HapticsManager.ts') ||
             norm.includes('/src/render/PixelFont.ts') ||
+            norm.includes('/src/render/MissionBeaconRenderer.ts') ||
             norm.includes('/src/render/BallRenderer.ts') ||
             norm.includes('/src/render/CrewSyncBallSprites.ts') ||
             norm.includes('/src/render/FlipperRenderer.ts') ||
@@ -169,6 +169,7 @@ export default defineConfig({
           if (
             norm.includes('CompendiumData.ts') ||
             norm.includes('/src/game/CompendiumStore.ts') ||
+            norm.includes('/src/game/UpgradeSystem.ts') ||
             norm.includes('/src/render/SpecimenSpriteRenderer.ts') ||
             norm.includes('/src/render/SpecimenAtlasRenderer.ts')
           ) {

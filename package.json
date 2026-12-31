@@ -1,11 +1,14 @@
 {
   "name": "retro-pinball-baseline",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "sync-changelog": "node scripts/sync-changelog.mjs",
+    "changelog:check": "node scripts/sync-changelog.mjs --check-git-drift",
+    "changelog:draft": "node scripts/sync-changelog.mjs --draft-unreleased",
+    "hooks:install": "git config core.hooksPath .githooks",
     "generate-placeholders": "node scripts/generate-placeholders.mjs",
     "build": "node scripts/sync-changelog.mjs && tsc --noEmit && vite build",
     "test": "vitest run",

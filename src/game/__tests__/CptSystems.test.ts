@@ -1,13 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { APP_VERSION } from '../../config/constants';
 import {
+  ACTIVE_CPT_TABLES,
   buildMissionQueue,
   CREW_ROLE_LABELS,
   CREW_SYNC_STAGES,
+  FIELD_CONSUMABLE_CATALOG,
+  getConsumablesForTable,
+  getPerkSpec,
   getPerksForTable,
   isRoeEnforcedTable,
   MAX_EQUIPPED_PERKS,
+  MAX_EXTRA_BALLS_PURCHASED,
+  MAX_POCKET_CONSUMABLES,
   OT_ICS_SITES,
+  TABLE_FEATURE_LABELS,
 } from '../../config/cptConfig';
 import { MITRE_TTP_CATALOG } from '../../config/mitreCatalog';
 import { RELEASE_NOTES } from '../../config/releaseNotes';
@@ -21,6 +28,7 @@ import { TABLE1_SPECIMEN_ROSTER } from '../Table1CompendiumData';
 import { TABLE2_SPECIMEN_ROSTER } from '../Table2CompendiumData';
 import { TABLE3_SPECIMEN_ROSTER } from '../Table3CompendiumData';
 import { TABLE5_SPECIMEN_ROSTER } from '../Table5CompendiumData';
+import { UPGRADE_CHAINS } from '../UpgradeSystem';
 
 function createMemoryLocalStorage() {
   const store = new Map<string, string>();
@@ -226,12 +234,15 @@ describe('CPT Retro Pinball systems', () => {
     state.resetGame();
     state.phase = 'PLAYING';
 
-    // Drive through all 16 objectives using primary shots + reach Performing Crew Sync
+    // Drive through all 16 objectives using exact required matching hits + reach Performing Crew Sync
     state.mission.recordCrewSyncStage(3);
     for (let i = 0; i < 16; i++) {
       const obj = state.mission.getCurrentObjective();
       if (!obj) break;
-      state.reportMissionEvent(obj.primaryTarget, 180, 300);
+      for (let h = 0; h < obj.requiredHits; h++) {
+        state.reportMissionEvent(obj.primaryTarget, 180, 300);
+        if (state.mission.getCurrentObjective()?.id !== obj.id) break;
+      }
     }
 
     expect(state.mission.getState().phase).toBe('COMPLETE');
@@ -253,7 +264,10 @@ describe('CPT Retro Pinball systems', () => {
     for (let i = 0; i < 12; i++) {
       const obj = state.mission.getCurrentObjective();
       expect(obj).not.toBeNull();
-      state.reportMissionEvent(obj!.primaryTarget, 180, 300);
+      for (let h = 0; h < obj!.requiredHits; h++) {
+        state.reportMissionEvent(obj!.primaryTarget, 180, 300);
+        if (state.mission.getCurrentObjective()?.id !== obj!.id) break;
+      }
     }
     expect(state.mission.getState().phase).toBe('POST_MISSION');
     const firstPost = state.mission.getCurrentObjective()!;
@@ -329,16 +343,133 @@ describe('CPT Retro Pinball systems', () => {
     }
   });
 
-  it('syncs v1.4.0 release notes chronologically with APP_VERSION', () => {
-    expect(APP_VERSION).toBe('1.4.0');
-    expect(RELEASE_NOTES[0]?.version).toBe('1.4.0');
+  it('syncs v1.6.0 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
+    expect(APP_VERSION).toBe('1.6.0');
+    expect(RELEASE_NOTES[0]?.version).toBe('1.6.0');
     expect(RELEASE_NOTES.map((r) => r.version)).toEqual([
+      '1.6.0',
+      '1.5.0',
       '1.4.0',
       '1.3.0',
       '1.2.0',
       '1.1.0',
       '1.0.0',
     ]);
+  });
+
+  it('uses real specimen names across all active Evo chains (zero SPECIMEN placeholders)', () => {
+    for (const tid of ACTIVE_CPT_TABLES) {
+      const links = UPGRADE_CHAINS[tid];
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        expect(link.fromName.startsWith('SPECIMEN ')).toBe(false);
+        expect(link.toName.startsWith('SPECIMEN ')).toBe(false);
+      }
+    }
+  });
+
+  it('provides 16 field consumables (3 unique + 4 shared per active table), pocket caps, ROE waivers, and save persistence', () => {
+    expect(FIELD_CONSUMABLE_CATALOG).toHaveLength(16);
+    expect(getPerkSpec('disk_imaging')?.name).toBe('WRITE-BLOCKER RIG');
+
+    for (const tid of ACTIVE_CPT_TABLES) {
+      const list = getConsumablesForTable(tid);
+      expect(list).toHaveLength(7);
+      expect(list.slice(0, 3).every((c) => c.scope === tid)).toBe(true);
+      expect(list.slice(3).every((c) => c.scope === 'shared')).toBe(true);
+    }
+
+    const state = new GameState();
+    state.setActiveTable('table2');
+    state.resetGame();
+    state.phase = 'PLAYING';
+
+    // Insufficient credits rejected
+    expect(state.purchaseFieldConsumable('pt_cli_macro').ok).toBe(false);
+    expect(state.toolsetStore.spendCredits(100, 'table2')).toBe(false);
+
+    state.shopStore.addCredits(5_000, true);
+    expect(state.toolsetStore.spendCredits(100, 'table2')).toBe(true);
+    expect(state.toolsetStore.getBalanceForTable('table2')).toBe(4_900);
+
+    // Pocket capacity capped at 2/2
+    expect(state.purchaseFieldConsumable('pt_cli_macro').ok).toBe(true);
+    expect(state.purchaseFieldConsumable('pt_exploit_payload').ok).toBe(true);
+    expect(state.purchaseFieldConsumable('pt_cli_macro').reason).toContain('POCKET FULL');
+    expect(state.pocketConsumables).toHaveLength(MAX_POCKET_CONSUMABLES);
+
+    // Extra ball cap 2/2
+    expect(state.purchaseFieldConsumable('extra_ball_req').ok).toBe(true);
+    expect(state.purchaseFieldConsumable('extra_ball_req').ok).toBe(true);
+    expect(state.purchaseFieldConsumable('extra_ball_req').ok).toBe(false);
+    expect(state.extraBallsPurchasedThisRun).toBe(MAX_EXTRA_BALLS_PURCHASED);
+
+    // ROE Waiver absorbs tilt without locking out
+    expect(state.purchaseFieldConsumable('pt_roe_waiver').ok).toBe(true);
+    expect(state.roeWaiverCharges).toBe(1);
+    let tilted = false;
+    for (let i = 0; i < 4; i++) {
+      if (state.registerNudge()) tilted = true;
+    }
+    expect(tilted).toBe(false);
+    expect(state.isTilted).toBe(false);
+    expect(state.roeWaiverCharges).toBe(0);
+
+    // Deploying pocket items advances active objective & boosts boss damage
+    const beforeHits = state.mission.getState().objectiveProgress;
+    const d1 = state.deployPocketConsumable(0);
+    expect(d1.ok).toBe(true);
+    expect(d1.spec?.id).toBe('pt_cli_macro');
+    expect(state.mission.getState().objectiveProgress).toBeGreaterThanOrEqual(beforeHits);
+    const d2 = state.deployPocketConsumable(0);
+    expect(d2.ok).toBe(true);
+    expect(state.tempBossBonusDamage).toBe(2);
+
+    // Field gear serializes & hydrates cleanly
+    state.pocketConsumables = ['pt_cli_macro'];
+    state.roeWaiverCharges = 2;
+    const snap = state.serializeFieldGear();
+    const state2 = new GameState();
+    state2.setActiveTable('table2');
+    state2.resetGame();
+    state2.hydrateFieldGear(snap);
+    expect(state2.pocketConsumables).toEqual(['pt_cli_macro']);
+    expect(state2.roeWaiverCharges).toBe(2);
+    expect(state2.tempBossBonusDamage).toBe(2);
+  });
+
+  it('enforces strict feature-specific mission hits and valid TABLE_FEATURE_LABELS on every active table', () => {
+    for (const tid of ACTIVE_CPT_TABLES) {
+      const queue = buildMissionQueue(tid, 'power_plant');
+      for (const step of queue) {
+        expect(TABLE_FEATURE_LABELS[tid][step.primaryTarget]).toBeTruthy();
+        expect(step.actionInstruction.length).toBeGreaterThan(0);
+      }
+    }
+
+    const state = new GameState();
+    state.setActiveTable('table1');
+    state.resetGame();
+    state.phase = 'PLAYING';
+    const first = state.mission.getCurrentObjective()!;
+    expect(first.primaryTarget).toBe('drop_targets');
+
+    // Off-target hit MUST be rejected (zero fallback progress!)
+    const miss = state.mission.recordPinballEvent('bumpers');
+    expect(miss.progressed).toBe(false);
+    expect(miss.isPrimaryMatch).toBe(false);
+    expect(state.mission.getState().objectiveProgress).toBe(0);
+
+    // Exact matching hit advances step cleanly
+    const hit = state.mission.recordPinballEvent('drop_targets');
+    expect(hit.progressed).toBe(true);
+    expect(hit.isPrimaryMatch).toBe(true);
+    expect(hit.progress).toBe(1);
+
+    // Consumable advances & completes step
+    const cons = state.mission.advanceActiveObjectiveByConsumable(1, 'IOC');
+    expect(cons.stepCompleted).toBe(true);
+    expect(state.mission.getCurrentObjective()?.id).not.toBe(first.id);
   });
 
   it('aggregates Threat Intel capture compendium stats across all 4 active tables (111)', () => {

@@ -6,6 +6,11 @@ import { TABLE2_SPECIMEN_ROSTER } from '../game/Table2CompendiumData';
 import { TABLE3_SPECIMEN_ROSTER } from '../game/Table3CompendiumData';
 import { TABLE5_SPECIMEN_ROSTER } from '../game/Table5CompendiumData';
 import type { CompendiumEntryState, SpecimenRarity } from '../game/types';
+import {
+  getSpecimenAtlasDataUrl,
+  onSpecimenAtlasReady,
+  preloadSpecimenAtlas,
+} from '../render/SpecimenAtlasRenderer';
 
 type ThreatIntelTableId = 'table1' | 'table2' | 'table3' | 'table5';
 
@@ -111,6 +116,7 @@ export class AchievementsModal {
   private isOpen = false;
   private activeTableTab: ThreatIntelTableId = 'table1';
   private onCloseCb: (() => void) | null = null;
+  private unsubAtlas: (() => void) | null = null;
 
   constructor(root: HTMLElement, state: GameState, audio: RetroAudio) {
     this.root = root;
@@ -135,7 +141,11 @@ export class AchievementsModal {
     }
     if (!this.isOpen) {
       window.addEventListener('keydown', this.onKeyDown);
+      this.unsubAtlas = onSpecimenAtlasReady(() => {
+        if (this.isOpen) this.render();
+      });
     }
+    preloadSpecimenAtlas(this.activeTableTab);
     this.isOpen = true;
     this.root.classList.remove('hidden');
     this.render();
@@ -144,6 +154,8 @@ export class AchievementsModal {
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.unsubAtlas?.();
+    this.unsubAtlas = null;
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.classList.add('hidden');
     this.root.replaceChildren();
@@ -233,6 +245,7 @@ export class AchievementsModal {
       btn.addEventListener('click', () => {
         if (this.activeTableTab === tab.id) return;
         this.activeTableTab = tab.id;
+        preloadSpecimenAtlas(tab.id);
         this.audio.playMenuTick?.();
         this.render();
       });
@@ -251,9 +264,24 @@ export class AchievementsModal {
       const row = document.createElement('div');
       row.className = `ach-item t-intel-row${entry.caught ? ' unlocked' : entry.seen ? ' seen' : ''}`;
 
-      const badge = document.createElement('div');
+      const spriteBox = document.createElement('div');
+      spriteBox.className = `t-intel-sprite-box${entry.caught ? ' caught' : entry.seen ? ' seen' : ''}`;
+      const spriteUrl = getSpecimenAtlasDataUrl(this.activeTableTab, spec.id, {
+        silhouette: !identified,
+        silhouetteColor: '#2a3548',
+        isVariant: entry.variantCaught,
+      });
+      if (spriteUrl) {
+        const img = document.createElement('img');
+        img.className = 't-intel-sprite-img';
+        img.src = spriteUrl;
+        img.alt = identified ? spec.name : 'Unknown threat';
+        spriteBox.appendChild(img);
+      }
+      const badge = document.createElement('span');
       badge.className = `t-intel-num${entry.caught ? ' caught' : entry.seen ? ' seen' : ''}`;
       badge.textContent = spec.entryNumber;
+      spriteBox.appendChild(badge);
 
       const body = document.createElement('div');
       body.className = 'ach-info';
@@ -294,7 +322,7 @@ export class AchievementsModal {
       }
 
       body.append(nameRow, descRow, metaRow);
-      row.append(badge, body);
+      row.append(spriteBox, body);
       list.appendChild(row);
     }
 

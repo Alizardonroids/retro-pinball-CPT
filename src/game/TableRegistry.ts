@@ -1,5 +1,7 @@
+import type { PinballTargetKind } from '../config/cptConfig';
 import type { ThemeId } from '../config/palette';
 import type { TableSlotId } from '../config/tables';
+import type { MissionFeatureAnchor } from '../render/MissionBeaconRenderer';
 import type { SavedRunPreview } from '../ui/TitleScreenModal';
 import type { BossArenaEngine } from './BossArenaEngine';
 import type { Camera, CameraTarget } from './Camera';
@@ -14,6 +16,7 @@ export interface PlayableTableEngine {
   syncHardwareMods(): void;
   step(fixedDtMs: number): void;
   getCameraTarget?(): CameraTarget;
+  getMissionFeatureAnchors?(kind: PinballTargetKind): MissionFeatureAnchor[];
   saveRunState(tableId?: TableSlotId): void;
   loadSavedRunState(tableId?: TableSlotId): boolean;
   getSavedRunSummary(tableId?: TableSlotId): SavedRunPreview | null;

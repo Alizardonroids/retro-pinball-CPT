@@ -5,6 +5,32 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.6.0",
+    "date": "2026-12-30",
+    "headline": "MITRE Specimen Atlas & Packer: Added zero-dependency…",
+    "badge": "NEW",
+    "highlights": [
+      "MITRE Specimen Atlas & Packer: Added zero-dependency scripts/pack-specimen-atlases.mjs with JPEG-safe chroma-keying/despill; generated and packed 23 crisp 16-bit SNES sprites into table1-compendium-atlas.png (896×640) with remaining 12 sheets ready to pack once image generation quota resets.",
+      "Threat Intel & Upgrade Sprites: Replaced all placeholder SPECIMEN X-XX evolution chain names across active tables with real malware/APT names, wired pixelated atlas sprites/silhouettes into Threat Intel and Upgrade Picker, and fixed the 3-arg drawSpecimenSprite overload for Tables 2/3 & Upgrade Mode.",
+      "Armory Overhaul (Equippables + Table-Unique Field Consumables): Split on-table Armory into Pelican Case (persistent equippables, renaming disk_imaging display label to WRITE-BLOCKER RIG) and Consumables (4 shared + 3 table-unique items per active table, including IOC Feed Pack, CLI Command Macro, Disk Cloning Rig, and Passive Network Tap) with run-scoped Field Pocket (0/2), bottom-left [C] HUD deploy pill, ROE Waiver tilt absorption, and save/load persistence.",
+      "Strict Feature-Specific Mission Tasking & Beacons: Removed universal off-target +1 mission fallback, wired reportMissionEvent across every interactive feature on Tables 1, 2, 3, and 5, tailored table-specific feature labels and hit counts, and added pulsing world-space MissionBeaconRenderer reticles, off-screen directional edge arrows, NEXT TASK banners, and highlighted HUD feature pills.",
+      "Changelog Git-Drift Guardrail: Added --check-git-drift and --draft-unreleased to scripts/sync-changelog.mjs, plus .githooks/pre-push and changelog:check / changelog:draft / hooks:install npm scripts."
+    ]
+  },
+  {
+    "version": "1.5.0",
+    "date": "2026-12-30",
+    "headline": "Overhauled the procedural soundtrack with VHS lo-fi synthwave and…",
+    "badge": "AUDIO",
+    "highlights": [
+      "Overhauled the procedural soundtrack with VHS lo-fi synthwave and electronica arrangements (ee59048).",
+      "Overhauled Threat Hunting table and APT29 arena with a 16-bit SOC pixel-art backdrop, apron foreground, and overlays (3e02ef6).",
+      "Overhauled Pentesting table into a 16-bit SNES Red-Team Exploit Foundry with hybrid overlays and FIN7 boss sheet (6301761).",
+      "Overhauled Incident Response table into a DFIR Containment & Forensics Lab with hybrid overlays and Lazarus boss sheet (c43979f).",
+      "Overhauled OT / ICS table into a 16-bit SNES SCADA control deck with hybrid overlays and Sandworm boss sheet (61d8800)."
+    ]
+  },
+  {
     "version": "1.4.0",
     "date": "2026-12-29",
     "headline": "Replaced Mart with Armory across all tables and bonus roulettes…",

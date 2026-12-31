@@ -3,11 +3,45 @@ import { GAME_RULES } from '../config/constants';
 import { PALETTE } from '../config/palette';
 import type { TableSlotId } from '../config/tables';
 import type { GameState } from './GameState';
-import type { Table2SpecimenId } from './Table2CompendiumData';
-import type { Table3SpecimenId } from './Table3CompendiumData';
+import { TABLE1_SPECIMEN_BY_ID } from './Table1CompendiumData';
+import { TABLE2_SPECIMEN_BY_ID, type Table2SpecimenId } from './Table2CompendiumData';
+import { TABLE3_SPECIMEN_BY_ID, type Table3SpecimenId } from './Table3CompendiumData';
 import type { Table4SpecimenId } from './Table4CompendiumData';
-import type { Table5SpecimenId } from './Table5CompendiumData';
+import { TABLE5_SPECIMEN_BY_ID, type Table5SpecimenId } from './Table5CompendiumData';
 import type { Table1SpecimenId, Vec2 } from './types';
+
+function makeLazyLink(
+  fromId: string,
+  toId: string,
+  lookup: () => Record<string, { readonly name: string }>,
+): UpgradeLink {
+  return {
+    fromId,
+    get fromName() {
+      return lookup()[fromId]?.name ?? fromId;
+    },
+    toId,
+    get toName() {
+      return lookup()[toId]?.name ?? toId;
+    },
+  };
+}
+
+function t1Link(fromId: Table1SpecimenId, toId: Table1SpecimenId): UpgradeLink {
+  return makeLazyLink(fromId, toId, () => TABLE1_SPECIMEN_BY_ID);
+}
+
+function t2Link(fromId: Table2SpecimenId, toId: Table2SpecimenId): UpgradeLink {
+  return makeLazyLink(fromId, toId, () => TABLE2_SPECIMEN_BY_ID);
+}
+
+function t3Link(fromId: Table3SpecimenId, toId: Table3SpecimenId): UpgradeLink {
+  return makeLazyLink(fromId, toId, () => TABLE3_SPECIMEN_BY_ID);
+}
+
+function t5Link(fromId: Table5SpecimenId, toId: Table5SpecimenId): UpgradeLink {
+  return makeLazyLink(fromId, toId, () => TABLE5_SPECIMEN_BY_ID);
+}
 
 export interface UpgradeLink {
   readonly fromId: string;
@@ -35,49 +69,49 @@ export type UpgradeModePhase = 'IDLE' | 'PICKING' | 'HUNTING' | 'MORPHING';
 
 export const UPGRADE_CHAINS: Record<TableSlotId, readonly UpgradeLink[]> = {
   table1: [
-    { fromId: 't1_01', fromName: 'SPECIMEN 1-01', toId: 't1_02', toName: 'SPECIMEN 1-02' },
-    { fromId: 't1_02', fromName: 'SPECIMEN 1-02', toId: 't1_03', toName: 'SPECIMEN 1-03' },
-    { fromId: 't1_04', fromName: 'SPECIMEN 1-04', toId: 't1_05', toName: 'SPECIMEN 1-05' },
-    { fromId: 't1_06', fromName: 'SPECIMEN 1-06', toId: 't1_07', toName: 'SPECIMEN 1-07' },
-    { fromId: 't1_07', fromName: 'SPECIMEN 1-07', toId: 't1_08', toName: 'SPECIMEN 1-08' },
-    { fromId: 't1_09', fromName: 'SPECIMEN 1-09', toId: 't1_10', toName: 'SPECIMEN 1-10' },
-    { fromId: 't1_11', fromName: 'SPECIMEN 1-11', toId: 't1_12', toName: 'SPECIMEN 1-12' },
-    { fromId: 't1_13', fromName: 'SPECIMEN 1-13', toId: 't1_14', toName: 'SPECIMEN 1-14' },
-    { fromId: 't1_15', fromName: 'SPECIMEN 1-15', toId: 't1_16', toName: 'SPECIMEN 1-16' },
-    { fromId: 't1_17', fromName: 'SPECIMEN 1-17', toId: 't1_18', toName: 'SPECIMEN 1-18' },
-    { fromId: 't1_19', fromName: 'SPECIMEN 1-19', toId: 't1_20', toName: 'SPECIMEN 1-20' },
-    { fromId: 't1_22', fromName: 'SPECIMEN 1-22', toId: 't1_23', toName: 'SPECIMEN 1-23' },
-    { fromId: 't1_24', fromName: 'SPECIMEN 1-24', toId: 't1_25', toName: 'SPECIMEN 1-25' },
-    { fromId: 't1_27', fromName: 'SPECIMEN 1-27', toId: 't1_28', toName: 'SPECIMEN 1-28' },
-    { fromId: 't1_30', fromName: 'SPECIMEN 1-30', toId: 't1_31', toName: 'SPECIMEN 1-31' },
+    t1Link('t1_01', 't1_02'),
+    t1Link('t1_02', 't1_03'),
+    t1Link('t1_04', 't1_05'),
+    t1Link('t1_06', 't1_07'),
+    t1Link('t1_07', 't1_08'),
+    t1Link('t1_09', 't1_10'),
+    t1Link('t1_11', 't1_12'),
+    t1Link('t1_13', 't1_14'),
+    t1Link('t1_15', 't1_16'),
+    t1Link('t1_17', 't1_18'),
+    t1Link('t1_19', 't1_20'),
+    t1Link('t1_22', 't1_23'),
+    t1Link('t1_24', 't1_25'),
+    t1Link('t1_27', 't1_28'),
+    t1Link('t1_30', 't1_31'),
   ],
   table2: [
-    { fromId: 't2_01', fromName: 'SPECIMEN 2-01', toId: 't2_02', toName: 'SPECIMEN 2-02' },
-    { fromId: 't2_02', fromName: 'SPECIMEN 2-02', toId: 't2_03', toName: 'SPECIMEN 2-03' },
-    { fromId: 't2_04', fromName: 'SPECIMEN 2-04', toId: 't2_05', toName: 'SPECIMEN 2-05' },
-    { fromId: 't2_06', fromName: 'SPECIMEN 2-06', toId: 't2_07', toName: 'SPECIMEN 2-07' },
-    { fromId: 't2_08', fromName: 'SPECIMEN 2-08', toId: 't2_09', toName: 'SPECIMEN 2-09' },
-    { fromId: 't2_11', fromName: 'SPECIMEN 2-11', toId: 't2_12', toName: 'SPECIMEN 2-12' },
-    { fromId: 't2_14', fromName: 'SPECIMEN 2-14', toId: 't2_15', toName: 'SPECIMEN 2-15' },
-    { fromId: 't2_15', fromName: 'SPECIMEN 2-15', toId: 't2_16', toName: 'SPECIMEN 2-16' },
-    { fromId: 't2_17', fromName: 'SPECIMEN 2-17', toId: 't2_18', toName: 'SPECIMEN 2-18' },
-    { fromId: 't2_19', fromName: 'SPECIMEN 2-19', toId: 't2_20', toName: 'SPECIMEN 2-20' },
-    { fromId: 't2_21', fromName: 'SPECIMEN 2-21', toId: 't2_10', toName: 'SPECIMEN 2-10' },
+    t2Link('t2_01', 't2_02'),
+    t2Link('t2_02', 't2_03'),
+    t2Link('t2_04', 't2_05'),
+    t2Link('t2_06', 't2_07'),
+    t2Link('t2_08', 't2_09'),
+    t2Link('t2_11', 't2_12'),
+    t2Link('t2_14', 't2_15'),
+    t2Link('t2_15', 't2_16'),
+    t2Link('t2_17', 't2_18'),
+    t2Link('t2_19', 't2_20'),
+    t2Link('t2_21', 't2_10'),
   ],
   table3: [
-    { fromId: 't3_13', fromName: 'SPECIMEN 3-13', toId: 't3_01', toName: 'SPECIMEN 3-01' },
-    { fromId: 't3_01', fromName: 'SPECIMEN 3-01', toId: 't3_02', toName: 'SPECIMEN 3-02' },
-    { fromId: 't3_03', fromName: 'SPECIMEN 3-03', toId: 't3_04', toName: 'SPECIMEN 3-04' },
-    { fromId: 't3_04', fromName: 'SPECIMEN 3-04', toId: 't3_23', toName: 'SPECIMEN 3-23' },
-    { fromId: 't3_05', fromName: 'SPECIMEN 3-05', toId: 't3_06', toName: 'SPECIMEN 3-06' },
-    { fromId: 't3_08', fromName: 'SPECIMEN 3-08', toId: 't3_09', toName: 'SPECIMEN 3-09' },
-    { fromId: 't3_11', fromName: 'SPECIMEN 3-11', toId: 't3_12', toName: 'SPECIMEN 3-12' },
-    { fromId: 't3_14', fromName: 'SPECIMEN 3-14', toId: 't3_15', toName: 'SPECIMEN 3-15' },
-    { fromId: 't3_15', fromName: 'SPECIMEN 3-15', toId: 't3_16', toName: 'SPECIMEN 3-16' },
-    { fromId: 't3_17', fromName: 'SPECIMEN 3-17', toId: 't3_07', toName: 'SPECIMEN 3-07' },
-    { fromId: 't3_07', fromName: 'SPECIMEN 3-07', toId: 't3_24', toName: 'SPECIMEN 3-24' },
-    { fromId: 't3_19', fromName: 'SPECIMEN 3-19', toId: 't3_20', toName: 'SPECIMEN 3-20' },
-    { fromId: 't3_20', fromName: 'SPECIMEN 3-20', toId: 't3_21', toName: 'SPECIMEN 3-21' },
+    t3Link('t3_13', 't3_01'),
+    t3Link('t3_01', 't3_02'),
+    t3Link('t3_03', 't3_04'),
+    t3Link('t3_04', 't3_23'),
+    t3Link('t3_05', 't3_06'),
+    t3Link('t3_08', 't3_09'),
+    t3Link('t3_11', 't3_12'),
+    t3Link('t3_14', 't3_15'),
+    t3Link('t3_15', 't3_16'),
+    t3Link('t3_17', 't3_07'),
+    t3Link('t3_07', 't3_24'),
+    t3Link('t3_19', 't3_20'),
+    t3Link('t3_20', 't3_21'),
   ],
   table4: [
     { fromId: 't4_01', fromName: 'SPECIMEN 4-01', toId: 't4_02', toName: 'SPECIMEN 4-02' },
@@ -96,21 +130,21 @@ export const UPGRADE_CHAINS: Record<TableSlotId, readonly UpgradeLink[]> = {
     { fromId: 't4_22', fromName: 'SPECIMEN 4-22', toId: 't4_23', toName: 'SPECIMEN 4-23' },
   ],
   table5: [
-    { fromId: 't5_01', fromName: 'SPECIMEN 5-01', toId: 't5_02', toName: 'SPECIMEN 5-02' },
-    { fromId: 't5_02', fromName: 'SPECIMEN 5-02', toId: 't5_29', toName: 'SPECIMEN 5-29' },
-    { fromId: 't5_03', fromName: 'SPECIMEN 5-03', toId: 't5_07', toName: 'SPECIMEN 5-07' },
-    { fromId: 't5_04', fromName: 'SPECIMEN 5-04', toId: 't5_08', toName: 'SPECIMEN 5-08' },
-    { fromId: 't5_05', fromName: 'SPECIMEN 5-05', toId: 't5_06', toName: 'SPECIMEN 5-06' },
-    { fromId: 't5_10', fromName: 'SPECIMEN 5-10', toId: 't5_30', toName: 'SPECIMEN 5-30' },
-    { fromId: 't5_12', fromName: 'SPECIMEN 5-12', toId: 't5_13', toName: 'SPECIMEN 5-13' },
-    { fromId: 't5_13', fromName: 'SPECIMEN 5-13', toId: 't5_14', toName: 'SPECIMEN 5-14' },
-    { fromId: 't5_15', fromName: 'SPECIMEN 5-15', toId: 't5_16', toName: 'SPECIMEN 5-16' },
-    { fromId: 't5_16', fromName: 'SPECIMEN 5-16', toId: 't5_17', toName: 'SPECIMEN 5-17' },
-    { fromId: 't5_20', fromName: 'SPECIMEN 5-20', toId: 't5_21', toName: 'SPECIMEN 5-21' },
-    { fromId: 't5_21', fromName: 'SPECIMEN 5-21', toId: 't5_22', toName: 'SPECIMEN 5-22' },
-    { fromId: 't5_23', fromName: 'SPECIMEN 5-23', toId: 't5_24', toName: 'SPECIMEN 5-24' },
-    { fromId: 't5_25', fromName: 'SPECIMEN 5-25', toId: 't5_26', toName: 'SPECIMEN 5-26' },
-    { fromId: 't5_27', fromName: 'SPECIMEN 5-27', toId: 't5_28', toName: 'SPECIMEN 5-28' },
+    t5Link('t5_01', 't5_02'),
+    t5Link('t5_02', 't5_29'),
+    t5Link('t5_03', 't5_07'),
+    t5Link('t5_04', 't5_08'),
+    t5Link('t5_05', 't5_06'),
+    t5Link('t5_10', 't5_30'),
+    t5Link('t5_12', 't5_13'),
+    t5Link('t5_13', 't5_14'),
+    t5Link('t5_15', 't5_16'),
+    t5Link('t5_16', 't5_17'),
+    t5Link('t5_20', 't5_21'),
+    t5Link('t5_21', 't5_22'),
+    t5Link('t5_23', 't5_24'),
+    t5Link('t5_25', 't5_26'),
+    t5Link('t5_27', 't5_28'),
   ],
 };
 

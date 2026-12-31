@@ -4,7 +4,9 @@ import {
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   FIXED_DT_MS,
+  HUD_HEIGHT,
   MAX_FRAME_DELTA_MS,
+  PLAYFIELD_VIEW_HEIGHT,
 } from './config/constants';
 import { syncDocumentTheme, type ThemeId } from './config/palette';
 import type { TableSlotId } from './config/tables';
@@ -21,6 +23,10 @@ import type { HudSettings } from './game/types';
 import { haptics } from './input/HapticsManager';
 import { InputManager, requiresIosMotionPermission } from './input/InputManager';
 import { HudRenderer } from './render/HudRenderer';
+import {
+  renderMissionBeaconsWorld,
+  renderMissionEdgeIndicator,
+} from './render/MissionBeaconRenderer';
 import { Table1Renderer } from './render/tables/Table1Renderer';
 import { BossArenaRenderer } from './render/BossArenaRenderer';
 import { UpgradeModeRenderer } from './render/UpgradeModeRenderer';
@@ -681,9 +687,44 @@ function bootstrap(): void {
       bossArenaRenderer.render(ctx, engine.bossArena, state);
     } else {
       getActiveBundle().render(ctx, state, camera);
+      const activeObj = state.mission.getCurrentObjective();
+      const showBeacon =
+        activeObj &&
+        !anyModalOpen &&
+        state.phase === 'PLAYING' &&
+        !evoMode.isActive();
+      const beaconAnchors = showBeacon
+        ? (activeEngine.getMissionFeatureAnchors?.(activeObj.primaryTarget) ?? [])
+        : [];
+      if (activeObj && beaconAnchors.length > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, HUD_HEIGHT, CANVAS_WIDTH, PLAYFIELD_VIEW_HEIGHT);
+        ctx.clip();
+        ctx.translate(0, HUD_HEIGHT - camera.cameraY);
+        renderMissionBeaconsWorld(ctx, beaconAnchors, activeObj.targetHint, nowMs);
+        ctx.restore();
+      }
       evoModeRenderer.render(ctx, evoMode, camera, Boolean(state.banner));
     }
     hudRenderer.render(ctx, state, settings, engine.isBallInPlungerLane(), engine.isBossArenaActive());
+    if (!engine.isBossArenaActive() && !anyModalOpen && state.phase === 'PLAYING' && !evoMode.isActive()) {
+      const activeObj = state.mission.getCurrentObjective();
+      if (activeObj) {
+        const beaconAnchors = activeEngine.getMissionFeatureAnchors?.(activeObj.primaryTarget) ?? [];
+        if (beaconAnchors.length > 0) {
+          renderMissionEdgeIndicator(
+            ctx,
+            beaconAnchors,
+            activeObj.targetHint,
+            camera.cameraY,
+            CANVAS_WIDTH,
+            PLAYFIELD_VIEW_HEIGHT,
+            nowMs,
+          );
+        }
+      }
+    }
 
     if (debugDrawer) {
       telemetryAccumMs += dtMs;

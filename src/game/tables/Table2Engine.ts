@@ -12,7 +12,9 @@ import {
   SCORE_VALUES,
   WORLD_HEIGHT,
 } from '../../config/constants';
+import type { PinballTargetKind } from '../../config/cptConfig';
 import { PALETTE } from '../../config/palette';
+import type { MissionFeatureAnchor } from '../../render/MissionBeaconRenderer';
 import type { TableSlotId } from '../../config/tables';
 import type { SavedRunPreview } from '../../ui/TitleScreenModal';
 import {
@@ -919,7 +921,9 @@ export class Table2Engine {
   }
 
   syncHardwareMods(): void {
-    this.bossArena.setBonusDamage(this.state.toolsetStore.getBossBonusDamage('table2'));
+    this.bossArena.setBonusDamage(
+      this.state.toolsetStore.getBossBonusDamage('table2') + this.state.tempBossBonusDamage,
+    );
     const pinSpec = this.state.getEffectiveCenterPinSpec();
     const desiredRadius = pinSpec.radius;
     if (this.centerPin.radius !== desiredRadius || !this.centerPinBody) {
@@ -1595,6 +1599,47 @@ export class Table2Engine {
     }
   }
 
+  getMissionFeatureAnchors(kind: PinballTargetKind): MissionFeatureAnchor[] {
+    switch (kind) {
+      case 'rollovers': {
+        const unlit = this.topLanes.filter((l) => !l.lit);
+        const list = unlit.length > 0 ? unlit : this.topLanes;
+        return list.map((l) => ({ x: l.x, y: l.y, radius: 14, arrowDir: 'down' as const }));
+      }
+      case 'drop_targets': {
+        const up = this.dropTargets.filter((d) => !d.isDown);
+        const list = up.length > 0 ? up : this.dropTargets;
+        return list.map((d) => ({ x: d.x, y: d.y, radius: 15, arrowDir: 'right' as const }));
+      }
+      case 'spinner_orbit':
+        return [{ x: this.heatSpinner.x, y: this.heatSpinner.y, radius: 20, arrowDir: 'down' }];
+      case 'ramp':
+        return [{ x: this.caveNodeamp.path[0]?.x ?? 206, y: this.caveNodeamp.path[0]?.y ?? 348, radius: 20, arrowDir: 'up' }];
+      case 'skyway_ramp':
+        return [{ x: this.flameSkyway.path[0]?.x ?? 76, y: this.flameSkyway.path[0]?.y ?? 256, radius: 20, arrowDir: 'up' }];
+      case 'bumpers':
+        return this.bumpers.map((b) => ({ x: b.x, y: b.y, radius: b.radius + 4, arrowDir: 'down' as const }));
+      case 'center_pocket':
+        return [
+          { x: this.volcanoRoulette.x, y: this.volcanoRoulette.y, radius: 22, arrowDir: 'down' },
+          { x: this.lavaCave.x, y: this.lavaCave.y, radius: 18, arrowDir: 'left' },
+        ];
+      case 'armory_door':
+        return [{ x: this.mansion.x, y: this.mansion.y, radius: 22, arrowDir: 'down' }];
+      case 'capture_or_boss':
+        if (this.fireCatch.phase !== 'IDLE') {
+          return [{ x: this.fireCatch.x, y: this.fireCatch.y, radius: 26, arrowDir: 'down' }];
+        }
+        if (this.fireBoss.active) {
+          return [{ x: this.fireBoss.x, y: this.fireBoss.y, radius: 26, arrowDir: 'down' }];
+        }
+        return [
+          { x: this.flameSkyway.path[0]?.x ?? 76, y: this.flameSkyway.path[0]?.y ?? 256, radius: 20, arrowDir: 'up' },
+          { x: this.caveNodeamp.path[0]?.x ?? 206, y: this.caveNodeamp.path[0]?.y ?? 348, radius: 20, arrowDir: 'up' },
+        ];
+    }
+  }
+
   saveRunState(_tableId: TableSlotId = 'table2'): void {
     if (!this.state.hasActiveRunToSave()) return;
     try {
@@ -1618,6 +1663,7 @@ export class Table2Engine {
         mansionDoorHits: this.mansion.doorHits,
         rampCrestBerries: this.rampCrestGate.berriesCollected,
         cptMission: this.state.mission.serialize(),
+        fieldGear: this.state.serializeFieldGear(),
       };
       window.localStorage.setItem(FIRE_SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -1658,6 +1704,9 @@ export class Table2Engine {
       this.state.multiplier = safeInt(data.multiplier, 1, GAME_RULES.MAX_MULTIPLIER, 1);
       if (data.cptMission) {
         this.state.mission.hydrate(data.cptMission);
+      }
+      if (data.fieldGear) {
+        this.state.hydrateFieldGear(data.fieldGear);
       }
       this.state.ballColorIndex = safeInt(data.ballColorIndex, 0, 3, 0);
       const fallbackBallMult = Math.min(GAME_RULES.MAX_MULTIPLIER, this.state.ballColorIndex + 1);
@@ -2351,6 +2400,7 @@ export class Table2Engine {
             const mult = this.getGuardianNodeMultiplier();
             this.state.shopStore.addCredits(CREDIT_REWARDS.CAPTURE_HIT);
             const hitPts = this.state.addScore(SCORE_VALUES.CAPTURE_HIT * mult, true, fc.x, fc.y - 22, '#FFE066');
+            this.state.reportMissionEvent('capture_or_boss', fc.x, fc.y);
             const revealPrefix = fc.hits === 1 && !fc.alreadyCaught && fc.isVariant ? 'PRISMATIC ' : '';
             this.state.showBanner(
               `${revealPrefix}${spec.name} HIT ${fc.hits}/${requiredHits}!`,
@@ -2405,6 +2455,7 @@ export class Table2Engine {
           const rewardP = CREDIT_REWARDS.CAPTURE_SUCCESS * bonusMult;
           this.state.shopStore.addCredits(rewardP);
           this.state.completeChallenge('wildCatch', fc.x, fc.y - 12);
+          this.state.reportMissionEvent('capture_or_boss', fc.x, fc.y);
           this.state.catchRateBonus = 0;
           if (fc.usedMartTier4Ball) {
             this.state.guaranteedCaptureActive = false;
@@ -3285,6 +3336,7 @@ export class Table2Engine {
         const mult = this.getGuardianNodeMultiplier();
         c.hits += 1;
         this.state.shopStore.addCredits(CREDIT_REWARDS.CAVE_ENTRY);
+        this.state.reportMissionEvent('center_pocket', c.x, c.y);
         if (c.hits === 2) {
           this.state.addScore(SCORE_VALUES.CAVE_ENTRY * mult, true, c.x, c.y - 14, '#FFB84D');
           if (this.balls.length < 2) {
@@ -3359,6 +3411,7 @@ export class Table2Engine {
         this.state.rampCompletions += 1;
         this.state.addScore(SCORE_VALUES.UPPER_RAMP * mult, true, pt.x, pt.y - 16, '#FF9F1C');
         this.state.shopStore.addCredits(CREDIT_REWARDS.RAMP_COMPLETE);
+        this.state.reportMissionEvent('ramp', pt.x, pt.y);
         this.audio.playPopBumper();
         this.audio.playRampComplete();
         if (
@@ -3399,6 +3452,7 @@ export class Table2Engine {
         this.state.rampCompletions += 1;
         this.state.addScore(SCORE_VALUES.SKYWAY_RAMP * mult, true, pt.x, pt.y - 12, '#FFB84D');
         this.state.shopStore.addCredits(CREDIT_REWARDS.SKYWAY_RAMP);
+        this.state.reportMissionEvent('skyway_ramp', pt.x, pt.y);
         this.audio.playRampComplete();
         if (this.flameSkyway.trips >= 3) {
           this.flameSkyway.trips = 0;
@@ -5107,6 +5161,7 @@ export class Table2Engine {
             const xAtk = this.state.powerBoostActive ? 2 : 1;
             this.state.shopStore.addCredits(CREDIT_REWARDS.POP_BUMPER);
             this.state.addScore(SCORE_VALUES.POP_BUMPER * mult * xAtk, true, bmp.x, bmp.y - 18, '#FF6B35');
+            this.state.reportMissionEvent('bumpers', bmp.x, bmp.y);
           }
         } else if (lbl === 'center-pin') {
           const prevPinMs = this.lastCenterPinHitMs.get(ballBody.id) ?? -Infinity;
@@ -5425,6 +5480,9 @@ export class Table2Engine {
               dt.y,
               dt.isVariant ? '#FFE066' : '#FF9F1C',
             );
+            if (!this.dropTargets.every((x) => x.isDown)) {
+              this.state.reportMissionEvent('drop_targets', dt.x, dt.y);
+            }
             if (dt.isVariant) {
               this.audio.playVariantSparkle();
             }
@@ -5470,6 +5528,7 @@ export class Table2Engine {
           const mult = this.getGuardianNodeMultiplier();
           this.state.shopStore.addCredits(CREDIT_REWARDS.SHOP_DOOR_HIT);
           this.state.addScore(SCORE_VALUES.SHOP_DOOR_HIT * mult, true, this.mansion.x, this.mansion.y - 22, '#FFB84D');
+          this.state.reportMissionEvent('armory_door', this.mansion.x, this.mansion.y);
         } else if (lbl === 'rampCrest-gate' && !this.rampCrestGate.open && this.simTimeMs - this.lastRampCrestBounceMs > 160) {
           this.lastRampCrestBounceMs = this.simTimeMs;
           const eg = this.rampCrestGate;
