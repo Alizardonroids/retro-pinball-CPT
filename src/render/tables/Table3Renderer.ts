@@ -19,8 +19,17 @@ import {
   resolveFourFrameIndex,
   resolveThreeFrameIndex,
 } from './Table3SpriteSheets';
+import {
+  drawTable3ApronOverlay,
+  drawTable3BackdropOverlay,
+  preloadTable3Overlays,
+} from './Table3OverlayAssets';
 
 export class Table3Renderer {
+  constructor() {
+    preloadTable3Overlays();
+  }
+
   render(
     ctx: CanvasRenderingContext2D,
     engine: Table3Engine,
@@ -62,6 +71,7 @@ export class Table3Renderer {
     this.drawSkywayBoss(ctx, engine, state);
     this.drawWireformOverlay(ctx, engine, state, timeSec);
     this.drawLightningArcsAndEffects(ctx, engine, state, timeSec);
+    this.drawApronForeground(ctx);
 
     ctx.restore();
 
@@ -77,33 +87,36 @@ export class Table3Renderer {
     timeSec: number,
     t: typeof TABLE_THEMES.table3,
   ): void {
-    // Deep storm-navy power-plant deck
-    const bg = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
-    bg.addColorStop(0, '#0B101D');
-    bg.addColorStop(0.5, t.base);
-    bg.addColorStop(1, '#090D17');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, CANVAS_WIDTH, WORLD_HEIGHT);
+    // Clean-Room DFIR Forensics Lab hybrid backdrop overlay (procedural ESD fallback while decoding)
+    const drewBackdrop = drawTable3BackdropOverlay(ctx, CANVAS_WIDTH, WORLD_HEIGHT);
+    if (!drewBackdrop) {
+      const bg = ctx.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
+      bg.addColorStop(0, '#0B101D');
+      bg.addColorStop(0.5, t.base);
+      bg.addColorStop(1, '#080C17');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, WORLD_HEIGHT);
 
-    // Subtle steel-grate floor grid & glowing power-plant conduits
-    ctx.strokeStyle = 'rgba(54, 74, 115, 0.25)';
-    ctx.lineWidth = 1;
-    for (let y = 40; y < WORLD_HEIGHT; y += 32) {
-      ctx.beginPath();
-      ctx.moveTo(14, y);
-      ctx.lineTo(312, y);
-      ctx.stroke();
-    }
-    for (let x = 36; x < 312; x += 36) {
-      ctx.beginPath();
-      ctx.moveTo(x, 120);
-      ctx.lineTo(x, 820);
-      ctx.stroke();
+      // Clean-room anti-static ESD tile grid
+      ctx.strokeStyle = 'rgba(22, 36, 64, 0.72)';
+      ctx.lineWidth = 1;
+      for (let y = 40; y < WORLD_HEIGHT; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(14, y);
+        ctx.lineTo(312, y);
+        ctx.stroke();
+      }
+      for (let x = 36; x < 312; x += 36) {
+        ctx.beginPath();
+        ctx.moveTo(x, 120);
+        ctx.lineTo(x, 820);
+        ctx.stroke();
+      }
     }
 
-    // Subtle ambient power-plant traces running toward center emblem
-    const pulse = 0.22 + 0.12 * Math.sin(timeSec * 3.2);
-    ctx.strokeStyle = `rgba(92, 225, 230, ${pulse.toFixed(2)})`;
+    // Subtle ambient forensic trace buses feeding the center scanner dais
+    const pulse = 0.20 + 0.12 * Math.sin(timeSec * 3.0);
+    ctx.strokeStyle = `rgba(62, 196, 212, ${pulse.toFixed(2)})`;
     ctx.lineWidth = 1.4;
     const traces: Vec2[][] = [
       [{ x: 34, y: 536 }, { x: 84, y: 492 }, { x: 161, y: 480 }],
@@ -159,36 +172,36 @@ export class Table3Renderer {
       outlineColor: '#0B101D',
     });
 
-    // Frenzy shimmer border if 2X Overload Frenzy is active
+    // Frenzy shimmer border if 2X Containment Frenzy is active
     if (state.frenzyRemainingMs > 0) {
       const fPulse = 0.35 + 0.3 * Math.sin(timeSec * 12);
-      ctx.strokeStyle = `rgba(92, 225, 230, ${fPulse.toFixed(2)})`;
+      ctx.strokeStyle = `rgba(62, 196, 212, ${fPulse.toFixed(2)})`;
       ctx.lineWidth = 4;
       ctx.strokeRect(14, 18, 300, 840);
       drawPixelText(
         ctx,
-        `2X OVERLOAD ${formatTimerClock(state.frenzyRemainingMs, 0)}`,
+        `2X CONTAIN ${formatTimerClock(state.frenzyRemainingMs, 0)}`,
         cx,
         544,
         '#72F2FA',
         1,
         'center',
-        '#070B14',
+        '#0B101D',
       );
     }
 
-    // 8-Segment High-Contrast VOLT GAUGE along left mid-wall
+    // 8-Segment High-Contrast IMG (Disk Imaging) Gauge along left mid-wall
     const gx = 16;
     const gy = 404;
     const segs = 8;
     const filled = Math.round((state.spinnerCharge / 100) * segs);
-    drawPixelText(ctx, 'VOLT', gx + 10, gy - 12, '#FFE066', 1, 'center', '#070B14');
+    drawPixelText(ctx, 'IMG', gx + 10, gy - 12, '#F2C94C', 1, 'center', '#0B101D');
     for (let i = 0; i < segs; i++) {
       const sy = gy + (segs - 1 - i) * 10;
       const isLit = i < filled;
-      ctx.fillStyle = isLit ? (state.spinnerCharge >= 100 ? '#5CE1E6' : '#F2C94C') : '#1B253A';
+      ctx.fillStyle = isLit ? (state.spinnerCharge >= 100 ? '#3EC4D4' : '#F2C94C') : '#162440';
       ctx.fillRect(gx + 3, sy, 14, 7);
-      ctx.strokeStyle = '#070B14';
+      ctx.strokeStyle = '#0B101D';
       ctx.lineWidth = 1;
       ctx.strokeRect(gx + 3, sy, 14, 7);
     }
@@ -513,7 +526,18 @@ export class Table3Renderer {
     ctx.lineTo(226, 790);
     ctx.stroke();
 
-    // Sculpted Table3 Substation Drain Apron Plates (Table1-aligned funnel to 86px center trough)
+    // Lower Apron wedges are rendered in drawApronForeground() above flippers/balls so the alpha-masked PNG overlay stays razor-sharp.
+    ctx.restore();
+    void timeSec;
+  }
+
+  private drawApronForeground(ctx: CanvasRenderingContext2D): void {
+    // Hybrid alpha-masked DFIR containment apron overlay (strictly alpha=0 outside left/right apron wedges)
+    if (drawTable3ApronOverlay(ctx, CANVAS_WIDTH, WORLD_HEIGHT)) {
+      return;
+    }
+
+    // Procedural brushed-steel containment apron fallback while overlay decodes
     const drawApronPlate = (
       topStart: Vec2,
       topEnd: Vec2,
@@ -528,13 +552,12 @@ export class Table3Renderer {
       ctx.lineTo(botEndX, 880);
       ctx.lineTo(botStartX, 880);
       ctx.closePath();
-      ctx.fillStyle = '#141D2E';
+      ctx.fillStyle = '#162440';
       ctx.fill();
 
-      // Clipped diagonal yellow hazard chevron stripes
       ctx.save();
       ctx.clip();
-      ctx.fillStyle = 'rgba(242, 201, 76, 0.22)';
+      ctx.fillStyle = 'rgba(242, 201, 76, 0.25)';
       const minX = Math.min(topStart.x, topEnd.x) - 10;
       const maxX = Math.max(topStart.x, topEnd.x) + 10;
       for (let sx = minX; sx < maxX; sx += 18) {
@@ -548,8 +571,7 @@ export class Table3Renderer {
       }
       ctx.restore();
 
-      // Dark outer bevel border
-      ctx.strokeStyle = '#070B14';
+      ctx.strokeStyle = '#0B101D';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.moveTo(topStart.x, topStart.y);
@@ -557,46 +579,26 @@ export class Table3Renderer {
       ctx.lineTo(botEndX, 880);
       ctx.stroke();
 
-      // Bright cyan-gold conduit top-edge slide rail
-      ctx.strokeStyle = '#070B14';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#3EC4D4';
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo(topStart.x, topStart.y);
       ctx.lineTo(topEnd.x, topEnd.y);
       ctx.stroke();
 
-      ctx.strokeStyle = '#5CE1E6';
-      ctx.lineWidth = 3.6;
-      ctx.beginPath();
-      ctx.moveTo(topStart.x, topStart.y);
-      ctx.lineTo(topEnd.x, topEnd.y);
-      ctx.stroke();
-
-      // Endcap gold rivet at drain trough lip & upper shoulder
       for (const rPt of [topStart, topEnd]) {
         ctx.fillStyle = '#F2C94C';
-        ctx.strokeStyle = '#070B14';
+        ctx.strokeStyle = '#0B101D';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(rPt.x, rPt.y, 3.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
-      // Accent rivets along deck plate
-      const midX = (topStart.x + topEnd.x) * 0.5;
-      const midY = (topStart.y + topEnd.y) * 0.5 + 14;
-      ctx.fillStyle = '#3B5282';
-      ctx.beginPath();
-      ctx.arc(midX, midY, 2.2, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     };
-    drawApronPlate({ x: 12, y: 794 }, { x: 118, y: 856 }, 118, 12, 1);
+    drawApronPlate({ x: 12, y: 794 }, { x: 118, y: 856 }, 118, 0, 1);
     drawApronPlate({ x: 310, y: 794 }, { x: 204, y: 856 }, 204, 310, -1);
-
-    ctx.restore();
-    void timeSec;
   }
 
   private drawVaultRemoteSwitchTraces(
@@ -736,13 +738,13 @@ export class Table3Renderer {
 
       drawPixelText(
         ctx,
-        `SW${i + 1}`,
+        `TR${i + 1}`,
         sx,
         sy + 13,
         sw.lit ? '#FFE066' : '#7B93B3',
         1,
         'center',
-        '#070B14',
+        '#0B101D',
       );
     });
 
@@ -907,17 +909,17 @@ export class Table3Renderer {
         ? bossReady
           ? 'BOSS!'
           : 'OPEN!'
-        : `VAULT C${engine.voltVaultCycles + 1}`,
+        : `ISOL C${engine.voltVaultCycles + 1}`,
       vx,
       vy - 29,
-      vd.phase === 'OPEN' ? (pulse ? '#FFF8CC' : '#FFE066') : '#5CE1E6',
+      vd.phase === 'OPEN' ? (pulse ? '#FFF8CC' : '#FFE066') : '#3EC4D4',
       1,
       'center',
-      '#070B14',
+      '#0B101D',
     );
     ctx.restore();
 
-    // 2. Shifted-UP Table3 ITEM SHOP (y: 184..248, flush against x=310) + Longer Lower-Side Dirt Path
+    // 2. Clean-Room Evidence Locker Armory Bay (y: 184..248, flush against x=310)
     const mFlash = engine.martFlashMs > 0;
     const fFlash = engine.martFenceFlashMs > 0;
     const fencePowered = engine.martDoorHits < 3;
@@ -927,7 +929,7 @@ export class Table3Renderer {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // Longer curved dirt path winding gracefully up from lower side (246, 336) -> front gate (281, 249)
+    // Recessed clean-room ESD walkway feeding up from (246, 332) -> front gate (281, 249)
     const traceMartPath = (): void => {
       ctx.beginPath();
       ctx.moveTo(246, 332);
@@ -937,29 +939,29 @@ export class Table3Renderer {
     ctx.lineWidth = 14;
     traceMartPath();
     ctx.stroke();
-    ctx.strokeStyle = '#9E784E';
+    ctx.strokeStyle = '#1C2E4F';
     ctx.lineWidth = 10.5;
     traceMartPath();
     ctx.stroke();
-    ctx.strokeStyle = '#BA9163';
+    ctx.strokeStyle = '#2B4473';
     ctx.lineWidth = 6.5;
     traceMartPath();
     ctx.stroke();
-    // Subtle pebbles winding along the longer climb
-    ctx.fillStyle = '#6E5132';
+    // Recessed cyan optical guide ticks along walkway
+    ctx.fillStyle = '#3EC4D4';
     for (const [px, py] of [
-      [246, 336],
-      [254, 320],
-      [260, 304],
-      [267, 290],
-      [272, 276],
-      [277, 263],
+      [248, 326],
+      [255, 310],
+      [262, 296],
+      [268, 282],
+      [274, 268],
+      [278, 256],
     ]) {
       ctx.fillRect(px, py, 2, 2);
     }
 
-    // Multi-tiered raised slate/earth rock terrace flush against x = 310 (y: 184..248)
-    ctx.fillStyle = '#3B342E';
+    // Brushed-steel clean-room security deck flush against x = 310 (y: 184..248)
+    ctx.fillStyle = '#162440';
     ctx.strokeStyle = '#0B101D';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -972,8 +974,8 @@ export class Table3Renderer {
     ctx.fill();
     ctx.stroke();
 
-    // Raised terrace upper cliff shelf & stepped rock facets
-    ctx.fillStyle = '#574D43';
+    // Inner glass/steel containment bay trim
+    ctx.fillStyle = '#223659';
     ctx.beginPath();
     ctx.moveTo(309, 188);
     ctx.lineTo(265, 188);
@@ -982,49 +984,43 @@ export class Table3Renderer {
     ctx.lineTo(309, 243);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#75685A';
-    ctx.fillRect(267, 190, 3, 46);
-    ctx.fillRect(267, 189, 41, 3);
+    ctx.fillStyle = '#3EC4D4';
+    ctx.fillRect(267, 190, 2, 46);
+    ctx.fillRect(267, 189, 41, 2);
 
-    // Table3 Town industrial Item Shop building flush against chute wall
+    // Clean-Room Evidence Locker Armory housing flush against chute wall
     const bx = 267;
     const by = 192;
     const bw = 42;
     const bh = 42;
-    // Concrete/brick lower walls
-    ctx.fillStyle = mFlash ? '#C9D6E6' : '#8A7B68';
+    ctx.fillStyle = mFlash ? '#C9E6F2' : '#1E3152';
     ctx.strokeStyle = '#0B101D';
     ctx.lineWidth = 1.6;
     ctx.fillRect(bx, by + 16, bw, bh - 16);
     ctx.strokeRect(bx, by + 16, bw, bh - 16);
-    // Brick coursing lines
-    ctx.fillStyle = '#6E5F4E';
+    // Steel locker panel ribs
+    ctx.fillStyle = '#2E4975';
     ctx.fillRect(bx + 2, by + 24, bw - 4, 1);
     ctx.fillRect(bx + 2, by + 31, bw - 4, 1);
-    // Recessed industrial shop window & sliding steel door
-    ctx.fillStyle = engine.martDoorHits >= 2 ? '#72F2FA' : '#1E3A5C';
+    // Security glass observation window & sliding airlock door
+    ctx.fillStyle = engine.martDoorHits >= 2 ? '#8FF2FF' : '#0E243B';
     ctx.fillRect(bx + 5, by + 22, 12, 12);
+    ctx.strokeStyle = '#3EC4D4';
+    ctx.lineWidth = 1;
     ctx.strokeRect(bx + 5, by + 22, 12, 12);
-    ctx.fillStyle = '#2B364C';
+    ctx.fillStyle = '#121D34';
     ctx.fillRect(bx + 21, by + 22, 14, 18);
+    ctx.strokeStyle = '#0B101D';
     ctx.strokeRect(bx + 21, by + 22, 14, 18);
-    ctx.fillStyle = '#5CE1E6';
+    ctx.fillStyle = '#3EC4D4';
     ctx.fillRect(bx + 27, by + 23, 2, 16);
-    // Slanted corrugated metal industrial roof (steel-blue w/ rivets)
-    ctx.fillStyle = mFlash ? '#72F2FA' : '#2C4975';
+    // Brushed-steel clean-room header fascia
+    ctx.fillStyle = mFlash ? '#72F2FA' : '#1B2E52';
     ctx.fillRect(bx - 1, by, bw + 2, 17);
     ctx.strokeRect(bx - 1, by, bw + 2, 17);
-    ctx.fillStyle = '#1D3354';
-    for (let rx = bx + 3; rx < bx + bw; rx += 6) {
-      ctx.fillRect(rx, by + 1, 2, 15);
-    }
-    ctx.fillStyle = '#7596C4';
+    ctx.fillStyle = '#F2C94C';
     ctx.fillRect(bx, by + 1, bw, 2);
-    // Industrial rooftop vent box
-    ctx.fillStyle = '#55657D';
-    ctx.fillRect(bx + 28, by - 5, 11, 5);
-    ctx.strokeRect(bx + 28, by - 5, 11, 5);
-    drawPixelText(ctx, 'ARMORY', bx + 19, by + 6.5, '#FFE066', 0.85, 'center', '#070B14');
+    drawPixelText(ctx, 'ARMORY', bx + 20, by + 6.5, '#FFE066', 0.85, 'center', '#0B101D');
 
     // Perimeter Electrified Fence segments matching engine martFenceBodies
     const drawFenceSeg = (x1: number, y1: number, x2: number, y2: number): void => {
@@ -1153,57 +1149,58 @@ export class Table3Renderer {
       ctx.fillRect(cx - 2, cy - 1, 4, 2);
     }
 
-    // Tapered riveted TowerCore lighthouse metal lattice tower (yellow/black bands)
+    // Stacked Forensic Disk Imager Tower (navy/steel disk-array rack + spinning platter reels)
     const tiers = [
-      { y: ty + 1, w: 22, h: 7, fill: '#F2C94C' },
-      { y: ty - 6, w: 18, h: 7, fill: '#1A2233' },
-      { y: ty - 13, w: 16, h: 7, fill: '#F2C94C' },
-      { y: ty - 20, w: 13, h: 7, fill: '#1A2233' },
+      { y: ty + 1, w: 24, h: 7, fill: '#162440', led: '#3EC4D4' },
+      { y: ty - 6, w: 22, h: 7, fill: '#0F192E', led: '#F2C94C' },
+      { y: ty - 13, w: 20, h: 7, fill: '#162440', led: '#3EC4D4' },
+      { y: ty - 20, w: 18, h: 7, fill: '#223659', led: '#F2C94C' },
     ];
-    for (const tier of tiers) {
+    for (let idx = 0; idx < tiers.length; idx++) {
+      const tier = tiers[idx];
       ctx.fillStyle = baseFlash ? '#FFF8CC' : tier.fill;
       ctx.strokeStyle = '#0B101D';
       ctx.lineWidth = 1.3;
       ctx.fillRect(Math.round(tx - tier.w / 2), tier.y, tier.w, tier.h);
       ctx.strokeRect(Math.round(tx - tier.w / 2), tier.y, tier.w, tier.h);
+      // Drive platter LED strip + spinning read glint
+      ctx.fillStyle = orbFlash ? '#FFFFFF' : tier.led;
+      ctx.fillRect(Math.round(tx - tier.w / 2 + 2), tier.y + 2, 3, 2);
+      const scanX = Math.round(tx - tier.w / 2 + 7 + ((Math.floor(timeSec * 8 + idx * 2) % 4) * 2));
+      ctx.fillStyle = at.orbPips >= 1 || orbFlash ? '#8FF2FF' : '#2E4975';
+      ctx.fillRect(scanX, tier.y + 2, 3, 2);
     }
-    // Steel cross-bracing rivets
-    ctx.strokeStyle = '#6A7B94';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(tx - 8, ty + 7);
-    ctx.lineTo(tx + 8, ty - 5);
-    ctx.moveTo(tx + 8, ty + 7);
-    ctx.lineTo(tx - 8, ty - 5);
-    ctx.stroke();
 
-    // Twin TowerCore ear-cone fins at tower collar
+    // Twin spinning magnetic platter reels flanking upper imager collar
     for (const side of [-1, 1]) {
-      ctx.fillStyle = '#F2C94C';
-      ctx.strokeStyle = '#0B101D';
-      ctx.lineWidth = 1.2;
+      const rx = tx + side * 9;
+      const ry = ty - 20;
+      ctx.fillStyle = '#0B101D';
       ctx.beginPath();
-      ctx.moveTo(tx + side * 6, ty - 18);
-      ctx.lineTo(tx + side * 13, ty - 24);
-      ctx.lineTo(tx + side * 8, ty - 14);
-      ctx.closePath();
+      ctx.arc(rx, ry, 4.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#3EC4D4';
+      ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillStyle = '#141924';
-      ctx.fillRect(tx + side * 10 - 1, ty - 22, 2, 2);
+      const spinA = timeSec * (2.5 + at.orbPips * 1.8) * side;
+      ctx.strokeStyle = '#F2C94C';
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx + Math.cos(spinA) * 3.2, ry + Math.sin(spinA) * 3.2);
+      ctx.stroke();
     }
 
-    // 3 Orb Charge Pips mounted cleanly inside tower base plaque (clear of inner Surge Ramp loop)
+    // 3 Disk Hash Pips mounted cleanly inside tower base plaque
     for (let i = 0; i < at.orbMaxPips; i++) {
       const px = tx - 10 + i * 7;
       const py = ty + 11;
-      ctx.fillStyle = i < at.orbPips ? (at.orbPips >= 2 ? '#FF6B57' : '#FFE066') : '#0E1626';
+      ctx.fillStyle = i < at.orbPips ? (at.orbPips >= 2 ? '#FF6B57' : '#F2C94C') : '#0B101D';
       ctx.fillRect(px, py, 5, 4);
       ctx.strokeStyle = '#0B101D';
       ctx.lineWidth = 1;
       ctx.strokeRect(px, py, 5, 4);
     }
-    drawPixelText(ctx, 'ORB', tx, ty + 18, at.orbPips > 0 ? '#FFE066' : '#5CE1E6', 1, 'center', '#070B14');
+    drawPixelText(ctx, 'HASH', tx, ty + 18, at.orbPips > 0 ? '#FFE066' : '#3EC4D4', 1, 'center', '#0B101D');
     ctx.restore();
     void orbX;
     void orbY;
@@ -1275,7 +1272,7 @@ export class Table3Renderer {
     const botHatch = { x: 296, y: 476 };
 
     ctx.save();
-    // 1. Clipped deep underwater pixel reef interior between the two hatches
+    // 1. Clipped backlit DFIR server-rack Quarantine Breach Chamber between the twin airlock bulkheads
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(310, 366);
@@ -1285,62 +1282,38 @@ export class Table3Renderer {
     ctx.closePath();
     ctx.clip();
 
-    // Rich ocean-teal gradient water cavity
-    const waterGrad = ctx.createLinearGradient(280, 366, 310, 478);
-    waterGrad.addColorStop(0, tc.phase === 'SWEEPC' || hasActiveTrap ? '#0E485E' : '#082636');
-    waterGrad.addColorStop(0.5, tc.phase === 'SWEEPC' || hasActiveTrap ? '#165F75' : '#0F3C4F');
-    waterGrad.addColorStop(1, '#07202E');
-    ctx.fillStyle = waterGrad;
+    // Deep backlit clean-room server rack interior
+    const rackGrad = ctx.createLinearGradient(280, 366, 310, 478);
+    rackGrad.addColorStop(0, tc.phase === 'SWEEPC' || hasActiveTrap ? '#1E2A48' : '#0B1324');
+    rackGrad.addColorStop(0.5, tc.phase === 'SWEEPC' || hasActiveTrap ? '#2B3258' : '#12203B');
+    rackGrad.addColorStop(1, '#09101E');
+    ctx.fillStyle = rackGrad;
     ctx.fillRect(278, 364, 34, 118);
 
-    // Harbor seabed rock shelves hugging x = 310
-    ctx.fillStyle = '#18303D';
-    ctx.fillRect(303, 374, 8, 102);
-    ctx.fillStyle = '#2B4A59';
-    ctx.fillRect(304, 386, 6, 12);
-    ctx.fillRect(302, 412, 8, 14);
-    ctx.fillRect(304, 444, 6, 16);
-    ctx.fillStyle = '#3B6475';
-    ctx.fillRect(303, 413, 2, 4);
-    ctx.fillRect(305, 445, 2, 4);
-
-    // Gently swaying layered pixel seaweed / kelp fronds
-    const kelpRows = [
-      { bx: 304, by: 398, h: 16, col: '#2E8A78', tip: '#4DB89C' },
-      { bx: 306, by: 422, h: 14, col: '#1D5E55', tip: '#3FA189' },
-      { bx: 303, by: 454, h: 18, col: '#2E8A78', tip: '#4DB89C' },
-      { bx: 299, by: 462, h: 12, col: '#1D5E55', tip: '#4DB89C' },
-      { bx: 294, by: 386, h: 9, col: '#2A7A6E', tip: '#5CE1E6' },
-    ];
-    for (let k = 0; k < kelpRows.length; k++) {
-      const kf = kelpRows[k];
-      for (let s = 0; s < kf.h; s += 3) {
-        const sway = Math.round(Math.sin(timeSec * 2.8 + k * 1.4 + s * 0.35) * (s / kf.h) * 2.5);
-        ctx.fillStyle = s >= kf.h - 4 ? kf.tip : kf.col;
-        ctx.fillRect(kf.bx + sway - 2, kf.by - s, 3, 3);
-      }
+    // Server rack bays & horizontal louver slots hugging x = 310
+    ctx.fillStyle = '#162440';
+    ctx.fillRect(300, 374, 10, 100);
+    for (let sy = 378; sy < 470; sy += 6) {
+      ctx.fillStyle = '#0B101D';
+      ctx.fillRect(302, sy, 6, 2);
+      const blinkIdx = Math.floor(timeSec * 6 + sy * 0.2) % 3;
+      ctx.fillStyle =
+        tc.phase === 'SWEEPC' || hasActiveTrap
+          ? blinkIdx === 0
+            ? '#E04848'
+            : '#F2C94C'
+          : blinkIdx === 0
+            ? '#3EC4D4'
+            : '#23446E';
+      ctx.fillRect(298, sy, 2, 2);
     }
 
-    // Tiny drifting silhouette minnow school inside reef
-    ctx.fillStyle = 'rgba(92, 225, 230, 0.34)';
-    for (let f = 0; f < 4; f++) {
-      const fx = Math.round(290 + ((timeSec * 7 + f * 6.5) % 16));
-      const fy = Math.round(396 + f * 15 + Math.sin(timeSec * 3.5 + f) * 2);
-      ctx.fillRect(fx, fy, 3, 1);
-      ctx.fillRect(fx + 3, fy - 1, 1, 3);
-    }
-
-    // Crisp rising pixel bubbles
-    for (let b = 0; b < 8; b++) {
-      const bx = Math.round(288 + ((b * 5.7) % 18) + Math.sin(timeSec * 2.2 + b) * 1.2);
-      const by = Math.round(466 - ((timeSec * 16 + b * 13) % 86));
-      ctx.fillStyle = b % 2 === 0 ? 'rgba(158, 247, 255, 0.7)' : 'rgba(92, 225, 230, 0.45)';
-      ctx.fillRect(bx, by, 1.5, 1.5);
-      if (b % 3 === 0) {
-        ctx.strokeStyle = 'rgba(158, 247, 255, 0.45)';
-        ctx.lineWidth = 0.8;
-        ctx.strokeRect(bx - 1, by - 1, 3.5, 3.5);
-      }
+    // Traveling optical data telemetry pulses inside quarantine chamber
+    for (let b = 0; b < 7; b++) {
+      const bx = Math.round(288 + ((b * 4.5) % 14));
+      const by = Math.round(466 - ((timeSec * 22 + b * 14) % 86));
+      ctx.fillStyle = b % 2 === 0 ? 'rgba(62, 196, 212, 0.7)' : 'rgba(242, 201, 76, 0.55)';
+      ctx.fillRect(bx, by, 2, 4);
     }
     ctx.restore();
 
@@ -1565,18 +1538,18 @@ export class Table3Renderer {
     if (tc.phase !== 'SWEEPC') {
       drawPixelText(
         ctx,
-        tc.phase === 'SWEEPB' ? 'EEL' : hasActiveTrap ? 'EDDY' : 'COVE',
+        tc.phase === 'SWEEPB' ? 'DAEMON' : hasActiveTrap ? 'TRAP' : 'ISOL',
         266,
         365,
-        tc.phase !== 'SWEEPA' || hasActiveTrap ? '#FFE066' : '#5CE1E6',
+        tc.phase !== 'SWEEPA' || hasActiveTrap ? '#FFE066' : '#3EC4D4',
         1,
         'center',
-        '#070B14',
+        '#0B101D',
       );
     }
     ctx.restore();
 
-    // Left Volt Spinner (34, 340, width 38 framed inside left-orbit rail)
+    // Left Read-Head Spinner (34, 340, width 38 framed inside left-orbit rail)
     const sx = engine.spinnerPos.x;
     const sy = engine.spinnerPos.y;
     const halfW = Math.round(engine.spinnerPos.width / 2);
@@ -1584,18 +1557,18 @@ export class Table3Renderer {
     const sFlash = engine.spinnerFlashMs > 0;
     ctx.save();
     ctx.fillStyle = sFlash ? '#FFF8CC' : '#F2C94C';
-    ctx.strokeStyle = '#070B14';
+    ctx.strokeStyle = '#0B101D';
     ctx.lineWidth = 1.5;
     ctx.fillRect(sx - (halfW - 1), sy - flapH / 2, engine.spinnerPos.width - 2, flapH);
     ctx.strokeRect(sx - (halfW - 1), sy - flapH / 2, engine.spinnerPos.width - 2, flapH);
     // Horizontal axle
-    ctx.strokeStyle = sFlash ? '#FFFFFF' : '#5CE1E6';
+    ctx.strokeStyle = sFlash ? '#FFFFFF' : '#3EC4D4';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(sx - halfW, sy);
     ctx.lineTo(sx + halfW, sy);
     ctx.stroke();
-    drawPixelText(ctx, 'SPIN', sx, sy + 11, sFlash ? '#FFE066' : '#5CE1E6', 1, 'center', '#070B14');
+    drawPixelText(ctx, 'READ', sx, sy + 11, sFlash ? '#FFE066' : '#3EC4D4', 1, 'center', '#0B101D');
     ctx.restore();
 
     void state;
@@ -1677,13 +1650,13 @@ export class Table3Renderer {
       ctx.fillRect(-1.5, hh - 5.5, 3, 2.5);
       ctx.restore();
 
-      const labelX = z.side === 'left' ? z.x + 15 : z.x - 15;
+      const labelX = z.side === 'left' ? z.x + 17 : z.x - 17;
       drawPixelText(
         ctx,
-        'ZAP',
+        z.side === 'left' ? 'HASH' : 'VRFY',
         labelX,
         z.y - 3,
-        hit ? '#FFF8CC' : z.lit ? '#FFE066' : '#5CE1E6',
+        hit ? '#FFF8CC' : z.lit ? '#FFE066' : '#3EC4D4',
         1,
         'center',
         '#0B101D',
@@ -2181,15 +2154,15 @@ export class Table3Renderer {
       ctx.restore();
     }
 
-    // Armed TAP! THUNDERBOLT rescue emblem
+    // Armed TAP! BOOST magnetic tape-drive rescue emblem
     if (engine.rescueBoost.armed) {
       const pulse = 0.7 + 0.3 * Math.sin(timeSec * 12);
       ctx.fillStyle = `rgba(242, 201, 76, ${pulse.toFixed(2)})`;
-      ctx.fillRect(244, 622, 70, 22);
-      ctx.strokeStyle = '#070B14';
+      ctx.fillRect(240, 622, 76, 22);
+      ctx.strokeStyle = '#0B101D';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(244, 622, 70, 22);
-      drawPixelText(ctx, 'TAP! BOLT', 279, 629, '#070B14', 1, 'center');
+      ctx.strokeRect(240, 622, 76, 22);
+      drawPixelText(ctx, 'TAP! BOOST', 278, 629, '#0B101D', 1, 'center');
     }
 
     // Active crisp jagged cyan/gold Thunderbolt rescue bolt projectile
@@ -2254,27 +2227,27 @@ export class Table3Renderer {
     const rTip = f.thickness * 0.36;
 
     ctx.save();
-    // 1. Compact wall-mounted holo-emitter socket at pivot (298, 508)
+    // 1. Compact wall-mounted Amber Laser-Gate emitter housing at pivot (298, 508)
     ctx.beginPath();
     ctx.arc(f.pivotX, f.pivotY, 8.2, 0, Math.PI * 2);
-    ctx.fillStyle = '#141D2E';
+    ctx.fillStyle = '#162440';
     ctx.fill();
-    ctx.strokeStyle = '#070B14';
+    ctx.strokeStyle = '#0B101D';
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(f.pivotX, f.pivotY, 5.6, 0, Math.PI * 2);
-    ctx.strokeStyle = '#D9A834';
+    ctx.strokeStyle = '#F2C94C';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(f.pivotX, f.pivotY, 3.0, 0, Math.PI * 2);
-    ctx.fillStyle = active || phaseFlash > 0 ? '#FFF8CC' : '#5CE1E6';
+    ctx.fillStyle = active || phaseFlash > 0 ? '#FFF8CC' : '#F2C94C';
     ctx.fill();
 
-    // 2. Tapered holographic electric plasma blade
+    // 2. Tapered Amber Laser-Gate barrier blade
     ctx.translate(f.pivotX, f.pivotY);
     ctx.rotate(f.currentAngle);
 
@@ -2284,18 +2257,18 @@ export class Table3Renderer {
     ctx.arc(reach, 0, rTip, -Math.PI * 0.5, Math.PI * 0.5);
     ctx.closePath();
 
-    const fillAlpha = Math.min(0.75, (active ? 0.55 : 0.22) + phaseFlash * 0.38);
+    const fillAlpha = Math.min(0.78, (active ? 0.58 : 0.24) + phaseFlash * 0.36);
     ctx.fillStyle = active
-      ? `rgba(114, 242, 250, ${fillAlpha.toFixed(2)})`
-      : `rgba(92, 225, 230, ${fillAlpha.toFixed(2)})`;
+      ? `rgba(255, 224, 102, ${fillAlpha.toFixed(2)})`
+      : `rgba(242, 201, 76, ${fillAlpha.toFixed(2)})`;
     ctx.fill();
 
     if (active || phaseFlash > 0.2) {
-      ctx.strokeStyle = active ? '#FFF8CC' : '#72F2FA';
+      ctx.strokeStyle = active ? '#FFF8CC' : '#FFE066';
       ctx.lineWidth = 1.9;
       ctx.stroke();
     } else {
-      ctx.strokeStyle = '#5CE1E6';
+      ctx.strokeStyle = '#F2C94C';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 3]);
       ctx.lineDashOffset = -timeSec * 16;
@@ -2303,17 +2276,11 @@ export class Table3Renderer {
       ctx.setLineDash([]);
     }
 
-    // Inner crackling plasma core line
-    ctx.strokeStyle = active ? '#FFE066' : phaseFlash > 0 ? '#FFF8CC' : 'rgba(92, 225, 230, 0.72)';
-    ctx.lineWidth = active ? 2.0 : 1.3;
+    // Inner amber laser containment core line
+    ctx.strokeStyle = active ? '#FFF8CC' : phaseFlash > 0 ? '#FFE066' : 'rgba(242, 201, 76, 0.78)';
+    ctx.lineWidth = active ? 2.1 : 1.4;
     ctx.beginPath();
     ctx.moveTo(4, 0);
-    const segs = 4;
-    for (let i = 1; i < segs; i++) {
-      const x = 4 + ((reach - 6) * i) / segs;
-      const jitter = Math.sin(timeSec * 28 + i * 2.4) * (active ? 2.2 : 1.1);
-      ctx.lineTo(x, jitter);
-    }
     ctx.lineTo(reach - 1, 0);
     ctx.stroke();
 
@@ -2437,34 +2404,53 @@ export class Table3Renderer {
       ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
       ctx.globalAlpha = 1;
 
-      // Concentric voltage depth rings
+      // Concentric forensic hex-radar calibration rings & crosshairs
       const ringRadii = [46, 34, 23, 13];
-      const ringColors = ['#162844', '#1E3D66', '#0E1C33', '#050A14'];
+      const ringColors = ['#12223C', '#162C4D', '#0E1B33', '#050A14'];
       for (let i = 0; i < ringRadii.length; i++) {
-        const wobble = Math.sin(tr.spinPhase * 2 + i * 1.4) * 1.5;
         ctx.fillStyle = ringColors[i];
         ctx.beginPath();
-        ctx.arc(cx, cy, ringRadii[i] + wobble, 0, Math.PI * 2);
+        ctx.arc(cx, cy, ringRadii[i], 0, Math.PI * 2);
         ctx.fill();
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(62, 196, 212, 0.32)' : 'rgba(242, 201, 76, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
+      ctx.strokeStyle = 'rgba(62, 196, 212, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - r, cy);
+      ctx.lineTo(cx + r, cy);
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx, cy + r);
+      ctx.stroke();
 
-      // 4 Rotating jagged spiral lightning arms
+      // 4 Rotating smooth forensic hex-radar sweep arms & wedge arcs
       for (let arm = 0; arm < 4; arm++) {
         const baseAng = tr.spinPhase + (arm * Math.PI) / 2;
         const isMain = arm % 2 === 0;
-        ctx.strokeStyle = isMain ? '#5CE1E6' : '#FFE066';
-        ctx.lineWidth = isMain ? 3.2 : 2.2;
+        ctx.strokeStyle = isMain ? '#3EC4D4' : '#F2C94C';
+        ctx.lineWidth = isMain ? 2.6 : 1.8;
         ctx.beginPath();
-        for (let step = 0; step <= 14; step++) {
-          const f = step / 14;
-          const jitter = step > 1 && step < 13 ? (step % 2 === 0 ? 0.12 : -0.12) : 0;
-          const rad = 8 + f * (r - 8);
-          const ang = baseAng - f * 2.45 + jitter;
-          const px = cx + Math.cos(ang) * rad;
-          const py = cy + Math.sin(ang) * rad;
-          if (step === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
+        ctx.arc(cx, cy, isMain ? 40 : 28, baseAng, baseAng + 0.95);
+        ctx.stroke();
+
+        ctx.strokeStyle = isMain ? 'rgba(62, 196, 212, 0.85)' : 'rgba(242, 201, 76, 0.72)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(baseAng) * 12, cy + Math.sin(baseAng) * 12);
+        ctx.lineTo(cx + Math.cos(baseAng) * (r - 4), cy + Math.sin(baseAng) * (r - 4));
+        ctx.stroke();
+      }
+
+      // Calibration tick marks along outer rim
+      ctx.strokeStyle = 'rgba(62, 196, 212, 0.65)';
+      ctx.lineWidth = 1.2;
+      for (let t = 0; t < 12; t++) {
+        const ta = (t * Math.PI * 2) / 12;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ta) * (r - 5), cy + Math.sin(ta) * (r - 5));
+        ctx.lineTo(cx + Math.cos(ta) * (r - 1), cy + Math.sin(ta) * (r - 1));
         ctx.stroke();
       }
 
@@ -2534,13 +2520,13 @@ export class Table3Renderer {
       if (tr.phase === 'ACTIVE') {
         drawPixelText(
           ctx,
-          pulse ? 'ROULETTE' : 'TESLA VORTEX',
+          pulse ? 'ROULETTE' : 'SCANNER',
           cx,
           cy - 34,
-          pulse ? '#FFF8CC' : '#72F2FA',
+          pulse ? '#FFF8CC' : '#3EC4D4',
           1,
           'center',
-          '#070B14',
+          '#0B101D',
         );
       }
 
@@ -2716,15 +2702,16 @@ export class Table3Renderer {
         ctx.fillStyle = i < boss.hp ? (boss.hp <= 2 ? '#E04848' : '#F2C94C') : '#1B253A';
         ctx.fillRect(barX + i * segW + 0.5, barY, segW - 1, 5);
       }
+      const bossLabel = spec?.name ?? boss.species.toUpperCase();
       drawPixelText(
         ctx,
-        `${boss.species.toUpperCase()} ${formatTimerClock(boss.timeRemainingMs, 0)}`,
+        `${bossLabel} ${formatTimerClock(boss.timeRemainingMs, 0)}`,
         boss.x,
         barY - 9,
         '#FFE066',
         1,
         'center',
-        '#070B14',
+        '#0B101D',
       );
       ctx.restore();
     }
@@ -2944,7 +2931,7 @@ export class Table3Renderer {
 
     drawPixelText(
       ctx,
-      isGraceOpen ? '2X WARP!' : vw.lit || hasRides ? 'WARP!' : 'WARP',
+      isGraceOpen ? '2X SAS!' : vw.lit || hasRides ? 'SAS WARP!' : 'SAS WARP',
       gx,
       gy + 17,
       isGraceOpen
@@ -2954,11 +2941,11 @@ export class Table3Renderer {
         : vw.lit || hasRides
           ? pulse
             ? '#FFE066'
-            : '#72F2FA'
+            : '#3EC4D4'
           : '#7B8FA8',
       1,
       'center',
-      '#070B14',
+      '#0B101D',
     );
     ctx.restore();
   }
@@ -3017,7 +3004,7 @@ export class Table3Renderer {
     }
     drawPixelText(
       ctx,
-      'RELAY',
+      'PROBE',
       dx,
       dy - 24,
       ds.activeFlashMs > 0 || ds.chargeHits >= 1 ? '#FFE066' : '#F2C94C',
@@ -3155,12 +3142,12 @@ export class Table3Renderer {
       ctx.strokeRect(px, py, 6, 4);
     }
     if (!me.open) {
-      drawPixelText(ctx, 'SURGE 1X', mx + 6, my - 29, '#FFE066', 1, 'center', '#0B101D');
+      drawPixelText(ctx, 'IMG 1X', mx + 6, my - 29, '#FFE066', 1, 'center', '#0B101D');
     } else if (mc.tier === 2) {
       const pulseMax = Math.floor(timeSec * 8) % 2 === 0;
       drawPixelText(ctx, 'MAX! HIT', mx + 4, my - 29, pulseMax ? '#FFE066' : '#FFF8CC', 1, 'center', '#0B101D');
     } else {
-      drawPixelText(ctx, 'CHARGE', mx + 4, my - 29, '#5CE1E6', 1, 'center', '#0B101D');
+      drawPixelText(ctx, 'ISOLATE', mx + 4, my - 29, '#3EC4D4', 1, 'center', '#0B101D');
     }
     ctx.restore();
 
@@ -3194,7 +3181,7 @@ export class Table3Renderer {
         ctx.lineWidth = 1;
         ctx.strokeRect(px, py, 5, 4);
       }
-      drawPixelText(ctx, `SWEEPB`, ex, ey - 24, '#72F2FA', 1, 'center', '#0B101D');
+      drawPixelText(ctx, `DAEMON`, ex, ey - 24, '#3EC4D4', 1, 'center', '#0B101D');
       ctx.restore();
     }
 
@@ -3285,12 +3272,12 @@ export class Table3Renderer {
       }
       const emblemLabel =
         db.stage === 'EGG'
-          ? `EGG ${db.stageHits}/3`
+          ? `TRIAGE ${db.stageHits}/3`
           : db.stage === 'BOSSSTAGE1'
-            ? `BOSSSTAGE1 ${db.stageHits}/3`
+            ? `DROPPER ${db.stageHits}/3`
             : db.stage === 'BOSSSTAGE2'
-              ? `BUZZ ${db.stageHits}/3`
-              : `STONE ${db.stonesCollected}/3`;
+              ? `LOCKER ${db.stageHits}/3`
+              : `IMG ${db.stonesCollected}/3`;
       drawPixelText(
         ctx,
         emblemLabel,
@@ -3370,15 +3357,10 @@ export class Table3Renderer {
     const flipX = Math.max(0.16, Math.abs(cosSpin));
     const isEdgeOn = Math.abs(cosSpin) < 0.28;
 
-    const traceCrystal = (): void => {
+    // 3. Draw 3 compact spinning 3D Forensic Disk Image / Hash Drive cartridges during STONES stage
+    const traceDrive = (): void => {
       ctx.beginPath();
-      ctx.moveTo(0, -9);
-      ctx.lineTo(6.5, -3.5);
-      ctx.lineTo(5.5, 5.5);
-      ctx.lineTo(0, 9);
-      ctx.lineTo(-5.5, 5.5);
-      ctx.lineTo(-6.5, -3.5);
-      ctx.closePath();
+      ctx.roundRect(-6.5, -7.5, 13, 15, 2);
     };
 
     ctx.save();
@@ -3403,66 +3385,66 @@ export class Table3Renderer {
 
     ctx.translate(0, bobY);
 
-    // 3D rotating extrusion stack
+    // 3D rotating Forensic Disk Image extrusion stack
     for (const layer of [
-      { depth: 3.2, fill: '#070B14' },
-      { depth: 2.0, fill: isEdgeOn ? '#FFE066' : '#0E4D4A' },
-      { depth: 1.0, fill: isEdgeOn ? '#FFFCE0' : '#1E8078' },
+      { depth: 3.2, fill: '#0B101D' },
+      { depth: 2.0, fill: isEdgeOn ? '#F2C94C' : '#162440' },
+      { depth: 1.0, fill: isEdgeOn ? '#FFFCE0' : '#2B4675' },
     ]) {
       ctx.save();
       ctx.translate(sinSpin * layer.depth * scale, layer.depth * 0.35 * scale);
       ctx.scale(scale * flipX, scale);
-      traceCrystal();
+      traceDrive();
       ctx.fillStyle = layer.fill;
       ctx.fill();
       ctx.restore();
     }
 
-    // Front faceted emerald-gold crystal face
+    // Front brushed-steel cartridge face with glowing cyan platter & amber write-protect tab
     ctx.save();
     ctx.scale(scale * flipX, scale);
-    const grad = ctx.createLinearGradient(0, -9, 0, 9);
+    const grad = ctx.createLinearGradient(0, -8, 0, 8);
     if (isEdgeOn) {
       grad.addColorStop(0, '#FFFFFF');
-      grad.addColorStop(0.5, '#FFFCE0');
-      grad.addColorStop(1, '#FFD447');
+      grad.addColorStop(0.5, '#FFF8CC');
+      grad.addColorStop(1, '#F2C94C');
     } else {
-      grad.addColorStop(0, '#A8F5C4');
-      grad.addColorStop(0.5, '#2CB89B');
-      grad.addColorStop(1, '#126E66');
+      grad.addColorStop(0, '#4E6E9E');
+      grad.addColorStop(0.5, '#1B2E52');
+      grad.addColorStop(1, '#0F1829');
     }
-    traceCrystal();
+    traceDrive();
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = isEdgeOn ? '#FFFCE0' : '#070B14';
+    ctx.strokeStyle = isEdgeOn ? '#FFF8CC' : '#0B101D';
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
-    // Embedded crisp yellow lightning bolt icon
-    ctx.fillStyle = '#FFE066';
-    ctx.beginPath();
-    ctx.moveTo(1.5, -5.5);
-    ctx.lineTo(-2.5, 0.5);
-    ctx.lineTo(0.2, 0.5);
-    ctx.lineTo(-1.5, 5.5);
-    ctx.lineTo(3.2, -0.8);
-    ctx.lineTo(0.5, -0.8);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = '#070B14';
-    ctx.lineWidth = 0.7;
-    ctx.stroke();
+    // Metallic shutter top bar
+    ctx.fillStyle = '#9FB0C7';
+    ctx.fillRect(-4.5, -7, 8, 4);
+    ctx.fillStyle = '#0B101D';
+    ctx.fillRect(-1, -6.5, 2.5, 3);
+    // Spinning cyan magnetic platter readout window
+    ctx.fillStyle = '#0B101D';
+    ctx.fillRect(-4.5, -1, 9, 6);
+    ctx.fillStyle = '#3EC4D4';
+    ctx.fillRect(-3.5, 0.5, 7, 1.8);
+    ctx.fillStyle = '#8FF2FF';
+    ctx.fillRect(-3.5, 3, 4.5, 1.2);
+    // Amber write-protect corner notch
+    ctx.fillStyle = '#F2C94C';
+    ctx.fillRect(3.2, 4.8, 2, 2);
     ctx.restore();
 
     ctx.restore();
   }
 
   /**
-   * Enlarged Table1-SideBossA-scale 26-segment serpentine looping SweepC!
-   * Emerges from Top Cove (306,377), arches across mid-playfield, dives into Bottom Cove (310,449).
-   * Styled from reference art: deep slate-navy body, warm cream belly & scalloped fins,
-   * round crimson 4-fang sucker mouth, yellow cheek/eye flare + crimson eye,
-   * crimson-ringed yellow electric spots, sweeping leaf-tipped head crest & twin 3-clawed arm-fins.
+   * 26-segment articulated cybernetic Ransomware Worm (WORM):
+   * Emerges from Top Optical Airlock (306,377), surges across mid-playfield, dives into Bottom Airlock (310,449).
+   * Dark navy armored plating (#162440/#0B101D), pulsing amber/crimson encryption nodes (#F2C94C/#E04848),
+   * forensic-cyan spine trace lights (#3EC4D4), and twin glowing cyan payload mandibles.
    */
   private drawSweepCLoop(
     ctx: CanvasRenderingContext2D,
@@ -3475,121 +3457,19 @@ export class Table3Renderer {
     const hitFlash = el.flashMs > 0;
     const variant = el.isVariant;
     const outline = '#0B101D';
-    const bodyMain = hitFlash ? '#FFFFFF' : variant ? '#2A635A' : '#25445E';
-    const bodyHi = hitFlash ? '#FFFFFF' : variant ? '#428C7E' : '#3B6280';
-    const bodyShade = hitFlash ? '#E5F2FA' : variant ? '#183D37' : '#162B3D';
-    const bellyMain = hitFlash ? '#FFFFFF' : '#F2D89B';
-    const bellyShade = hitFlash ? '#F5F0E0' : '#D6B46C';
-    const finWeb = hitFlash ? '#FFFFFF' : '#F2D89B';
-    const finShade = hitFlash ? '#EFE8D4' : '#D4B572';
-    const mouthRim = hitFlash ? '#FFFFFF' : '#D94B4B';
-    const mouthHi = hitFlash ? '#FFFFFF' : '#F27979';
-    const mouthInner = hitFlash ? '#DDEBF2' : '#3A1015';
-    const spotCore = hitFlash ? '#FFFFFF' : '#F5D442';
-    const spotHi = hitFlash ? '#FFFFFF' : '#FFE873';
-    const spotRing = hitFlash ? '#FFFFFF' : '#D94B4B';
-    const secondaryColor = '#5CE1E6';
-
-    const drawArmFin = (uAnchor: number, sideSign: 1 | -1, isNear: boolean): void => {
-      if (uAnchor <= 0.04 || uAnchor >= 0.96) return;
-      const pt = engine.sampleSweepCSpline(uAnchor);
-      const wave = Math.sin(timeSec * 5.2 + (isNear ? 0 : 1.4)) * 0.14;
-      const paddleScale = isNear ? 1.0 : 0.9;
-
-      ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.rotate(pt.angle);
-      if (Math.cos(pt.angle) < 0) ctx.scale(1, -1);
-      ctx.scale(paddleScale, paddleScale);
-      ctx.rotate(sideSign * 0.42 + wave);
-
-      // Muscular elongated navy paddle arm
-      const armReachX = isNear ? -6 : -3;
-      const armReachY = sideSign * (isNear ? 24 : -22);
-      ctx.fillStyle = bodyMain;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-5, sideSign * 2);
-      ctx.quadraticCurveTo(armReachX - 8, armReachY * 0.55, armReachX - 9, armReachY * 0.85);
-      ctx.quadraticCurveTo(armReachX - 6, armReachY + sideSign * 4, armReachX + 2, armReachY + sideSign * 2);
-      ctx.quadraticCurveTo(armReachX + 8, armReachY * 0.72, 4, sideSign * 2);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle dorsal sheen ridge along forearm
-      if (!hitFlash) {
-        ctx.strokeStyle = bodyHi;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(-2, sideSign * 4);
-        ctx.quadraticCurveTo(armReachX - 4, armReachY * 0.55, armReachX - 3, armReachY * 0.82);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-5, sideSign * 2);
-      ctx.quadraticCurveTo(armReachX - 8, armReachY * 0.55, armReachX - 9, armReachY * 0.85);
-      ctx.quadraticCurveTo(armReachX - 6, armReachY + sideSign * 4, armReachX + 2, armReachY + sideSign * 2);
-      ctx.quadraticCurveTo(armReachX + 8, armReachY * 0.72, 4, sideSign * 2);
-      ctx.closePath();
-      ctx.stroke();
-
-      // Crimson-ringed yellow circular palm electric pad + secondary wrist spot
-      const padX = armReachX - 1.5;
-      const padY = armReachY * 0.82;
-      ctx.fillStyle = spotRing;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.ellipse(padX, padY, 4.1, 3.6, sideSign * 0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = spotCore;
-      ctx.beginPath();
-      ctx.ellipse(padX, padY, 2.5, 2.1, sideSign * 0.25, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = spotRing;
-      ctx.beginPath();
-      ctx.arc(padX + 2.8, padY - sideSign * 5.8, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = spotHi;
-      ctx.beginPath();
-      ctx.arc(padX + 2.8, padY - sideSign * 5.8, 1.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 3 sharp white claws at the paddle rim
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.05;
-      const claws: readonly [number, number, number][] = [
-        [armReachX - 7.5, armReachY - sideSign * 1.2, -0.7],
-        [armReachX - 3.0, armReachY + sideSign * 2.2, -0.1],
-        [armReachX + 2.8, armReachY + sideSign * 1.2, 0.55],
-      ];
-      for (const [cx, cy, cAng] of claws) {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(cAng + (sideSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5));
-        ctx.beginPath();
-        ctx.moveTo(0, -2.0);
-        ctx.lineTo(5.2, 0);
-        ctx.lineTo(0, 2.0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-      }
-      ctx.restore();
-    };
+    const plateDark = hitFlash ? '#FFFFFF' : variant ? '#241838' : '#101A2E';
+    const plateMid = hitFlash ? '#FFFFFF' : variant ? '#3D2659' : '#1A2D4F';
+    const plateHi = hitFlash ? '#FFFFFF' : variant ? '#6E4599' : '#335385';
+    const spineCyan = hitFlash ? '#FFFFFF' : '#3EC4D4';
+    const nodeAmber = hitFlash ? '#FFFFFF' : '#F2C94C';
+    const nodeCrimson = hitFlash ? '#FFFFFF' : '#E04848';
+    const pulseTick = Math.floor(timeSec * 8) % 2 === 0;
 
     ctx.save();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // Clip cleanly at the cove mouth rim (x <= 298) so it emerges FROM & dives INTO the cove
+    // Clip cleanly at the Quarantine Data Conduit bulkhead rim (x <= 298)
     ctx.save();
     ctx.beginPath();
     ctx.rect(12, 260, 286, 320);
@@ -3598,63 +3478,43 @@ export class Table3Renderer {
     const segCount = 26;
 
     // 1. Floor drop shadow
-    ctx.fillStyle = 'rgba(7, 14, 24, 0.38)';
+    ctx.fillStyle = 'rgba(7, 12, 22, 0.44)';
     for (let i = segCount; i >= 0; i--) {
       const frac = i / segCount;
       const u = el.headU - frac * el.bodyLenU;
       if (u <= 0.02 || u >= 0.98) continue;
       const pt = engine.sampleSweepCSpline(u);
-      const rad = i === 0 ? 14 : Math.max(6.2, 12.2 - frac * 5.4);
+      const rad = i === 0 ? 14 : Math.max(6.2, 12.2 - frac * 5.2);
       ctx.beginPath();
       ctx.arc(pt.x + 3.5, pt.y + 5.5, rad, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 2. Curved tapered navy tail tip + serrated warm-cream dorsal fin web
+    // 2. Articulated armored tail stinger
     const tailU = el.headU - el.bodyLenU;
     if (tailU > 0.02 && tailU < 0.98) {
       const tailPt = engine.sampleSweepCSpline(tailU);
       ctx.save();
       ctx.translate(tailPt.x, tailPt.y);
       ctx.rotate(tailPt.angle + Math.PI);
-      if (Math.cos(tailPt.angle) < 0) ctx.scale(1, -1);
-
-      // Scalloped cream dorsal tail webbing
-      ctx.fillStyle = finWeb;
+      ctx.fillStyle = plateDark;
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.moveTo(-2, -3.5);
-      ctx.lineTo(3, -10.5);
-      ctx.lineTo(6.5, -7.5);
-      ctx.lineTo(10.5, -12.5);
-      ctx.lineTo(14.5, -8.0);
-      ctx.lineTo(17.5, -4.5);
-      ctx.lineTo(2, -1);
-      ctx.closePath();
-      ctx.fill();
-      if (!hitFlash) {
-        ctx.fillStyle = finShade;
-        ctx.fillRect(0, -4, 13, 2.2);
-      }
-      ctx.stroke();
-
-      // Tapered upward-curving navy tail blade
-      ctx.fillStyle = bodyMain;
-      ctx.beginPath();
-      ctx.moveTo(0, -4.5);
-      ctx.quadraticCurveTo(10, -4.5, 19.5, -9.5);
-      ctx.quadraticCurveTo(13, 3.5, 0, 4.5);
+      ctx.moveTo(0, -5);
+      ctx.lineTo(14, -2);
+      ctx.lineTo(20, 0);
+      ctx.lineTo(14, 2);
+      ctx.lineTo(0, 5);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = pulseTick ? spineCyan : nodeAmber;
+      ctx.fillRect(10, -1, 6, 2);
       ctx.restore();
     }
 
-    // 3. Far-side muscular clawed arm-fin (drawn behind torso)
-    drawArmFin(el.headU - 0.21 * el.bodyLenU, -1, false);
-
-    // 4. Seamless tapered serpentine eel body (multi-pass borderless tube — zero bead seams!)
+    // 3. Gather 26 articulated armored cybernetic segments
     const segSamples: { x: number; y: number; angle: number; frac: number; rx: number; ry: number; i: number }[] = [];
     for (let i = segCount; i >= 1; i--) {
       const frac = i / segCount;
@@ -3666,363 +3526,152 @@ export class Table3Renderer {
         y: pt.y,
         angle: pt.angle,
         frac,
-        rx: Math.max(7.2, 13.4 - frac * 5.6),
-        ry: Math.max(5.6, 11.2 - frac * 4.9),
+        rx: Math.max(6.2, 11.4 - frac * 4.2),
+        ry: Math.max(5.8, 10.6 - frac * 4.2),
         i,
       });
     }
 
-    // 4a. Scalloped warm-cream dorsal & ventral fins protruding behind the outer silhouette
-    for (const seg of segSamples) {
-      const { x, y, angle, frac, ry, i } = seg;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(angle);
-      if (Math.cos(angle) < 0) ctx.scale(1, -1);
-
-      // Scalloped warm-cream dorsal fin spines along mid/rear spine
-      if (i >= 10 && i <= segCount - 2 && i % 3 === 1) {
-        const finH = 6.8 - frac * 1.4;
-        ctx.fillStyle = finWeb;
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        ctx.moveTo(-5.0, -ry * 0.55);
-        ctx.lineTo(-1.4, -ry - finH);
-        ctx.lineTo(1.8, -ry - finH * 0.52);
-        ctx.lineTo(4.4, -ry - finH * 0.9);
-        ctx.lineTo(5.8, -ry * 0.55);
-        ctx.closePath();
-        ctx.fill();
-        if (!hitFlash) {
-          ctx.fillStyle = finShade;
-          ctx.fillRect(-3.2, -ry - 1.4, 7.2, 2.2);
-        }
-        ctx.stroke();
+    // Pass A: dark flexible spine connector links between segments
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 7;
+    if (segSamples.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(segSamples[0].x, segSamples[0].y);
+      for (let k = 1; k < segSamples.length; k++) {
+        ctx.lineTo(segSamples[k].x, segSamples[k].y);
       }
+      ctx.stroke();
+      ctx.strokeStyle = spineCyan;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
 
-      // Scalloped warm-cream paired ventral pelvic fins on mid-body
-      if (i === 13 || i === 17) {
-        ctx.fillStyle = finWeb;
+    // Pass B: individual beveled cybernetic navy armor carapace segments
+    for (const seg of segSamples) {
+      ctx.save();
+      ctx.translate(seg.x, seg.y);
+      ctx.rotate(seg.angle);
+
+      // Side armor claw fins on every 4th segment
+      if (seg.i % 4 === 2 && seg.i < segCount - 2) {
+        ctx.fillStyle = plateDark;
         ctx.strokeStyle = outline;
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        ctx.moveTo(-4.2, ry * 0.55);
-        ctx.quadraticCurveTo(-5.2, ry + 7.8, 2.6, ry + 6.8);
-        ctx.quadraticCurveTo(6.8, ry + 4.8, 4.8, ry * 0.55);
-        ctx.closePath();
-        ctx.fill();
-        if (!hitFlash) {
-          ctx.strokeStyle = finShade;
-          ctx.lineWidth = 1;
+        ctx.lineWidth = 1.1;
+        for (const side of [-1, 1]) {
           ctx.beginPath();
-          ctx.moveTo(-1, ry * 0.72);
-          ctx.lineTo(-1.2, ry + 5.4);
-          ctx.moveTo(2, ry * 0.72);
-          ctx.lineTo(2.4, ry + 4.9);
+          ctx.moveTo(-3, side * (seg.ry - 1));
+          ctx.lineTo(2, side * (seg.ry + 4.8));
+          ctx.lineTo(5, side * (seg.ry - 1));
+          ctx.closePath();
+          ctx.fill();
           ctx.stroke();
         }
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        ctx.moveTo(-4.2, ry * 0.55);
-        ctx.quadraticCurveTo(-5.2, ry + 7.8, 2.6, ry + 6.8);
-        ctx.quadraticCurveTo(6.8, ry + 4.8, 4.8, ry * 0.55);
-        ctx.closePath();
-        ctx.stroke();
       }
-      ctx.restore();
-    }
 
-    // 4b. Pass 1 — Unified crisp dark #0B101D outer contour silhouette
-    ctx.fillStyle = outline;
-    for (const seg of segSamples) {
-      ctx.save();
-      ctx.translate(seg.x, seg.y);
-      ctx.rotate(seg.angle);
+      // Main chamfered rectangular armor plate
+      ctx.fillStyle = seg.i % 2 === 0 ? plateMid : plateDark;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(0, 0, seg.rx + 1.5, seg.ry + 1.5, 0, 0, Math.PI * 2);
+      ctx.roundRect(-seg.rx * 0.72, -seg.ry, seg.rx * 1.44, seg.ry * 2, 3.2);
       ctx.fill();
-      ctx.restore();
-    }
+      ctx.stroke();
 
-    // 4c. Pass 2 — Seamless slate-navy body tube fill
-    ctx.fillStyle = bodyMain;
-    for (const seg of segSamples) {
-      ctx.save();
-      ctx.translate(seg.x, seg.y);
-      ctx.rotate(seg.angle);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, seg.rx, seg.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // 4d. Pass 3 — Continuous dorsal highlight sheen & deep side shade ribbons
-    if (!hitFlash) {
-      for (const seg of segSamples) {
-        ctx.save();
-        ctx.translate(seg.x, seg.y);
-        ctx.rotate(seg.angle);
-        if (Math.cos(seg.angle) < 0) ctx.scale(1, -1);
-        ctx.fillStyle = bodyShade;
-        ctx.beginPath();
-        ctx.ellipse(0, seg.ry * 0.08, seg.rx * 0.96, seg.ry * 0.44, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = bodyHi;
-        ctx.beginPath();
-        ctx.ellipse(0, -seg.ry * 0.58, seg.rx * 0.92, seg.ry * 0.30, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+      // Top beveled steel highlight strip
+      if (!hitFlash) {
+        ctx.fillStyle = plateHi;
+        ctx.fillRect(-seg.rx * 0.52, -seg.ry + 1.5, seg.rx * 1.04, 2.2);
       }
-    }
 
-    // 4e. Pass 4 — Smooth continuous warm-cream ventral belly stripe
-    for (const seg of segSamples) {
-      ctx.save();
-      ctx.translate(seg.x, seg.y);
-      ctx.rotate(seg.angle);
-      if (Math.cos(seg.angle) < 0) ctx.scale(1, -1);
-      ctx.fillStyle = bellyShade;
-      ctx.beginPath();
-      ctx.ellipse(0, seg.ry * 0.54, seg.rx * 0.95, seg.ry * 0.48, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = bellyMain;
-      ctx.beginPath();
-      ctx.ellipse(0, seg.ry * 0.62, seg.rx * 0.92, seg.ry * 0.38, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // Pulsing amber/crimson encryption link node down the spine
+      const waveLit = (Math.floor(timeSec * 12) - seg.i) % 5 === 0;
+      const nodeCol = waveLit
+        ? nodeAmber
+        : seg.i % 3 === 0
+          ? nodeCrimson
+          : spineCyan;
+      ctx.fillStyle = outline;
+      ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+      ctx.fillStyle = hitFlash ? '#FFFFFF' : nodeCol;
+      ctx.fillRect(-1.8, -1.8, 3.6, 3.6);
+
       ctx.restore();
     }
 
-    // 4f. Pass 5 — Spaced crimson-ringed bright-yellow electric flank spots (matching reference count)
-    if (!hitFlash) {
-      for (const seg of segSamples) {
-        if (seg.i !== 3 && seg.i !== 6 && seg.i !== 11 && seg.i !== 16 && seg.i !== 21) continue;
-        const sr = Math.max(2.0, 3.8 - seg.frac * 1.4);
-        ctx.save();
-        ctx.translate(seg.x, seg.y);
-        ctx.rotate(seg.angle);
-        if (Math.cos(seg.angle) < 0) ctx.scale(1, -1);
-        ctx.fillStyle = spotRing;
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.ellipse(0, -seg.ry * 0.24, sr * 1.15, sr * 0.88, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = spotCore;
-        ctx.beginPath();
-        ctx.ellipse(0, -seg.ry * 0.24, sr * 0.72, sr * 0.54, 0, 0, Math.PI * 2);
-        ctx.fill();
-        if (seg.i === 3 || seg.i === 11) {
-          ctx.fillStyle = spotHi;
-          ctx.beginPath();
-          ctx.arc(sr * 1.35, -seg.ry * 0.14, 1.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-    }
-
-    // 5. Near-side muscular clawed arm-fin (drawn over torso)
-    drawArmFin(el.headU - 0.13 * el.bodyLenU, 1, true);
-
-    // 6. Iconic SweepC lamprey head!
+    // 4. Armored Cybernetic Ransomware Worm Head + twin glowing cyan payload mandibles
     if (el.headU > 0.02 && el.headU < 0.98) {
       const headPt = engine.sampleSweepCSpline(el.headU);
-      const flipY = Math.cos(headPt.angle) < 0 ? -1 : 1;
-      const crestFlutter = Math.sin(timeSec * 6.5) * 1.8;
+      const jawOpen = Math.sin(timeSec * 10) * 1.8;
 
       ctx.save();
       ctx.translate(headPt.x, headPt.y);
       ctx.rotate(headPt.angle);
-      ctx.scale(1, flipY);
 
-      // Sweeping scalloped cream webbing hanging under head-fin crest
-      ctx.fillStyle = finWeb;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.moveTo(-6, -11.5);
-      ctx.quadraticCurveTo(-18, -14.5, -28, -13.5 + crestFlutter);
-      ctx.lineTo(-24, -7.5 + crestFlutter * 0.8);
-      ctx.lineTo(-19, -9.8 + crestFlutter * 0.5);
-      ctx.lineTo(-14, -7.0 + crestFlutter * 0.3);
-      ctx.lineTo(-9, -8.5);
-      ctx.closePath();
-      ctx.fill();
-      if (!hitFlash) {
-        ctx.strokeStyle = finShade;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(-14, -12);
-        ctx.lineTo(-14.5, -7.5);
-        ctx.moveTo(-20, -13);
-        ctx.lineTo(-19.5, -9.2);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      ctx.moveTo(-6, -11.5);
-      ctx.quadraticCurveTo(-18, -14.5, -28, -13.5 + crestFlutter);
-      ctx.lineTo(-24, -7.5 + crestFlutter * 0.8);
-      ctx.lineTo(-19, -9.8 + crestFlutter * 0.5);
-      ctx.lineTo(-14, -7.0 + crestFlutter * 0.3);
-      ctx.lineTo(-9, -8.5);
-      ctx.closePath();
-      ctx.stroke();
-
-      // Long flowing dark-navy head-fin crest ribbon into leaf-shaped tip
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 5.2;
-      ctx.beginPath();
-      ctx.moveTo(-4, -9.2);
-      ctx.quadraticCurveTo(-16, -18.5, -31, -15.5 + crestFlutter);
-      ctx.stroke();
-      ctx.strokeStyle = bodyMain;
-      ctx.lineWidth = 2.8;
-      ctx.stroke();
-      if (!hitFlash) {
-        ctx.strokeStyle = bodyHi;
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.moveTo(-5, -10);
-        ctx.quadraticCurveTo(-16, -19.2, -30, -16.2 + crestFlutter);
-        ctx.stroke();
-      }
-      // Leaf-shaped crest tip
-      ctx.save();
-      ctx.translate(-32.5, -15.8 + crestFlutter);
-      ctx.rotate(-0.22);
-      ctx.fillStyle = bodyMain;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 5.4, 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-
-      // Sculpted slate-navy skull & warm-cream throat
-      ctx.fillStyle = bodyMain;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-12, -8.5);
-      ctx.quadraticCurveTo(-1, -13.5, 11, -7.2);
-      ctx.lineTo(12, 6.2);
-      ctx.quadraticCurveTo(2, 10.2, -12, 7.6);
-      ctx.closePath();
-      ctx.fill();
-      if (!hitFlash) {
-        ctx.fillStyle = bodyHi;
-        ctx.beginPath();
-        ctx.moveTo(-10, -8.2);
-        ctx.quadraticCurveTo(-1, -12.4, 8, -7.2);
-        ctx.lineTo(6, -5.2);
-        ctx.quadraticCurveTo(-1, -9.2, -10, -6.2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = bellyMain;
-        ctx.beginPath();
-        ctx.moveTo(-11, 3.8);
-        ctx.quadraticCurveTo(1, 9.2, 10, 5.5);
-        ctx.lineTo(9, 2.8);
-        ctx.quadraticCurveTo(0, 5.2, -11, 1.8);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.stroke();
-
-      // Swept bright-yellow cheek / eye flare
-      if (!hitFlash) {
-        ctx.fillStyle = spotCore;
+      // Twin articulated cyan payload mandibles
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.fillStyle = plateHi;
         ctx.strokeStyle = outline;
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.moveTo(6.5, -5.2);
-        ctx.quadraticCurveTo(-2, -9.2, -7.2, -4.6);
-        ctx.quadraticCurveTo(-4.8, -1.8, -1.8, -4.0);
-        ctx.quadraticCurveTo(2.5, -1.8, 6.8, -2.5);
+        ctx.moveTo(8, side * 5);
+        ctx.lineTo(22, side * (11 + jawOpen));
+        ctx.lineTo(26, side * (4 + jawOpen * 0.5));
+        ctx.lineTo(14, side * 2);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+
+        // Glowing cyan mandible blade edge
+        ctx.strokeStyle = hitFlash ? '#FFFFFF' : spineCyan;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(14, side * 2.5);
+        ctx.lineTo(25, side * (4.5 + jawOpen * 0.5));
+        ctx.stroke();
+        ctx.restore();
       }
 
-      // Round crimson eye with dark pupil & crisp white highlight
-      ctx.fillStyle = mouthRim;
+      // Outer angular armored head carapace
+      ctx.fillStyle = plateMid;
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(3.0, -4.0, 2.9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = outline;
-      ctx.beginPath();
-      ctx.arc(3.4, -4.0, 1.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(2.3, -5.3, 1.4, 1.4);
-
-      // Iconic prominent round crimson sucker mouth + dark gullet
-      ctx.fillStyle = mouthRim;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(12.2, 0.4, 5.8, 7.6, 0.08, 0, Math.PI * 2);
+      ctx.moveTo(-13, -10);
+      ctx.lineTo(4, -12.5);
+      ctx.lineTo(13, -7);
+      ctx.lineTo(13, 7);
+      ctx.lineTo(4, 12.5);
+      ctx.lineTo(-13, 10);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Bright pink-coral upper lip rim highlight
+      // Rear steel collar + crest bar
       if (!hitFlash) {
-        ctx.strokeStyle = mouthHi;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.ellipse(12.0, -0.4, 4.3, 5.8, 0.08, Math.PI * 1.05, Math.PI * 1.85);
-        ctx.stroke();
+        ctx.fillStyle = plateHi;
+        ctx.fillRect(-10, -8, 13, 3);
+        ctx.fillStyle = plateDark;
+        ctx.fillRect(-10, 4, 16, 4);
       }
 
-      // Deep dark inner throat
-      ctx.fillStyle = mouthInner;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.0;
-      ctx.beginPath();
-      ctx.ellipse(12.8, 0.5, 3.0, 4.6, 0.08, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // 4 sharp white triangular fangs (upper-left, upper-right, lower-left, lower-right)
-      ctx.fillStyle = '#FFFFFF';
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 0.9;
-      const fangs: readonly [number, number, number, number][] = [
-        [10.2, -4.6, 1.0, 1],
-        [14.2, -4.2, -0.5, 1],
-        [10.2, 5.5, 1.0, -1],
-        [14.2, 5.2, -0.5, -1],
-      ];
-      for (const [fx, fy, dxTip, dirY] of fangs) {
-        ctx.beginPath();
-        ctx.moveTo(fx - 1.5, fy);
-        ctx.lineTo(fx + dxTip * 0.4, fy + dirY * 3.8);
-        ctx.lineTo(fx + 1.5, fy);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+      // Twin glowing amber/crimson encryption eyes
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = outline;
+        ctx.fillRect(0, side * 6.5 - 2.6, 7, 5.2);
+        ctx.fillStyle = hitFlash ? '#FFFFFF' : nodeCrimson;
+        ctx.fillRect(1, side * 6.5 - 1.8, 5, 3.6);
+        ctx.fillStyle = hitFlash ? '#FFFFFF' : nodeAmber;
+        ctx.fillRect(2, side * 6.5 - 1.0, 3, 2);
       }
 
-      // Crackling electric arc flickers near jaws
-      if (Math.floor(timeSec * 14) % 2 === 0 || hitFlash) {
-        ctx.strokeStyle = hitFlash ? '#FFE066' : secondaryColor;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(18, -4.5);
-        ctx.lineTo(22.5, -7.2);
-        ctx.lineTo(21, -1.2);
-        ctx.lineTo(25, 1.8);
-        ctx.stroke();
-      }
+      // Glowing central payload emitter core visor
+      ctx.fillStyle = outline;
+      ctx.fillRect(7, -3.5, 5, 7);
+      ctx.fillStyle = hitFlash ? '#FFFFFF' : pulseTick ? '#FFE680' : spineCyan;
+      ctx.fillRect(8, -2.5, 3, 5);
+
       ctx.restore();
     }
 
@@ -4044,10 +3693,10 @@ export class Table3Renderer {
       const pulse = Math.floor(timeSec * 6) % 2 === 0;
       drawPixelText(
         ctx,
-        `GET STONES ${db.stonesCollected}/3!`,
+        `GET DISKS ${db.stonesCollected}/3!`,
         bx,
         by - 28,
-        pulse ? '#FFE066' : '#72F2FA',
+        pulse ? '#FFE066' : '#3EC4D4',
         1,
         'center',
         '#0B101D',
@@ -4067,16 +3716,16 @@ export class Table3Renderer {
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(bx, by, innerR, 0, Math.PI * 2);
-      ctx.strokeStyle = '#5CE1E6';
+      ctx.strokeStyle = '#3EC4D4';
       ctx.stroke();
-      drawPixelText(ctx, 'EVOLVING!', bx, by - 30, '#FFE066', 1, 'center', '#0B101D');
+      drawPixelText(ctx, 'DECRYPTING!', bx, by - 30, '#FFE066', 1, 'center', '#0B101D');
       ctx.restore();
       return;
     }
 
     if (db.phase !== 'BOSS') return;
 
-    // Segmented 6-pip crisp 1px-outlined HP bar & status emblem above Boss3Core
+    // Segmented 6-pip crisp 1px-outlined HP bar & status emblem above WIPER CORE
     ctx.save();
     ctx.lineWidth = 1;
     const barW = 54;
@@ -4086,20 +3735,20 @@ export class Table3Renderer {
     ctx.fillRect(barX - 1, barY - 1, barW + 2, 7);
     const segW = Math.floor(barW / db.maxHp);
     for (let i = 0; i < db.maxHp; i++) {
-      ctx.fillStyle = i < db.hp ? (db.hp <= 2 ? '#E04848' : '#F2C94C') : '#1B253A';
+      ctx.fillStyle = i < db.hp ? (db.hp <= 2 ? '#E04848' : '#F2C94C') : '#162440';
       ctx.fillRect(barX + i * segW + 1, barY, segW - 1, 5);
     }
     ctx.strokeStyle = '#0B101D';
     ctx.strokeRect(barX - 1, barY - 1, barW + 2, 7);
 
     const clock = formatTimerClock(db.timeRemainingMs, 0);
-    drawPixelText(ctx, `BOSS3CORE ${clock}`, bx, barY - 9, '#FFE066', 1, 'center', '#0B101D');
+    drawPixelText(ctx, `WIPER CORE ${clock}`, bx, barY - 9, '#FFE066', 1, 'center', '#0B101D');
     drawPixelText(
       ctx,
-      db.shieldActive ? 'SHIELD' : 'STRIKE!',
+      db.shieldActive ? 'FIREWALL' : 'STRIKE!',
       bx,
       by + 24,
-      db.shieldActive ? '#5CE1E6' : '#FFE066',
+      db.shieldActive ? '#3EC4D4' : '#FFE066',
       1,
       'center',
       '#0B101D',
@@ -4359,50 +4008,30 @@ export class Table3Renderer {
   ): void {
     const pulse = 0.65 + 0.35 * Math.sin(timeSec * 6.2);
 
-    // 1. BoltNode-Ear Surge Ramp Entry Arch at (98, 434) leading around TowerCore Tower
+    // 1. Clean-Room Fiber Imaging Loop Entry Arch at (98, 434)
     ctx.save();
     ctx.translate(98, 434);
-    // Twin copper arch posts framing the ramp mouth
-    ctx.fillStyle = '#D9A834';
-    ctx.strokeStyle = '#070B14';
+    ctx.fillStyle = '#2B4675';
+    ctx.strokeStyle = '#0B101D';
     ctx.lineWidth = 1.4;
     ctx.fillRect(-15, -6, 5, 16);
     ctx.strokeRect(-15, -6, 5, 16);
     ctx.fillRect(10, -6, 5, 16);
     ctx.strokeRect(10, -6, 5, 16);
 
-    // Overhead dark-steel gantry bar
-    ctx.fillStyle = '#1B253A';
-    ctx.fillRect(-16, -12, 32, 7);
-    ctx.strokeRect(-16, -12, 32, 7);
-
-    // Twin angled BoltNode-yellow/black lightning-ear fins
+    // Optical scanner gantry bar
+    ctx.fillStyle = '#162440';
+    ctx.fillRect(-18, -12, 36, 7);
+    ctx.strokeRect(-18, -12, 36, 7);
+    // Clean-room optical corner beacons
     for (const side of [-1, 1]) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(side * 9, -12);
-      ctx.lineTo(side * 16, -24);
-      ctx.lineTo(side * 4, -12);
-      ctx.closePath();
-      ctx.fillStyle = '#F2C94C';
-      ctx.fill();
-      ctx.strokeStyle = '#070B14';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      // Dark ear tip
-      ctx.beginPath();
-      ctx.moveTo(side * 12.6, -18.2);
-      ctx.lineTo(side * 16, -24);
-      ctx.lineTo(side * 10.6, -19.5);
-      ctx.closePath();
-      ctx.fillStyle = '#070B14';
-      ctx.fill();
-      ctx.restore();
+      ctx.fillStyle = '#3EC4D4';
+      ctx.fillRect(side * 15 - 2, -11, 4, 5);
+      ctx.strokeRect(side * 15 - 2, -11, 4, 5);
     }
 
     // Pulsing double upward chevrons below arch mouth
-    ctx.strokeStyle = `rgba(255, 224, 102, ${pulse.toFixed(2)})`;
+    ctx.strokeStyle = `rgba(242, 201, 76, ${pulse.toFixed(2)})`;
     ctx.lineWidth = 1.9;
     for (const oy of [15, 22]) {
       ctx.beginPath();
@@ -4412,8 +4041,8 @@ export class Table3Renderer {
       ctx.stroke();
     }
 
-    // Label + 3 TowerCore Orb Charge Pips
-    drawPixelText(ctx, 'SURGE', 0, -10.5, '#FFE066', 1, 'center', '#070B14');
+    // Label + 3 Disk Imager Hash Pips
+    drawPixelText(ctx, 'IMAGER', 0, -10.5, '#FFE066', 1, 'center', '#0B101D');
     const orbPips = engine.towerCoreTower.orbPips;
     for (let i = 0; i < 3; i++) {
       ctx.fillStyle = i < orbPips ? '#FFE066' : '#141D2E';
@@ -4619,29 +4248,29 @@ export class Table3Renderer {
     ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 
     // Header + inner rule
-    drawPixelText(ctx, 'TABLE 3 GUIDE', x + w / 2, y + 9, '#FFE066', 1, 'center', '#070B14');
+    drawPixelText(ctx, 'DFIR LAB GUIDE', x + w / 2, y + 9, '#FFE066', 1, 'center', '#0B101D');
     ctx.fillStyle = '#233252';
     ctx.fillRect(x + 10, y + 21, w - 20, 1);
 
     const rows: { color: string; text: string }[] = [
-      { color: '#5CE1E6', text: 'VAULT C2   - 4 SW OPEN CENTER DOOR' },
-      { color: '#E88B2E', text: 'SCOUTNODE    - 2 HITS ZAP 1 SWITCH' },
-      { color: '#2C4975', text: 'ARMORY     - PATH TO 3X GATE' },
-      { color: '#FFE066', text: 'SURGE RAMP - 360 LOOP -> ORB 1-3' },
-      { color: '#2B7D94', text: 'SWEEPA     - 3X->EEL->SWEEPC' },
+      { color: '#3EC4D4', text: 'ISOLATION  - 4 TR OPEN AIRLOCK DOOR' },
+      { color: '#F2C94C', text: 'EDR PROBE  - 2 HITS TRIP 1 PAD' },
+      { color: '#2B4675', text: 'ARMORY     - PATH TO 3X GLASS GATE' },
+      { color: '#FFE066', text: 'IMAGER     - 360 LOOP -> HASH 1-3' },
+      { color: '#E04848', text: 'QUARANTINE - 3X -> DAEMON -> WORM' },
     ];
     rows.forEach((row, i) => {
       const ry = y + 30 + i * 15;
       ctx.fillStyle = row.color;
       ctx.fillRect(x + 14, ry + 1, 5, 5);
-      ctx.strokeStyle = '#070B14';
+      ctx.strokeStyle = '#0B101D';
       ctx.strokeRect(x + 14, ry + 1, 5, 5);
-      drawPixelText(ctx, row.text, x + 26, ry, '#F5F3E8', 1, 'left', '#070B14');
+      drawPixelText(ctx, row.text, x + 26, ry, '#F5F3E8', 1, 'left', '#0B101D');
     });
 
     ctx.fillStyle = '#233252';
     ctx.fillRect(x + 10, y + 105, w - 20, 1);
-    drawPixelText(ctx, 'PULL PLUNGER TO PLAY', x + w / 2, y + 111, '#5CE1E6', 1, 'center', '#070B14');
+    drawPixelText(ctx, 'PULL TAPE-DRIVE TO PLAY', x + w / 2, y + 111, '#3EC4D4', 1, 'center', '#0B101D');
     ctx.restore();
   }
 }

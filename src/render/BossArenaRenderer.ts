@@ -31,12 +31,21 @@ import {
   TABLE4_BOSS_DRAW_H,
   TABLE4_BOSS_DRAW_W,
 } from './Table4BossSprite';
+import {
+  ArenaDataMoteField,
+  drawTable3BossSprite,
+  preloadTable3BossSprite,
+  resolveTable3BossPose,
+  TABLE3_BOSS_DRAW_H,
+  TABLE3_BOSS_DRAW_W,
+} from './Table3BossSprite';
 import { drawCrispFlipper } from './FlipperRenderer';
 import { drawPixelText, formatTimerClock } from './PixelFont';
 
 export class BossArenaRenderer {
   private fireCalderaStaticCache: HTMLCanvasElement | null = null;
   private readonly calderaEmbers = new ArenaEmberField();
+  private readonly dfirDataMotes = new ArenaDataMoteField();
   private grassTempleStaticCache: HTMLCanvasElement | null = null;
   private steelFoundryStaticCache: HTMLCanvasElement | null = null;
   private steelForgeSparks = new ArenaSparkField();
@@ -46,6 +55,7 @@ export class BossArenaRenderer {
   private reducedMotion = false;
 
   constructor() {
+    preloadTable3BossSprite();
     preloadTable4BossBossSprite();
   }
 
@@ -464,15 +474,16 @@ export class BossArenaRenderer {
       }
     }
 
-    // Subtle drifting electric dust motes
-    for (let i = 0; i < 12; i++) {
-      const bx = 38 + ((i * 59 + Math.sin(now * 0.001 + i) * 12) % 284);
-      const by = ARENA_HEIGHT - 36 - ((now * (0.014 + (i % 3) * 0.005) + i * 53) % 480);
-      ctx.fillStyle = i % 3 === 0 ? 'rgba(242, 201, 76, 0.24)' : 'rgba(92, 225, 230, 0.24)';
-      ctx.beginPath();
-      ctx.arc(bx, by, 1.1 + (i % 2) * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Drifting ambient forensic telemetry data motes (capped, zero shadowBlur)
+    this.dfirDataMotes.updateAndDraw(
+      ctx,
+      ARENA_WIDTH,
+      ARENA_TOP,
+      ARENA_HEIGHT - ARENA_TOP,
+      now,
+      this.isReducedMotion(),
+      overloadBoost,
+    );
     void p;
   }
 
@@ -581,7 +592,7 @@ export class BossArenaRenderer {
       ctx.stroke();
     }
 
-    // 8 Overhead High-Voltage Emitter Prongs flanking the spotlight along the arch
+    // 8 Overhead Optical Isolation Scanners flanking the airlock spotlight
     for (let i = 0; i < ELECTRIC_CEILING_PRONGS.length; i++) {
       const pr = ELECTRIC_CEILING_PRONGS[i];
       const flash = Math.min(1, ec.ceilingProngFlashMs[i] / 440);
@@ -590,9 +601,9 @@ export class BossArenaRenderer {
       ctx.save();
       ctx.translate(pr.x, pr.y);
 
-      // Dark metallic trapezoidal bracket housing
-      ctx.fillStyle = '#23324D';
-      ctx.strokeStyle = '#070B14';
+      // Dark brushed-steel scanner housing
+      ctx.fillStyle = '#162440';
+      ctx.strokeStyle = '#0B101D';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(-7, -2);
@@ -603,15 +614,15 @@ export class BossArenaRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Subtle glowing halo behind triangle tip (multi-pass, zero shadowBlur)
-      ctx.fillStyle = flash > 0.05 ? `rgba(255, 224, 102, ${0.28 + flash * 0.35})` : `rgba(92, 225, 230, ${0.18 * pulse})`;
+      // Optical scanner beam cone halo (multi-pass, zero shadowBlur)
+      ctx.fillStyle = flash > 0.05 ? `rgba(242, 201, 76, ${0.28 + flash * 0.35})` : `rgba(62, 196, 212, ${0.18 * pulse})`;
       ctx.beginPath();
       ctx.arc(0, 13, flash > 0.05 ? 11 : 8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Downward glowing cyan-white emitter triangle tip
-      ctx.fillStyle = flash > 0.2 ? '#FFF6B8' : '#5CE1E6';
-      ctx.strokeStyle = '#070B14';
+      // Downward optical lens prism
+      ctx.fillStyle = flash > 0.2 ? '#FFE680' : '#3EC4D4';
+      ctx.strokeStyle = '#0B101D';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(-5.2, 7.5);
@@ -621,19 +632,19 @@ export class BossArenaRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Bright crystalline inner core
+      // Inner forensic beam core
       ctx.fillStyle = flash > 0.2 ? '#FFFFFF' : '#CCF9FF';
       ctx.beginPath();
-      ctx.moveTo(-2.8, 8.5);
-      ctx.lineTo(2.8, 8.5);
-      ctx.lineTo(0, 16.5);
+      ctx.moveTo(-2.6, 8.5);
+      ctx.lineTo(2.6, 8.5);
+      ctx.lineTo(0, 15.5);
       ctx.closePath();
       ctx.fill();
 
       ctx.restore();
     }
 
-    // 4 Beveled 3-tone Gold Wall Capacitor Studs framing the coils & flipper bay
+    // 4 Beveled Amber Lockdown Wall Bolts framing the isolation towers & flipper bay
     for (let i = 0; i < ELECTRIC_WALL_STUDS.length; i++) {
       const stud = ELECTRIC_WALL_STUDS[i];
       const flash = Math.min(1, ec.studFlashMs[i] / 320);
@@ -851,10 +862,10 @@ export class BossArenaRenderer {
     p: NonNullable<BossArenaEngine['config']>['palette'],
     now: number,
   ): void {
-    const drawPentagon = (r: number): void => {
+    const drawHex = (r: number): void => {
       ctx.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 6 + (i * Math.PI) / 3;
         const px = Math.cos(a) * r;
         const py = Math.sin(a) * r;
         if (i === 0) ctx.moveTo(px, py);
@@ -874,80 +885,70 @@ export class BossArenaRenderer {
       ctx.translate(pil.x, pil.y);
       ctx.scale(scale, scale);
 
-      // Soft multi-stroke outer glowing cyan halo (zero shadowBlur!)
+      // Soft multi-pass outer cyan optical isolation halo (zero shadowBlur)
       ctx.fillStyle = isFlash
-        ? 'rgba(255, 224, 102, 0.28)'
-        : `rgba(92, 225, 230, ${(0.14 + surge * 0.16) * pulse})`;
+        ? 'rgba(242, 201, 76, 0.30)'
+        : `rgba(62, 196, 212, ${(0.14 + surge * 0.16) * pulse})`;
       ctx.beginPath();
       ctx.arc(0, 0, pil.radius + 9 + surge * 3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Recessed dark-navy circular coil well
-      ctx.fillStyle = '#0D172B';
+      // Recessed dark navy Write-Blocker mount socket
+      ctx.fillStyle = '#0B101D';
       ctx.beginPath();
       ctx.arc(0, 0, pil.radius + 2.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crisp double-stroke glowing cyan circular bezel ring
-      ctx.strokeStyle = isFlash ? '#FFE066' : 'rgba(92, 225, 230, 0.55)';
-      ctx.lineWidth = 4.6;
-      ctx.beginPath();
-      ctx.arc(0, 0, pil.radius + 2.5, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = isFlash ? '#FFFFFF' : '#9BF7FF';
-      ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.arc(0, 0, pil.radius + 2.5, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Gold outer pentagon frame matching reference art
-      ctx.fillStyle = isFlash ? '#FFF2A8' : '#E5B94C';
-      ctx.strokeStyle = '#070B14';
-      ctx.lineWidth = 1.6;
-      drawPentagon(15.2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Inner dark bezel ring separating gold frame & cyan crystal core
-      ctx.fillStyle = '#0A1324';
-      drawPentagon(13.0);
-      ctx.fill();
-
-      // 3-tier faceted glowing cyan crystal pentagon core
-      ctx.fillStyle = isFlash ? '#FFFFFF' : '#40C9DA';
-      drawPentagon(11.6);
-      ctx.fill();
-
-      ctx.fillStyle = isFlash ? '#FFF8CC' : '#85F5FF';
-      drawPentagon(8.4);
-      ctx.fill();
-
-      ctx.fillStyle = '#FFFFFF';
-      drawPentagon(4.8);
-      ctx.fill();
-
-      // Crisp facet crease highlight lines
-      ctx.strokeStyle = isFlash ? '#FFE066' : 'rgba(255, 255, 255, 0.72)';
-      ctx.lineWidth = 0.9;
-      for (let i = 0; i < 5; i++) {
-        const a = -Math.PI / 2 + (i * Math.PI * 2) / 5;
+      // Rotating segmented #3EC4D4 optical isolation ring
+      ctx.save();
+      ctx.rotate(now * (pil.id === 'left' ? 0.0022 : -0.0022));
+      ctx.strokeStyle = isFlash ? '#FFE680' : '#3EC4D4';
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 3; i++) {
+        const a0 = (i * Math.PI * 2) / 3 + 0.18;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * 4.8, Math.sin(a) * 4.8);
-        ctx.lineTo(Math.cos(a) * 11.4, Math.sin(a) * 11.4);
+        ctx.arc(0, 0, pil.radius + 2.5, a0, a0 + Math.PI * 0.42);
         ctx.stroke();
       }
+      ctx.restore();
 
-      // Crackling perimeter spark ticks while surging
+      // Armored hexagonal Write-Blocker Isolation Tower chassis
+      ctx.fillStyle = isFlash ? '#FFF2A8' : '#2B4675';
+      ctx.strokeStyle = '#0B101D';
+      ctx.lineWidth = 1.6;
+      drawHex(15.2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#162440';
+      drawHex(12.2);
+      ctx.fill();
+
+      // Recessed inner write-lock chamber
+      ctx.fillStyle = '#0B101D';
+      drawHex(9.2);
+      ctx.fill();
+
+      // Amber #F2C94C write-lock padlock/chevron core
+      ctx.strokeStyle = isFlash ? '#FFFFFF' : '#F2C94C';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, -1.5, 3.2, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = isFlash ? '#FFFFFF' : '#F2C94C';
+      ctx.fillRect(-4.5, -1.5, 9, 6.5);
+      ctx.fillStyle = '#0B101D';
+      ctx.fillRect(-1.2, 0.5, 2.4, 2.8);
+
+      // Radial optical telemetry ticks while active or hit
       if (isFlash || surge > 0.15) {
-        ctx.strokeStyle = isFlash ? '#FFE066' : '#C8FDFF';
+        ctx.strokeStyle = isFlash ? '#FFE066' : '#8FF2FF';
         ctx.lineWidth = 1.4;
-        for (let k = 0; k < 4; k++) {
-          const ang = now * 0.02 + k * (Math.PI * 0.5);
+        for (let k = 0; k < 6; k++) {
+          const ang = now * 0.004 + (k * Math.PI) / 3;
           ctx.beginPath();
-          ctx.moveTo(Math.cos(ang) * (pil.radius + 3), Math.sin(ang) * (pil.radius + 3));
-          ctx.lineTo(Math.cos(ang + 0.15) * (pil.radius + 8), Math.sin(ang + 0.15) * (pil.radius + 8));
-          ctx.lineTo(Math.cos(ang) * (pil.radius + 12), Math.sin(ang) * (pil.radius + 12));
+          ctx.moveTo(Math.cos(ang) * (pil.radius + 4), Math.sin(ang) * (pil.radius + 4));
+          ctx.lineTo(Math.cos(ang) * (pil.radius + 10), Math.sin(ang) * (pil.radius + 10));
           ctx.stroke();
         }
       }
@@ -958,7 +959,7 @@ export class BossArenaRenderer {
   }
 
   private drawElectricChargeFX(ctx: CanvasRenderingContext2D, arena: BossArenaEngine): void {
-    // 1. Crisp expanding electric shock rings
+    // 1. Crisp expanding optical data-pulse rings
     for (const ring of arena.electricRings) {
       const prog = 1 - ring.lifeMs / Math.max(1, ring.maxLifeMs);
       const r = ring.startR + (ring.maxR - ring.startR) * (1 - Math.pow(1 - prog, 2));
@@ -966,12 +967,12 @@ export class BossArenaRenderer {
       ctx.save();
       ctx.globalAlpha = alpha * 0.85;
       ctx.strokeStyle = ring.color;
-      ctx.lineWidth = 2.6 * alpha + 0.9;
+      ctx.lineWidth = 2.4 * alpha + 0.9;
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = alpha * 0.9;
-      ctx.strokeStyle = '#FFFFFF';
+      ctx.strokeStyle = '#E8FFFF';
       ctx.lineWidth = 1.0;
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, r * 0.94, 0, Math.PI * 2);
@@ -979,55 +980,54 @@ export class BossArenaRenderer {
       ctx.restore();
     }
 
-    // 2. Deterministic seeded jagged pixel-sharp lightning bolts
+    // 2. Crisp dual-rail forensic optical containment beams + traveling data-pulse pips
+    const now = performance.now();
     for (const arc of arena.electricArcs) {
       const alpha = Math.max(0, Math.min(1, arc.lifeMs / Math.max(1, arc.maxLifeMs)));
       const dx = arc.x2 - arc.x1;
       const dy = arc.y2 - arc.y1;
       const dist = Math.hypot(dx, dy) || 1;
-      const nx = -dy / dist;
-      const ny = dx / dist;
-      const segs = Math.max(4, Math.min(8, Math.round(dist / 22)));
-      const flicker = Math.floor(performance.now() / 42);
-
-      const pts: [number, number][] = [[arc.x1, arc.y1]];
-      for (let i = 1; i < segs; i++) {
-        const t = i / segs;
-        const hash = Math.sin(arc.seed + i * 19.7 + flicker * 7.3) * 43758.5453;
-        const rand = (hash - Math.floor(hash)) * 2 - 1;
-        const offset = rand * arc.jitter * (1 - Math.abs(t - 0.5) * 0.6);
-        pts.push([arc.x1 + dx * t + nx * offset, arc.y1 + dy * t + ny * offset]);
-      }
-      pts.push([arc.x2, arc.y2]);
-
-      const traceBolt = (): void => {
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      };
+      const nx = (-dy / dist) * 2.2;
+      const ny = (dx / dist) * 2.2;
 
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      // Wide translucent outer glow stroke (no shadowBlur!)
-      ctx.globalAlpha = alpha * 0.42;
+      // Wide soft outer optical beam glow (zero shadowBlur)
+      ctx.globalAlpha = alpha * 0.34;
       ctx.strokeStyle = arc.color;
-      ctx.lineWidth = arc.width * 2.5;
-      traceBolt();
+      ctx.lineWidth = arc.width * 3.0;
+      ctx.beginPath();
+      ctx.moveTo(arc.x1, arc.y1);
+      ctx.lineTo(arc.x2, arc.y2);
       ctx.stroke();
 
-      // Vibrant main bolt stroke
-      ctx.globalAlpha = Math.min(1, alpha * 1.1);
+      // Dual parallel containment rails in #3EC4D4 / arc color
+      ctx.globalAlpha = Math.min(1, alpha * 0.95);
       ctx.strokeStyle = arc.color;
-      ctx.lineWidth = arc.width;
-      traceBolt();
+      ctx.lineWidth = Math.max(1.1, arc.width * 0.65);
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(arc.x1 + nx * s, arc.y1 + ny * s);
+        ctx.lineTo(arc.x2 + nx * s, arc.y2 + ny * s);
+        ctx.stroke();
+      }
+
+      // Crisp inner beam core
+      ctx.strokeStyle = '#E8FFFF';
+      ctx.lineWidth = Math.max(0.8, arc.width * 0.4);
+      ctx.beginPath();
+      ctx.moveTo(arc.x1, arc.y1);
+      ctx.lineTo(arc.x2, arc.y2);
       ctx.stroke();
 
-      // Crisp white-hot core stroke
-      ctx.strokeStyle = arc.coreColor;
-      ctx.lineWidth = Math.max(0.9, arc.width * 0.45);
-      traceBolt();
-      ctx.stroke();
+      // Traveling amber/cyan data-pulse pips along the optical beam
+      for (let p = 0; p < 3; p++) {
+        const u = (now * 0.0045 + p / 3 + (arc.seed % 1)) % 1;
+        const px = arc.x1 + dx * u;
+        const py = arc.y1 + dy * u;
+        ctx.fillStyle = p % 2 === 0 ? '#F2C94C' : '#FFFFFF';
+        ctx.fillRect(Math.round(px - 1.5), Math.round(py - 1.5), 3, 3);
+      }
       ctx.restore();
     }
   }
@@ -2910,8 +2910,9 @@ export class BossArenaRenderer {
   }
 
   /**
-   * Articulated 1.22x Volt Boss3Core Boss matching the Tesla Vault reference artwork.
-   * Zero shadowBlur; crisp #070B14 outlines and layered translucent electric halos.
+   * Air-Gapped Quarantine Chamber boss renderer: renders the 4x2 LAZARUS GROUP
+   * cyber-wiper mainframe sprite sheet with calibrated anchors, zero shadowBlur,
+   * and an upgraded procedural fallback while decoding.
    */
   private drawVoltBoss3Core(
     ctx: CanvasRenderingContext2D,
@@ -2920,8 +2921,66 @@ export class BossArenaRenderer {
     now: number,
   ): void {
     const boss = arena.boss;
-    const bx = Math.round(boss.x);
-    const by = Math.round(boss.y + Math.sin(now * 0.006) * 2);
+    const pose = resolveTable3BossPose({
+      phase: arena.phase,
+      phaseTimerMs: arena.phaseTimerMs,
+      simTimeMs: arena.simTimeMs,
+      guardActive: boss.guardActive,
+      enraged: boss.enraged,
+      exposedMs: boss.exposedMs,
+      stunnedMs: boss.stunnedMs,
+      flashMs: boss.flashMs,
+      recoilMs: boss.recoilMs,
+      recoilX: boss.recoilX,
+      recoilY: boss.recoilY,
+      slamAttackTelegraphMs: boss.slamAttackTelegraphMs,
+      slamAttackSlamMs: boss.slamAttackSlamMs,
+      bossOverloadMs: arena.electricCircuit.bossOverloadMs,
+      reducedMotion: this.isReducedMotion(),
+    });
+
+    // Subtle grounded chamber floor shadow beneath hovering mainframe
+    ctx.save();
+    ctx.fillStyle = 'rgba(4, 8, 16, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(
+      Math.round(boss.x + pose.offsetX),
+      Math.round(boss.y + boss.radius * 0.92 + 6),
+      boss.radius * 1.05,
+      8.5,
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+    ctx.restore();
+
+    const drewSheet = drawTable3BossSprite(
+      ctx,
+      boss.x,
+      boss.y,
+      pose,
+      arena.isVariant,
+      TABLE3_BOSS_DRAW_W,
+      TABLE3_BOSS_DRAW_H,
+    );
+    if (drewSheet) {
+      // Subtle translucent cyan hex firewall aura when guard is active & sprite is visible
+      if (boss.guardActive && !boss.enraged && boss.exposedMs <= 0) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(62, 196, 212, 0.65)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(boss.x + pose.offsetX, boss.y + pose.offsetY, boss.radius + 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return;
+    }
+
+    // Procedural DFIR LAZARUS GROUP fallback while sprite sheet decodes
+    const bx = Math.round(boss.x + pose.offsetX);
+    const by = Math.round(boss.y + pose.offsetY);
     const r = boss.radius;
     const hit = boss.flashMs > 0;
     const enraged = boss.enraged;
@@ -2929,22 +2988,13 @@ export class BossArenaRenderer {
 
     ctx.save();
     ctx.translate(bx, by);
-    // Floor shadow
-    ctx.fillStyle = 'rgba(4, 8, 16, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.9, r * 0.95, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Twin side capacitor pods
-    const podColor = hit ? '#FFFFFF' : enraged ? '#FF5E3A' : '#5CE1E6';
+    const podColor = hit ? '#FFFFFF' : enraged ? '#FF5E3A' : '#3EC4D4';
     for (const side of [-1, 1]) {
       ctx.fillStyle = '#0B101D';
       ctx.fillRect(side * (r + 12) - 9, -18, 18, 36);
       ctx.fillStyle = podColor;
       ctx.fillRect(side * (r + 12) - 6, -15, 12, 30);
     }
-
-    // Main hexagonal armored core
     ctx.fillStyle = '#0B101D';
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
@@ -2957,7 +3007,7 @@ export class BossArenaRenderer {
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = hit ? '#FFFFFF' : enraged ? '#E04848' : p.hpFill;
+    ctx.fillStyle = hit ? '#FFFFFF' : enraged ? '#E04848' : '#162440';
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = -Math.PI / 2 + (i * Math.PI * 2) / 6;
@@ -2968,24 +3018,27 @@ export class BossArenaRenderer {
     }
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = enraged ? '#FF5E3A' : '#F2C94C';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-    // Inner core plate & pulsing visor bar
-    ctx.fillStyle = '#162036';
+    ctx.fillStyle = '#0B101D';
     ctx.beginPath();
     ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = hit ? '#FFFFFF' : pulse > 0.45 ? '#FFF8CC' : podColor;
+    ctx.fillStyle = hit ? '#FFFFFF' : pulse > 0.45 ? '#F2C94C' : podColor;
     ctx.fillRect(-13, -4, 26, 8);
     ctx.fillRect(-4, -13, 8, 26);
 
     if (boss.guardActive) {
-      ctx.strokeStyle = '#5CE1E6';
+      ctx.strokeStyle = '#3EC4D4';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
       ctx.stroke();
     }
     ctx.restore();
+    void p;
   }
 
   private drawAbyssalBoss1Core(

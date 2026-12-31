@@ -24,7 +24,7 @@ import { getBossArenaConfig } from '../BossArenaConfig';
 import { BossArenaEngine, type BossArenaResult } from '../BossArenaEngine';
 import { selectLowestBallCameraTarget, type Camera, type CameraTarget } from '../Camera';
 import { CATCH_PATROL_BOUNDS, initCatchPatrol, stepCatchPatrol } from '../CatchPatrol';
-import type { Table3SpecimenSpec } from '../Table3CompendiumData';
+import { TABLE3_SPECIMEN_BY_ID, type Table3SpecimenSpec } from '../Table3CompendiumData';
 import { getUpgradableCandidates, isStage2Specimen } from '../UpgradeSystem';
 import { haptics } from '../../input/HapticsManager';
 import { BALL_COLOR_THEMES, type GameState } from '../GameState';
@@ -157,11 +157,11 @@ export const TESLA_ROULETTE_OPTIONS: readonly TeslaRouletteOption[] = [
   { id: 'credits', label: '+350P HAUL', shortLabel: '350P', color: '#D9A834' },
   { id: 'ballUpgrade', label: 'BALL UP!', shortLabel: 'UP', color: '#2F78C4' },
   { id: 'ballSaver', label: 'SAVER MAX', shortLabel: 'SVR', color: '#2AA3B5' },
-  { id: 'hydroFull', label: 'VOLT 100%', shortLabel: 'VOLT', color: '#3BB06A' },
+  { id: 'hydroFull', label: 'IMG 100%', shortLabel: 'IMG', color: '#3BB06A' },
   { id: 'extraBall', label: '+1 BALL!', shortLabel: '1UP', color: '#8F54D9' },
   { id: 'catchMode', label: 'CAPTURE MODE!', shortLabel: 'IDX', color: '#D6457A' },
   { id: 'itemShop', label: 'ARMORY!', shortLabel: 'ARM', color: '#2455A6' },
-  { id: 'abyssalBoss', label: 'TESLA BOSS!', shortLabel: 'BOSS', color: '#7A3EB8' },
+  { id: 'abyssalBoss', label: 'BOSS LAB!', shortLabel: 'BOSS', color: '#7A3EB8' },
 ] as const;
 
 export interface ElectricRolloverLane {
@@ -2116,7 +2116,7 @@ export class Table3Engine {
     Matter.Body.setPosition(this.ball, { x: this.voltMartGatePos.x - 10, y: this.voltMartGatePos.y + 24 });
     Matter.Body.setVelocity(this.ball, { x: -3.8, y: 6.4 });
     this.martFlashMs = 450;
-    this.state.showBanner('ARMORY EXIT', 'FENCE RE-ELECTRIFIED!', PALETTE.WHITE, '#126E82', 1400);
+    this.state.showBanner('ARMORY EXIT', 'SECURITY GLASS LOCKED!', PALETTE.WHITE, '#1E7482', 1400);
   }
 
   private registerCollisions(): void {
@@ -2223,7 +2223,7 @@ export class Table3Engine {
           this.state.addScore(SCORE_VALUES.SKILL_SHOT, true, lane.x, lane.y, '#FFE066');
           this.state.shopStore.addCredits(CREDIT_REWARDS.SKILL_SHOT);
           this.state.showBanner(
-            'SURGE SKILL SHOT!',
+            'IMAGING SKILL SHOT!',
             `+${SCORE_VALUES.SKILL_SHOT.toLocaleString()} PTS · +${CREDIT_REWARDS.SKILL_SHOT}P`,
             '#FFF8CC',
             '#B57C12',
@@ -2269,7 +2269,7 @@ export class Table3Engine {
         ) {
           this.teslaRouletteDeferred = true;
           this.state.showBanner(
-            'TESLA VORTEX QUEUED!',
+            'SCANNER QUEUED!',
             'AFTER CURRENT EVENT',
             '#FFF8CC',
             '#9A6A10',
@@ -2421,10 +2421,10 @@ export class Table3Engine {
         this.spawnLightningArc(17, 600, 305, 600, '#5CE1E6');
         this.audio.playBankClear();
         this.state.showBanner(
-          'ZAP PAIR SURGE!',
-          '+1,000 PTS · +15% VOLT',
+          'HASH PAIR SYNC!',
+          '+1,000 PTS · +15% IMG',
           PALETTE.WHITE,
-          '#126E82',
+          '#1E7482',
           1600,
         );
       }
@@ -2499,10 +2499,10 @@ export class Table3Engine {
         this.spawnLightningArc(284, 386, ek.x, ek.y, '#5CE1E6');
         this.spawnLightningArc(288, 444, ek.x, ek.y, '#FFE066');
         this.state.showBanner(
-          'SWEEPB APPEARED!',
-          'HIT 3X TO UPGRADE SWEEPC!',
+          'DAEMON DETECTED!',
+          'HIT 3X TO EXPOSE WORM!',
           PALETTE.WHITE,
-          '#126E82',
+          '#1E7482',
           2200,
         );
       }
@@ -2577,10 +2577,10 @@ export class Table3Engine {
         this.startSweepCLoop();
       } else {
         this.state.showBanner(
-          'SWEEPB HIT!',
-          `CHARGE ${ek.hits}/${ek.maxHits} -> SWEEPC!`,
+          'DAEMON HIT!',
+          `ISOLATE ${ek.hits}/${ek.maxHits} -> WORM!`,
           '#FFF8CC',
-          '#126E82',
+          '#1E7482',
           1300,
         );
       }
@@ -2652,8 +2652,8 @@ export class Table3Engine {
         if (this.balls.length < 2) {
           this.spawnMultiball();
           this.state.showBanner(
-            'VAULT CYCLE 1/3!',
-            '2-BALL SURGE MULTIBALL!',
+            'AIRLOCK CYCLE 1/3!',
+            '2-BALL CONTAINMENT!',
             '#FFF8CC',
             '#B57C12',
             2200,
@@ -2662,8 +2662,8 @@ export class Table3Engine {
           this.state.addScore(1200, true, this.teslaVaultPos.x, this.teslaVaultPos.y - 16, '#FFE066');
           this.state.shopStore.addCredits(50);
           this.state.showBanner(
-            'VAULT CYCLE 1/3!',
-            'SURGE OVERCHARGE!',
+            'AIRLOCK CYCLE 1/3!',
+            'TRIAGE BOOST ACTIVE!',
             '#FFF8CC',
             '#B57C12',
             1900,
@@ -2677,10 +2677,10 @@ export class Table3Engine {
           this.spawnMultiball();
         }
         this.state.showBanner(
-          'VAULT CYCLE 2/3!',
-          '1 MORE CYCLE FOR BOSS!',
+          'AIRLOCK CYCLE 2/3!',
+          '1 MORE CYCLE FOR LAZARUS!',
           PALETTE.WHITE,
-          '#126E82',
+          '#1E7482',
           2200,
         );
       }
@@ -2735,9 +2735,9 @@ export class Table3Engine {
         this.spawnLightningArc(266, 248, 294, 246, '#FFE066');
         this.state.showBanner(
           'ARMORY GATE',
-          `FENCE LOCK ${this.martDoorHits}/3`,
+          `GLASS LOCK ${this.martDoorHits}/3`,
           PALETTE.WHITE,
-          '#126E82',
+          '#1E7482',
           1300,
         );
         this.audio.playDropTargetHit();
@@ -2808,10 +2808,10 @@ export class Table3Engine {
         }
       } else {
         this.state.showBanner(
-          'VOLTNODE SKYWAY!',
+          'FIBER BUS RUN!',
           `BOSS CHARGE ${this.state.skywayPipCount}/5`,
           PALETTE.WHITE,
-          '#126E82',
+          '#1E7482',
           1700,
         );
       }
@@ -2835,10 +2835,10 @@ export class Table3Engine {
         y: -17.5,
       });
       this.state.showBanner(
-        'TOWERCORE SAVE!',
-        'VOLT BEACON KICKBACK!',
+        'RECOVERY SAVE!',
+        'WRITE-BLOCKER KICKBACK!',
         '#FFF8CC',
-        '#B57C12',
+        '#1E7482',
         1800,
       );
       this.spawnLightningArc(
@@ -3042,10 +3042,10 @@ export class Table3Engine {
       this.camera.triggerShake(1.6, 110);
       this.spawnLightningArc(vw.x, vw.y, 218, 56, '#5CE1E6');
       this.state.showBanner(
-        'VOLT-WARP CIRCUIT!',
+        'SAS BUS WARP!',
         vw.multiballGraceMs > 0
           ? 'MULTIBALL: 2ND BALL CAN WARP!'
-          : `ZAPPING TO ${this.topLanes[chosen].label} SLOT! +1,200`,
+          : `ROUTING TO ${this.topLanes[chosen].label} SLOT! +1,200`,
         PALETTE.WHITE,
         '#126E82',
         1800,
@@ -3147,7 +3147,7 @@ export class Table3Engine {
         this.triggerHaptic(32);
         this.camera.triggerShake(3.0, 220);
         this.state.showBanner(
-          `${db.isVariant ? '★ PRISMATIC ' : ''}BOSS3CORE DEFEATED!`,
+          `${db.isVariant ? '★ VARIANT ' : ''}WIPER CORE DEFEATED!`,
           `+${(20_000 * mult).toLocaleString('en-US')} PTS · +${1000 * mult}P${stageNote}`,
           '#FFF8CC',
           '#B57C12',
@@ -3324,10 +3324,10 @@ export class Table3Engine {
     this.triggerHaptic(24);
     this.spawnLightningArc(286, 376, 224, 348, isVariant ? '#FFE066' : '#5CE1E6');
     this.state.showBanner(
-      isVariant ? '★ PRISMATIC SWEEPC!' : 'SWEEPC!',
+      isVariant ? '★ VARIANT WORM!' : 'RANSOMWARE WORM!',
       isVariant ? '2X BONUS + BALL UP + 2X FRENZY!' : 'HIT IT FOR BALL UP + 2X FRENZY!',
       '#FFF8CC',
-      isVariant ? '#A83232' : '#126E82',
+      isVariant ? '#A83232' : '#1E7482',
       2100,
     );
   }
@@ -3419,10 +3419,10 @@ export class Table3Engine {
               this.triggerHaptic(26);
               this.camera.triggerShake(2.2, 130);
               this.state.showBanner(
-                el.isVariant ? '★ PRISMATIC SWEEPC HIT!' : 'SWEEPC OVERLOAD!',
+                el.isVariant ? '★ VARIANT WORM HIT!' : 'WORM QUARANTINED!',
                 `+${(3000 * mult).toLocaleString('en-US')} PTS · 2X FRENZY${stageNote}`,
                 '#FFF8CC',
-                el.isVariant ? '#A83232' : '#126E82',
+                el.isVariant ? '#A83232' : '#1E7482',
                 2300,
               );
             } else {
@@ -3475,7 +3475,7 @@ export class Table3Engine {
         this.setDynamoBossBodyRadius(16);
         this.audio.playElectricCapacitorStep(2);
         this.spawnLightningArc(db.x - 18, db.y - 10, db.x + 18, db.y + 10, '#5CE1E6');
-        this.state.showBanner('EGG HATCHED!', 'BOSSSTAGE1 APPEARED!', '#FFF8CC', '#B57C12', 1800);
+        this.state.showBanner('TRIAGE COMPLETE!', 'DROPPER NODE DETECTED!', '#FFF8CC', '#B57C12', 1800);
       }
       return;
     }
@@ -3491,7 +3491,7 @@ export class Table3Engine {
         this.setDynamoBossBodyRadius(18);
         this.audio.playElectricCapacitorStep(3);
         this.spawnLightningArc(db.x - 22, db.y, db.x + 22, db.y, '#FFE066');
-        this.state.showBanner('BOSSSTAGE1 UPGRADED!', 'BOSSSTAGE2 APPEARED!', '#FFF8CC', '#B57C12', 1900);
+        this.state.showBanner('DROPPER ESCALATED!', 'LOCKER PAYLOAD ACTIVE!', '#FFF8CC', '#B57C12', 1900);
       }
       return;
     }
@@ -3509,10 +3509,10 @@ export class Table3Engine {
           this.spawnLightningArc(db.x, db.y, st.x, st.y, '#5CE1E6');
         }
         this.state.showBanner(
-          'LIGHTNING STONES!',
-          'COLLECT 3 TO UPGRADE BOSS3CORE!',
+          'FORENSIC DISK IMAGES!',
+          'COLLECT 3 TO EXPOSE WIPER CORE!',
           '#FFF8CC',
-          '#126E82',
+          '#1E7482',
           2200,
         );
       }
@@ -3536,13 +3536,13 @@ export class Table3Engine {
     db.hitFlashMs = 240;
 
     if (db.stonesCollected >= 3) {
-      this.triggerDynamoUpgrade('3/3 LIGHTNING STONES!');
+      this.triggerDynamoUpgrade('3/3 DISK IMAGES!');
     } else {
       this.state.showBanner(
-        `LIGHTNING STONE ${db.stonesCollected}/3!`,
-        `${3 - db.stonesCollected} LEFT FOR BOSS3CORE!`,
+        `DISK IMAGE ${db.stonesCollected}/3!`,
+        `${3 - db.stonesCollected} LEFT FOR WIPER CORE!`,
         '#FFF8CC',
-        '#126E82',
+        '#1E7482',
         1500,
       );
     }
@@ -3554,9 +3554,15 @@ export class Table3Engine {
       const prevStage = db.stage;
       this.advanceDynamoStageHit(db.x, db.y);
       if (db.stage === prevStage) {
+        const stageLabel =
+          prevStage === 'EGG'
+            ? 'TRIAGE'
+            : prevStage === 'BOSSSTAGE1'
+              ? 'DROPPER'
+              : 'LOCKER';
         this.state.showBanner(
-          'CAPACITORNODE OVERCHARGE!',
-          `${prevStage} ${db.stageHits}/${db.stageHitsRequired} · ${this.state.multiplier}X!`,
+          'SANDBOX ISOLATION!',
+          `${stageLabel} ${db.stageHits}/${db.stageHitsRequired} · ${this.state.multiplier}X!`,
           '#FFF8CC',
           '#B57C12',
           1700,
@@ -3575,7 +3581,7 @@ export class Table3Engine {
       this.spawnMultiball();
     } else {
       this.state.showBanner(
-        'STATIC OVERLOAD!',
+        'ISOLATION BOOST!',
         `MULTIPLIER ${this.state.multiplier}X!`,
         '#FFF8CC',
         '#B57C12',
@@ -3611,11 +3617,11 @@ export class Table3Engine {
     }
   }
 
-  private triggerDynamoUpgrade(reason = '3/3 LIGHTNING STONES!'): void {
+  private triggerDynamoUpgrade(reason = '3/3 DISK IMAGES!'): void {
     const db = this.dynamoBoss;
     if (this.isDynamoHidden()) {
       db.deferredByOtherEvent = true;
-      this.state.showBanner('BOSS3CORE QUEUED!', 'AFTER CURRENT EVENT', '#FFF8CC', '#9A6A10', 1600);
+      this.state.showBanner('WIPER CORE QUEUED!', 'AFTER CURRENT EVENT', '#FFF8CC', '#9A6A10', 1600);
       return;
     }
     db.deferredByOtherEvent = false;
@@ -3635,8 +3641,8 @@ export class Table3Engine {
     this.camera.triggerShake(2.4, 180);
     this.spawnLightningArc(db.x - 24, db.y, db.x + 24, db.y, '#FFE066');
     this.state.showBanner(
-      'BOSSSTAGE2 EVOLVING!',
-      `BOSS3CORE AWAKENS! (${reason})`,
+      'PAYLOAD DECRYPTING!',
+      `WIPER CORE AWAKENS! (${reason})`,
       '#FFF8CC',
       '#B57C12',
       2200,
@@ -3676,10 +3682,10 @@ export class Table3Engine {
 
     if (litCount < 4) {
       this.state.showBanner(
-        source === 'SCOUTNODE' ? 'SCOUTNODE RELAY!' : `VAULT SWITCH ${litCount}/4`,
+        source === 'SCOUTNODE' ? 'EDR PROBE TRIP!' : `TRIAGE PAD ${litCount}/4`,
         source === 'SCOUTNODE'
-          ? `SWITCH ${litCount}/4 ZAPPED!`
-          : 'HIT ALL 4 TO OPEN VAULT!',
+          ? `PAD ${litCount}/4 ISOLATED!`
+          : 'HIT ALL 4 TO OPEN AIRLOCK!',
         PALETTE.WHITE,
         '#126E82',
         1450,
@@ -3694,8 +3700,8 @@ export class Table3Engine {
       this.camera.triggerShake(1.8, 120);
       this.triggerHaptic(22);
       this.state.showBanner(
-        `VAULT C${this.voltVaultCycles + 1} OPENING!`,
-        'SHOOT CENTER ENTRANCE!',
+        `AIRLOCK C${this.voltVaultCycles + 1} OPENING!`,
+        'SHOOT CENTER HATCH!',
         '#FFF8CC',
         '#B57C12',
         2100,
@@ -3853,8 +3859,8 @@ export class Table3Engine {
         if (db.timeRemainingMs <= 0) {
           this.audio.stopBossMusic();
           this.state.showBanner(
-            'BOSS3CORE FLED!',
-            'UPGRADE FROM EGG TO SUMMON AGAIN',
+            'WIPER CORE FLED!',
+            'RE-TRIAGE TO SUMMON AGAIN',
             PALETTE.WHITE,
             '#3A4C6B',
             1800,
@@ -3876,10 +3882,10 @@ export class Table3Engine {
       this.kickbackUpgradeFlashMs = 700;
       this.audio.playElectricChargeFull();
       this.state.showBanner(
-        'TOWERCORE ARMED!',
-        'OUTLANE KICKBACKS READY!',
+        'RECOVERY ARMED!',
+        'WRITE-BLOCKER KICKBACKS READY!',
         '#FFF8CC',
-        '#B57C12',
+        '#1E7482',
         1700,
       );
     }
@@ -3898,8 +3904,8 @@ export class Table3Engine {
       prevY: extra.position.y,
     });
     this.state.showBanner(
-      'OVERLOAD MULTIBALL!',
-      '2-BALL VOLT SURGE ACTIVE!',
+      'CONTAINMENT MULTIBALL!',
+      '2-BALL DFIR SURGE ACTIVE!',
       '#FFF8CC',
       '#B57C12',
       2400,
@@ -3916,7 +3922,7 @@ export class Table3Engine {
       dt.body.collisionFilter.mask = 0xffffffff;
     }
     if (announce) {
-      this.state.showBanner('SWEEPA COVE RESET', 'CLEAR ALL 3 -> SWEEPB!', PALETTE.WHITE, '#126E82', 1200);
+      this.state.showBanner('CONDUIT RESET', 'CLEAR ALL 3 -> DAEMON!', PALETTE.WHITE, '#1E7482', 1200);
     }
   }
 
@@ -3946,7 +3952,8 @@ export class Table3Engine {
     this.skywayBossHitCooldownMs = 0;
     this.audio.playSideBossARoar();
     if (isVariant) this.audio.playVariantSparkle(0.15);
-    const title = `${isVariant ? '★ PRISMATIC ' : ''}${isWingNode ? 'WINGNODE' : 'BOLTAPEX'} BOSS!`;
+    const bossSpecName = TABLE3_SPECIMEN_BY_ID[this.skywayBoss.species]?.name ?? (isWingNode ? 'PLAY RANSOMWARE' : 'BLACKCAT ALPHV');
+    const title = `${isVariant ? '★ VARIANT ' : ''}${bossSpecName}!`;
     this.state.showBanner(title, 'HIT 8X FOR +25,000 PTS!', '#FFF8CC', '#B57C12', 2400);
   }
 
@@ -4353,7 +4360,7 @@ export class Table3Engine {
     if (isVariant && alreadyCaught) this.audio.playVariantSparkle(0.12);
     const catchTitle = alreadyCaught
       ? `${isVariant ? '★ PRISMATIC ' : ''}${spec.name} APPEARED!`
-      : 'WILD TABLE 3 SPECIMEN!';
+      : 'UNIDENTIFIED THREAT!';
     this.state.showBanner(
       catchTitle,
       'HIT 3X TO CATCH!',
@@ -4398,9 +4405,10 @@ export class Table3Engine {
       }
       if (boss.timeRemainingMs <= 0) {
         boss.active = false;
+        const fledName = TABLE3_SPECIMEN_BY_ID[boss.species]?.name ?? boss.species.toUpperCase();
         this.state.showBanner(
-          `${boss.species.toUpperCase()} FLED!`,
-          'RIDE SKYWAY 5X TO SUMMON AGAIN',
+          `${fledName} FLED!`,
+          'RIDE FIBER BUS 5X TO SUMMON',
           PALETTE.WHITE,
           '#3A4C6B',
           1800,
@@ -4434,8 +4442,9 @@ export class Table3Engine {
               this.state.completeChallenge('bossBreaker', boss.x, boss.y);
               const stageNote = this.upgradeBallStageFromBoss();
               this.audio.playBankClear();
+              const winName = TABLE3_SPECIMEN_BY_ID[boss.species]?.name ?? boss.species.toUpperCase();
               this.state.showBanner(
-                `${boss.species.toUpperCase()} DEFEATED!`,
+                `${winName} DEFEATED!`,
                 `+${rewardPts.toLocaleString('en-US')} PTS · +${rewardP.toLocaleString('en-US')}P${stageNote}`,
                 '#FFF8CC',
                 '#B57C12',
@@ -4482,8 +4491,8 @@ export class Table3Engine {
           this.audio.stopCaptureModeMusic();
           const isUnknown = !enc.alreadyCaught && enc.hits === 0 && !enc.isRetry;
           this.state.showBanner(
-            isUnknown ? 'WILD specimen FLED!' : `${spec.name} FLED!`,
-            'CLIMB SURGE RAMP 3X AGAIN',
+            isUnknown ? 'UNKNOWN THREAT FLED!' : `${spec.name} FLED!`,
+            'RIDE IMAGER LOOP 3X AGAIN',
             PALETTE.WHITE,
             '#3A4C6B',
             1700,
@@ -4592,7 +4601,7 @@ export class Table3Engine {
             }
             this.state.showBanner(
               `GOTCHA! ${enc.isVariant ? '★ ' : ''}${spec.name}!`,
-              'REGISTERED IN ELECTRIC DEX!',
+              'LOGGED IN IR COMPENDIUM!',
               PALETTE.WHITE,
               '#126E82',
               2500,
@@ -5042,7 +5051,7 @@ export class Table3Engine {
         this.lastLaunchPullRatio = 0.82;
         Matter.Body.setVelocity(this.ball, { x: 0, y: -21.5 });
         this.camera.triggerShake(2, 120);
-        this.state.showBanner('THUNDERBOLT!', 'MID-AIR CHUTE BOOST!', '#FFF8CC', '#B57C12', 1600);
+        this.state.showBanner('TAPE BOOST!', 'MID-AIR CHUTE LAUNCH!', '#FFF8CC', '#B57C12', 1600);
       } else if (this.rescueBoost.projY < 140) {
         this.rescueBoost.projectileActive = false;
       }
@@ -5270,16 +5279,16 @@ export class Table3Engine {
       if (at.orbPips === 1) {
         this.syncCapacitorNodeEnclosure();
         this.state.showBanner(
-          'TOWERCORE ORB 1/3!',
-          'CAPACITORNODE ENCLOSURE OPEN!',
+          'DISK HASH 1/3!',
+          'SANDBOX ENCLOSURE OPEN!',
           '#FFF8CC',
           '#B57C12',
           1850,
         );
       } else if (at.orbPips === 2) {
         this.state.showBanner(
-          'TOWERCORE ORB 2/3!',
-          '1 MORE FOR WILD CATCH!',
+          'DISK HASH 2/3!',
+          '1 MORE FOR INCIDENT CAPTURE!',
           '#FFF8CC',
           '#B57C12',
           1650,
@@ -5293,8 +5302,8 @@ export class Table3Engine {
           this.startCatchEncounter();
         } else {
           this.state.showBanner(
-            'TOWERCORE BEACON MAX!',
-            'FULL VOLT +1,500!',
+            'IMAGER HASH MAX!',
+            'FULL IMG +1,500!',
             '#FFF8CC',
             '#B57C12',
             1800,
@@ -5562,7 +5571,7 @@ export class Table3Engine {
         this.state.popups.push({
           x: bx - 26,
           y: by - 22,
-          text: 'SWEEPA BLAST!',
+          text: 'CONDUIT BLAST!',
           color: '#FFE066',
           lifeMs: 850,
           maxLifeMs: 850,
@@ -5630,7 +5639,7 @@ export class Table3Engine {
       this.audio.playBallSaved();
       this.camera.triggerShake(1.5, 95);
       this.triggerHaptic(20);
-      this.state.showBanner('BALL SAVED!', 'VOLT AUTO-LAUNCH!', PALETTE.WHITE, '#126E82', 1600);
+      this.state.showBanner('BALL SAVED!', 'AUTO-LAUNCH READY!', PALETTE.WHITE, '#1E7482', 1600);
       this.spawnBallInPlunger();
       this.skillShotWindowMs = GAME_RULES.SKILL_SHOT_WINDOW_MS;
       this.state.phase = 'PLAYING';

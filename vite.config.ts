@@ -187,6 +187,7 @@ export default defineConfig({
             norm.includes('/src/game/BossArenaEngine.ts') ||
             norm.includes('/src/render/BossArenaRenderer.ts') ||
             norm.includes('/src/render/Table2BossSprite.ts') ||
+            norm.includes('/src/render/Table3BossSprite.ts') ||
             norm.includes('/src/render/Table4BossSprite.ts') ||
             norm.includes('/src/render/Table5BossSprite.ts') ||
             norm.includes('/src/render/UpgradeModeRenderer.ts') ||
@@ -210,7 +211,12 @@ export default defineConfig({
           ) {
             return 'table-2';
           }
-          if (norm.includes('/Table3Engine') || norm.includes('/Table3Renderer') || norm.includes('/Table3SpriteSheets')) {
+          if (
+            norm.includes('/Table3Engine') ||
+            norm.includes('/Table3Renderer') ||
+            norm.includes('/Table3SpriteSheets') ||
+            norm.includes('/Table3OverlayAssets')
+          ) {
             return 'table-3';
           }
           if (norm.includes('/Table4Engine') || norm.includes('/Table4Renderer') || norm.includes('/Table4SpriteSheets')) {

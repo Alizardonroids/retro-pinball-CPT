@@ -990,6 +990,8 @@ export class GameState {
         this.showBanner('RAIL-COIL ARMED!', 'H & T EMP KICKBACK ON', PALETTE.WHITE, t.accentPrimary, 1500);
       } else if (this.theme === 'table2') {
         this.showBanner('PROXY ARMED!', 'V & N PROXY ON', PALETTE.WHITE, t.accentPrimary, 1500);
+      } else if (this.theme === 'table3') {
+        this.showBanner('RECOVERY ARMED!', 'WRITE-BLOCKER ON', PALETTE.WHITE, '#1E7482', 1500);
       } else {
         this.showBanner('CHARGE FULL!', 'P & E STATIC ARMED', PALETTE.WHITE, PALETTE.YELLOW_DARK, 1500);
       }
@@ -1011,6 +1013,8 @@ export class GameState {
       this.showBanner('EMP KICKBACK!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
     } else if (this.theme === 'table2') {
       this.showBanner('PROXY SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, t.accentPrimary, 1250);
+    } else if (this.theme === 'table3') {
+      this.showBanner('WRITE-BLOCKER SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, '#1E7482', 1250);
     } else {
       this.showBanner('STATIC SAVE!', `+${pts}  +${CREDIT_REWARDS.KICKBACK_SAVE}P`, PALETTE.WHITE, PALETTE.YELLOW_DARK, 1250);
     }
@@ -1050,10 +1054,10 @@ export class GameState {
     this.shopStore.addCredits(CREDIT_REWARDS.APEX_LANES_COMPLETE);
     const pts = this.addScore(SCORE_VALUES.APEX_COMPLETE, true, x, y, '#FFE066');
     this.showBanner(
-      'TESLA VORTEX OPEN!',
-      'AIM CENTER pinball',
+      'FORENSIC SCANNER!',
+      'AIM CENTER DAIS',
       '#FFF8CC',
-      '#B57C12',
+      '#1E7482',
       2000,
     );
     return pts;
@@ -1130,8 +1134,8 @@ export class GameState {
         return { title: 'PWR MAXED!', subtitle: `PROXY 100% +${pts}`, points: pts };
       }
       if (this.activeTableId === 'table3') {
-        this.showBanner('VOLT MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, '#126E82', 1900);
-        return { title: 'VOLT MAXED!', subtitle: `KICKBACK 100% +${pts}`, points: pts };
+        this.showBanner('IMAGING 100%!', `RECOVERY 100% +${pts}`, PALETTE.WHITE, '#1E7482', 1900);
+        return { title: 'IMAGING 100%!', subtitle: `RECOVERY 100% +${pts}`, points: pts };
       }
       this.showBanner('CHARGE MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, PALETTE.GREEN, 1900);
       return { title: 'CHARGE MAXED!', subtitle: `KICKBACK 100% +${pts}`, points: pts };
@@ -1155,8 +1159,8 @@ export class GameState {
         return { title: 'FIN7 BREACH LAB!', subtitle: 'BOSS BATTLE!', points: 0 };
       }
       if (this.activeTableId === 'table3') {
-        this.showBanner('TESLA VAULT!', 'ENTER BOSS3CORE BOSS!', '#FFF8CC', '#B57C12', 1600);
-        return { title: 'TESLA VAULT!', subtitle: 'BOSS BATTLE!', points: 0 };
+        this.showBanner('ISOLATION AIRLOCK!', 'ENTER LAZARUS BOSS!', '#FFF8CC', '#1E7482', 1600);
+        return { title: 'ISOLATION AIRLOCK!', subtitle: 'BOSS BATTLE!', points: 0 };
       }
       this.showBanner('C2 SERVER NEST!', 'ENTER C2 BUNKER BOSS!', PALETTE.WHITE, '#9C6EFF', 1600);
       return { title: 'C2 SERVER NEST!', subtitle: 'BOSS BATTLE!', points: 0 };
