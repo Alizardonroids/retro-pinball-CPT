@@ -5,6 +5,15 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.7.2",
+    "date": "2026-12-31",
+    "headline": "Complete 16-Bit MITRE Specimen & APT Sprite Atlases (111/111)…",
+    "badge": "NEW",
+    "highlights": [
+      "Complete 16-Bit MITRE Specimen & APT Sprite Atlases (111/111): Generated and packed the final 8 Table 5 OT / ICS sprites (t5_sheet4: SCADA Dropper, HMI Keylogger, RTU Override, Firmware Flash, Volt Typhoon, Xenotime, Kamacite, and Electrum), reaching 100% (111/111) Nano Banana 16-bit SNES sprites across Tables 1 (31/31), 2 (23/23), 3 (25/25), and 5 (32/32)."
+    ]
+  },
+  {
     "version": "1.7.1",
     "date": "2026-12-31",
     "headline": "16-Bit MITRE Specimen & APT Sprite Atlases (103/111): Generated and…",
