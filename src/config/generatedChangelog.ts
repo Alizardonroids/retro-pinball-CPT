@@ -5,6 +5,17 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.7.0",
+    "date": "2026-12-30",
+    "headline": "Cyberpunk / VHS Lo-Fi SFX Overhaul: Created CyberSfxVoices.ts…",
+    "badge": "AUDIO",
+    "highlights": [
+      "Cyberpunk / VHS Lo-Fi SFX Overhaul: Created CyberSfxVoices.ts procedural analog synth module (detuned sweeps, swept filtered noise, polyphonic chords, telemetry bursts), added a dedicated 'special' VHS tape slapback FX send strictly isolated inside categoryBusGains.special, and added musicDuckGain smart ducking for major spawns (ae0497f).",
+      "Table-Themed Playfield & Legacy Prop Re-Voicing: Kept flippers/core mechanicals bone-dry and crisp while theming bumpers, slingshots, spinners, ramps, kickbacks, and legacy prop cues across Tables 1–5 (SOC sonar, Red-Team crackle, Forensic arc snap, Fantasy synth bell, OT industrial relay).",
+      "3-Tier Threat, Mini-Boss, Boss Arena & CPT Cues: Added classifyThreatAudioTier Malware vs. APT/Rare alerts (fixing missing encounter alerts on Tables 3–5), per-table playMiniBossSpawn, bespoke 10-event playTableBossCue (including Phase-2 Enraged overload & victory fanfares across all 5 tables), playMultiballLaunch, playRoeWaiverDeflect, grade-scaled playMissionCompleteFanfare, Armory playUiDenied / playPerkToggle, pocket playConsumableDeploy, and expanded auditSpecialSfxRouting() + CyberSfx.test.ts."
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-30",
     "headline": "MITRE Specimen Atlas & Packer: Added zero-dependency…",
