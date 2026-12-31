@@ -21,6 +21,7 @@
     "src/game/__tests__/CrewSyncAssets.test.ts",
     "src/render/__tests__/Table1OverlayAssets.test.ts",
     "src/render/__tests__/Table2OverlayAssets.test.ts",
-    "src/render/__tests__/Table3OverlayAssets.test.ts"
+    "src/render/__tests__/Table3OverlayAssets.test.ts",
+    "src/render/__tests__/Table5OverlayAssets.test.ts"
   ]
 }

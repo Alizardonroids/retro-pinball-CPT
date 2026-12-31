@@ -29,7 +29,7 @@ import { getUpgradableCandidates, isStage2Specimen } from '../UpgradeSystem';
 import { formatTimerClock } from '../../render/PixelFont';
 import { BALL_COLOR_THEMES, type GameState } from '../GameState';
 import { CONSUMABLE_CATALOG } from '../ItemShopStore';
-import type { Table5SpecimenSpec } from '../Table5CompendiumData';
+import { TABLE5_SPECIMEN_BY_ID, type Table5SpecimenSpec } from '../Table5CompendiumData';
 import {
   isPlainObject,
   safeBool,
@@ -237,15 +237,15 @@ interface SteelSavedRunState {
 const FORGE_EVO_OPTION = { id: 'evoMode', label: 'UPG MODE!', color: '#E07A2E' } as const;
 
 const FORGE_ROULETTE_OPTIONS = [
-  { id: 'jackpot', label: '2X IRON', color: '#E04E31' },
+  { id: 'jackpot', label: '2X BUS', color: '#E04E31' },
   { id: 'credits', label: '+350P', color: '#B57A24' },
   { id: 'ballUpgrade', label: 'BALL UP', color: '#2F78C4' },
   { id: 'ballSaver', label: 'SAVER MAX', color: '#2AA3B5' },
   { id: 'hydroFull', label: 'CHARGE 100%', color: '#3E8FA8' },
   { id: 'extraBall', label: '+1 BALL!', color: '#8F54D9' },
   { id: 'catchMode', label: 'CATCH', color: '#D6457A' },
-  { id: 'itemShop', label: 'ARMORY', color: '#3B5998' },
-  { id: 'abyssalBoss', label: 'BOSS', color: '#A83B4A' },
+  { id: 'itemShop', label: 'OT ARMORY', color: '#3B5998' },
+  { id: 'abyssalBoss', label: 'SANDWORM', color: '#A83B4A' },
 ] as const;
 
 type SteelRouletteOption =
@@ -593,10 +593,10 @@ export class Table5Engine {
       );
       this.spawnSparks(this.foundryPos.x, this.foundryPos.y, '#72D9E6', 14);
       this.state.showBanner(
-        'BOSS5CORE DEFEATED!',
+        'SANDWORM DEFEATED!',
         `+${result.config.victoryScore.toLocaleString('en-US')} PTS · +${result.config.victoryMoney}P`,
-        '#F0A848',
-        '#0B1017',
+        '#F2C94C',
+        '#151A20',
         2600,
       );
     } else if (result.resetByDrains) {
@@ -618,10 +618,10 @@ export class Table5Engine {
       );
       const pts = result.damageDealt * result.config.timeoutPerHpScore;
       this.state.showBanner(
-        'FOUNDRY ESCAPE!',
+        'PLC CORE ESCAPE!',
         `+${pts.toLocaleString('en-US')} PTS · BALL SAVER ON`,
         '#72D9E6',
-        '#0B1017',
+        '#151A20',
         2100,
       );
     }
@@ -1979,10 +1979,10 @@ export class Table5Engine {
         this.camera.triggerShake(1.8, 110);
         this.spawnSparks(230, 282, '#F0A848', 14);
         this.state.showBanner(
-          'MEZZANINE OVERDRIVE!',
+          'HMI DECK OVERDRIVE!',
           '+1,500 · +50P · +25% CHARGE',
           '#72D9E6',
-          '#0B1017',
+          '#151A20',
           2100,
         );
       }
@@ -2066,10 +2066,10 @@ export class Table5Engine {
         this.state.addScore(SCORE_VALUES.SKILL_SHOT, true, lane.x, lane.y, '#F0A848');
         this.state.shopStore.addCredits(CREDIT_REWARDS.SKILL_SHOT);
         this.state.showBanner(
-          'IRON SKILL SHOT!',
+          'SCADA SKILL SHOT!',
           `+${SCORE_VALUES.SKILL_SHOT.toLocaleString()} PTS · +${CREDIT_REWARDS.SKILL_SHOT}P`,
-          '#F0A848',
-          '#0B1017',
+          '#F2C94C',
+          '#151A20',
           1700,
         );
         this.spawnSparks(lane.x, lane.y, '#F0A848', 10);
@@ -2143,10 +2143,10 @@ export class Table5Engine {
         this.audio.playBankClear();
         this.triggerHaptic(22);
         this.state.showBanner(
-          'IRON FRENZY 2X!',
-          'DROPTARGET BANK CLEARED · 12S 2X SCORE!',
-          '#F0A848',
-          '#0B1017',
+          'BUS FRENZY 2X!',
+          'BREAKER BANK CLEARED · 12S 2X SCORE!',
+          '#F2C94C',
+          '#151A20',
           2000,
         );
       }
@@ -2168,12 +2168,12 @@ export class Table5Engine {
         this.audio.playDropTargetHit();
         Matter.Body.setVelocity(ballBody, { x: -5.4, y: 4.2 });
         this.state.showBanner(
-          'ARMORY LOCKED',
+          'OT ARMORY LOCKED',
           this.martPostExitCooldownMs > 0
             ? `RESTOCKING ${formatTimerClock(this.martPostExitCooldownMs, 1)}`
-            : 'TUNNEL TO UNLOCK ARMORY!',
-          '#7D93AE',
-          '#0B1017',
+            : 'OT BUS CONDUIT TO UNLOCK!',
+          '#98AABF',
+          '#151A20',
           1200,
         );
         return;
@@ -2210,10 +2210,10 @@ export class Table5Engine {
         this.audio.playDropTargetHit();
         Matter.Body.setVelocity(ballBody, { x: -6.4, y: 4.8 });
         this.state.showBanner(
-          `ARMORY ${this.martDoorHits}/3`,
-          this.martDoorHits === 2 ? 'BLAST DOOR OPEN — HIT ONCE!' : 'AIM BLAST DOOR 3X TO ENTER!',
-          '#F0A848',
-          '#0B1017',
+          `OT ARMORY ${this.martDoorHits}/3`,
+          this.martDoorHits === 2 ? 'LOCKER OPEN — HIT ONCE!' : 'HIT LOCKER DOOR 3X TO ENTER!',
+          '#F2C94C',
+          '#151A20',
           1400,
         );
       }
@@ -2466,10 +2466,10 @@ export class Table5Engine {
       });
       Matter.Body.setVelocity(ballBody, { x: 4.4, y: 6.8 });
       this.state.showBanner(
-        'BOSS5CORE FOUNDRY 1/3',
-        'HIT 2X MULTIBALL · 3X BOSS ARENA!',
-        '#C8D6E6',
-        '#0B1017',
+        'PLC CORE 1/3',
+        'HIT 2X MULTIBALL · 3X SANDWORM!',
+        '#98AABF',
+        '#151A20',
         1600,
       );
     }
@@ -2515,12 +2515,12 @@ export class Table5Engine {
         this.startCatchEncounter();
       } else {
         this.state.showBanner(
-          `FORGE CLIMB #${this.forgeRampTrips}!`,
+          `UPLINK BUS #${this.forgeRampTrips}!`,
           canProgressCatch
-            ? `TIER 2 · CATCH ${this.catchRampProgress}/${GAME_RULES.RAMP_TRIPS_FOR_CAPTURE}`
-            : 'TIER 2 MEZZANINE REACHED!',
-          '#F0A848',
-          '#0B1017',
+            ? `HMI DECK · CATCH ${this.catchRampProgress}/${GAME_RULES.RAMP_TRIPS_FOR_CAPTURE}`
+            : 'HMI DECK REACHED!',
+          '#F2C94C',
+          '#151A20',
           1500,
         );
       }
@@ -2545,32 +2545,32 @@ export class Table5Engine {
         if (this.catchEncounter.active || this.state.upgradeModeActive) {
           this.skywayBossDeferredByCatch = true;
           this.state.showBanner(
-            'SKYWAY BOSS QUEUED!',
+            'OT BUS BOSS QUEUED!',
             this.state.upgradeModeActive ? 'AFTER UPG MODE' : 'AFTER CAPTURE MODE',
             '#72D9E6',
-            '#0B1017',
+            '#151A20',
             1500,
           );
         } else if (!this.skywayBoss.active) {
           this.startSkywayBoss();
         } else {
-          this.state.addScore(2500, true, 180, 60, '#F0A848');
+          this.state.addScore(2500, true, 180, 60, '#F2C94C');
           this.state.shopStore.addCredits(120);
           this.audio.playBankClear();
           this.state.showBanner(
-            'FLYERNODE SKYWAY BONUS!',
-            '+2,500 PTS · +120P CHROME JACKPOT!',
+            'OT BUSWAY BONUS!',
+            '+2,500 PTS · +120P SCADA JACKPOT!',
             '#72D9E6',
-            '#0B1017',
+            '#151A20',
             2200,
           );
         }
       } else {
         this.state.showBanner(
-          `FLYERNODE SKYWAY ${this.state.skywayPipCount}/3`,
-          `+${SCORE_VALUES.SKYWAY_RAMP.toLocaleString()} PTS · CHROME OVERPASS!`,
+          `OT BUSWAY ${this.state.skywayPipCount}/3`,
+          `+${SCORE_VALUES.SKYWAY_RAMP.toLocaleString()} PTS · OVERHEAD BUSWAY!`,
           '#72D9E6',
-          '#0B1017',
+          '#151A20',
           1500,
         );
       }
@@ -2624,7 +2624,7 @@ export class Table5Engine {
     } else {
       this.state.addScore(1000, true, 180, 90, '#F0A848');
     }
-    this.state.showBanner('CONDUIT TUNNEL!', 'UNDER-GRATE SHORTCUT', '#72D9E6', '#0B1017', 1450);
+    this.state.showBanner('OT BUS CONDUIT!', 'SUB-FLOOR FIELDBUS SHORTCUT', '#72D9E6', '#151A20', 1450);
   }
 
   private addSpinnerCharge(amount: number): void {
@@ -2634,10 +2634,10 @@ export class Table5Engine {
       this.kickbackUpgradeFlashMs = 700;
       this.audio.playElectricChargeFull();
       this.state.showBanner(
-        'MIDNODE ARMED!',
-        'OUTLANE KICKBACKS READY!',
+        'INTERLOCK ARMED!',
+        'SIS KICKBACKS READY!',
         '#72D9E6',
-        '#0B1017',
+        '#151A20',
         1700,
       );
     }
@@ -2663,10 +2663,10 @@ export class Table5Engine {
       mezzStallMs: 0,
     });
     this.state.showBanner(
-      'FORGE MULTIBALL!',
-      '2-BALL IRON SURGE ACTIVE!',
-      '#F0A848',
-      '#0B1017',
+      'BUS MULTIBALL!',
+      '2-BALL SCADA SURGE ACTIVE!',
+      '#F2C94C',
+      '#151A20',
       2400,
     );
   }
@@ -2678,7 +2678,7 @@ export class Table5Engine {
       dt.body.collisionFilter.mask = COLLISION_CATEGORY.BALL;
     }
     if (announce) {
-      this.state.showBanner('DROPTARGET BANK RESET', 'CLEAR ALL 3 FOR 2X IRON!', '#C8D6E6', '#0B1017', 1200);
+      this.state.showBanner('BREAKER BANK RESET', 'CLEAR ALL 3 FOR 2X BUS!', '#98AABF', '#151A20', 1200);
     }
   }
 
@@ -3187,7 +3187,7 @@ export class Table5Engine {
         Matter.Body.setVelocity(this.ball, { x: 0, y: -21.5 });
         this.camera.triggerShake(2, 120);
         this.spawnSparks(bPos.x, bPos.y, '#72D9E6', 12);
-        this.state.showBanner('FLASH CANNON!', 'MID-AIR CHUTE BOOST!', '#72D9E6', '#0B1017', 1600);
+        this.state.showBanner('BUS SURGE!', 'MID-AIR CAPACITOR BOOST!', '#72D9E6', '#151A20', 1600);
       } else if (this.rescueBoost.projY < 140) {
         this.rescueBoost.projectileActive = false;
       }
@@ -3429,19 +3429,19 @@ export class Table5Engine {
         this.state.frenzyRemainingMs = Math.max(this.state.frenzyRemainingMs, 10_000);
         this.audio.playBankClear();
         this.state.showBanner(
-          'MAG-OVERDRIVE 2X!',
-          '3X MAG-LOCK · 10S MAGNETIC FRENZY!',
+          'BUS OVERDRIVE 2X!',
+          '3X BUS-LOCK · 10S SCADA FRENZY!',
           '#72D9E6',
-          '#0B1017',
+          '#151A20',
           2000,
         );
       } else {
         Matter.Body.setVelocity(inst.body, { x: 3.6, y: 3.2 });
         this.state.showBanner(
-          `MAG-LOCK ${this.magLockCount}/3!`,
-          '+1,200 PTS · +20% SPINNER CHARGE',
+          `BUS-LOCK ${this.magLockCount}/3!`,
+          '+1,200 PTS · +20% ROTOR CHARGE',
           '#72D9E6',
-          '#0B1017',
+          '#151A20',
           1400,
         );
       }
@@ -3573,10 +3573,10 @@ export class Table5Engine {
           this.state.itemShopOpen = true;
           this.martFlashMs = 500;
           this.state.showBanner(
-            'ARMORY UNLOCKED!',
-            'AIM BLAST DOOR 3X TO ENTER!',
-            '#F0A848',
-            '#0B1017',
+            'OT ARMORY UNLOCKED!',
+            'HIT LOCKER DOOR 3X TO ENTER!',
+            '#F2C94C',
+            '#151A20',
             1800,
           );
         }
@@ -3640,7 +3640,7 @@ export class Table5Engine {
       this.audio.playBallSaved();
       this.camera.triggerShake(1.5, 95);
       this.triggerHaptic(20);
-      this.state.showBanner('BALL SAVED!', 'IRON AUTO-LAUNCH!', '#72D9E6', '#0B1017', 1600);
+      this.state.showBanner('BALL SAVED!', 'SCADA AUTO-LAUNCH!', '#72D9E6', '#151A20', 1600);
       this.spawnBallInPlunger();
       this.state.phase = 'PLAYING';
       this.ballSaverAutoLaunchMs = GAME_RULES.BALL_SAVER_AUTO_LAUNCH_MS;
@@ -3726,8 +3726,9 @@ export class Table5Engine {
     this.skywayBossHitCooldownMs = 0;
     this.audio.playSideBossARoar();
     if (isVariant) this.audio.playVariantSparkle(0.15);
-    const title = `${isVariant ? '★ PRISMATIC ' : ''}${isBonusStar ? 'BONUSSTAR' : 'FLYERNODE'} BOSS!`;
-    this.state.showBanner(title, 'HIT 8X FOR +25,000 PTS!', '#72D9E6', '#0B1017', 2400);
+    const speciesName = TABLE5_SPECIMEN_BY_ID[this.skywayBoss.species]?.name ?? 'FROSTYGOOP';
+    const title = `${isVariant ? '★ PRISMATIC ' : ''}${speciesName} BOSS!`;
+    this.state.showBanner(title, 'HIT 8X FOR +25,000 PTS!', '#72D9E6', '#151A20', 2400);
   }
 
   startCatchModeFromLure(): boolean {
@@ -3867,11 +3868,12 @@ export class Table5Engine {
       }
       if (boss.timeRemainingMs <= 0) {
         boss.active = false;
+        const bossName = TABLE5_SPECIMEN_BY_ID[boss.species]?.name ?? boss.species.toUpperCase();
         this.state.showBanner(
-          `${boss.species.toUpperCase()} FLED!`,
-          'RIDE SKYWAY 3X TO SUMMON AGAIN',
-          '#C8D6E6',
-          '#0B1017',
+          `${bossName} FLED!`,
+          'RIDE OT BUSWAY 3X TO SUMMON AGAIN',
+          '#98AABF',
+          '#151A20',
           1800,
         );
       } else if (this.skywayBossHitCooldownMs <= 0 && !pausedForRide) {
@@ -3905,11 +3907,12 @@ export class Table5Engine {
               this.state.completeChallenge('bossBreaker', boss.x, boss.y);
               this.audio.playBankClear();
               this.triggerHaptic(30);
+              const bossName = TABLE5_SPECIMEN_BY_ID[boss.species]?.name ?? boss.species.toUpperCase();
               this.state.showBanner(
-                `${boss.species.toUpperCase()} DEFEATED!`,
+                `${bossName} DEFEATED!`,
                 `+${rewardPts.toLocaleString('en-US')} PTS · +${rewardP.toLocaleString('en-US')}P`,
-                '#F0A848',
-                '#0B1017',
+                '#F2C94C',
+                '#151A20',
                 2600,
               );
             } else {
@@ -3953,10 +3956,10 @@ export class Table5Engine {
           this.audio.stopCaptureModeMusic();
           const isUnknown = !enc.alreadyCaught && enc.hits === 0 && !enc.isRetry;
           this.state.showBanner(
-            isUnknown ? 'WILD specimen FLED!' : `${spec.name} FLED!`,
-            'CLIMB FORGE RAMP 3X AGAIN',
-            '#C8D6E6',
-            '#0B1017',
+            isUnknown ? 'WILD THREAT FLED!' : `${spec.name} FLED!`,
+            'RIDE UPLINK BUS 3X AGAIN',
+            '#98AABF',
+            '#151A20',
             1700,
           );
         } else if (this.catchHitCooldownMs <= 0 && !pausedForRide) {
@@ -4191,7 +4194,7 @@ export class Table5Engine {
     fr.flashMs = 280;
     this.state.addScore(SCORE_VALUES.APEX_COMPLETE, true, fr.x, fr.y, '#F0A848');
     this.state.shopStore.addCredits(CREDIT_REWARDS.APEX_LANES_COMPLETE);
-    this.state.showBanner('MAG-VORTEX OPEN!', 'AIM CENTER pinball', '#72D9E6', '#0B1017', 2000);
+    this.state.showBanner('OT BUS VORTEX!', 'AIM CENTER HMI HUB', '#72D9E6', '#151A20', 2000);
   }
 
   private releaseCapturedForgeBall(eject = false): void {

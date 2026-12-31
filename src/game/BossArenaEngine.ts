@@ -2309,9 +2309,9 @@ export class BossArenaEngine {
       pillar.lit = pillar.hits >= 2;
       if (pillar.hits === 1) {
         this.triggerSteelAnvilEmblem(pillar, false);
-        this.addPop(pillar.x, pillar.y - 24, 'ANVIL CRACK!', '#F0A848');
+        this.addPop(pillar.x, pillar.y - 24, 'RELAY CRACK!', '#F2C94C');
       } else {
-        // Hit 2: ANVIL SHATTER! Stun Table5Boss & spawn extra ball via extraBalls[] (2-ball -> 3-ball forge multiball)
+        // Hit 2: RELAY TRIP! Stun Sandworm & spawn extra ball via extraBalls[] (2-ball -> 3-ball bus multiball)
         pillar.hits = 0;
         pillar.lit = false;
         this.triggerSteelAnvilEmblem(pillar, true);
@@ -2319,7 +2319,7 @@ export class BossArenaEngine {
           this.boss.stunnedMs = 2400;
           this.stunCooldownMs = 6500;
         }
-        this.addPop(pillar.x, pillar.y - 24, 'ANVIL SHATTER!', '#FFE4A3');
+        this.addPop(pillar.x, pillar.y - 24, 'RELAY TRIP!', '#FFE4A3');
         if (this.extraBalls.length < 2) {
           const preferred: 'left' | 'right' = pillar.id === 'left' ? 'left' : 'right';
           const fallback: 'left' | 'right' = pillar.id === 'left' ? 'right' : 'left';
@@ -2333,7 +2333,7 @@ export class BossArenaEngine {
             this.addPop(
               180,
               326,
-              totalBalls >= 3 ? '3-BALL FORGE MULTIBALL!' : '2-BALL FORGE MULTIBALL!',
+              totalBalls >= 3 ? '3-BALL BUS MULTIBALL!' : '2-BALL BUS MULTIBALL!',
               '#FFE4A3',
             );
             this.triggerSteelMultiballEruption();
@@ -4385,7 +4385,7 @@ export class BossArenaEngine {
       leftAnvil.recoilMs = 180;
       this.boss.guardActive = false;
       this.boss.stunnedMs = 2200;
-      this.addPop(leftAnvil.x, leftAnvil.y - 24, 'ANVIL CRACK!', '#F0A848');
+      this.addPop(leftAnvil.x, leftAnvil.y - 24, 'RELAY CRACK!', '#F2C94C');
       this.triggerSteelAnvilEmblem(leftAnvil, false);
       this.spawnSparks(leftAnvil.x, leftAnvil.y, 12, '#F0A848', '#72D9E6');
     } else if (mode === 'anvilShatter') {
@@ -4399,8 +4399,8 @@ export class BossArenaEngine {
       this.boss.stunnedMs = 2400;
       if (!this.extraBalls.some((e) => e.spawnSide === 'left')) this.spawnExtraBall('left');
       this.multiballTimerMs = 10_000;
-      this.addPop(leftAnvil.x, leftAnvil.y - 24, 'ANVIL SHATTER!', '#FFE4A3');
-      this.addPop(180, 326, '2-BALL FORGE MULTIBALL!', '#FFE4A3');
+      this.addPop(leftAnvil.x, leftAnvil.y - 24, 'RELAY TRIP!', '#FFE4A3');
+      this.addPop(180, 326, '2-BALL BUS MULTIBALL!', '#FFE4A3');
       this.triggerSteelAnvilEmblem(leftAnvil, true);
       this.triggerSteelMultiballEruption();
     } else if (mode === 'slam') {

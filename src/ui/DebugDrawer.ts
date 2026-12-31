@@ -11,6 +11,7 @@ export class DebugDrawer {
   private readonly telemetryEl: HTMLDivElement;
 
   private isOpen = false;
+  private tableAwareButtons: Array<{ btn: HTMLButtonElement; defaultLabel: string; table5Label: string }> = [];
   private gravityInput!: HTMLInputElement;
   private gravityVal!: HTMLSpanElement;
   private flipperInput!: HTMLInputElement;
@@ -172,6 +173,18 @@ export class DebugDrawer {
     testAbyssalBossBtn.textContent = 'C2 BOSS';
     testAbyssalBossBtn.addEventListener('click', () => this.engine.debugStartAbyssalBoss());
 
+    this.tableAwareButtons = [
+      { btn: testRampBtn, defaultLabel: 'TEST RAMP', table5Label: 'UPLINK BUS' },
+      { btn: testMartBtn, defaultLabel: 'TEST ARMORY', table5Label: 'OT ARMORY' },
+      { btn: testSideBossABtn, defaultLabel: 'BOTNET', table5Label: 'BUS MULTI' },
+      { btn: testBoss1CoreBtn, defaultLabel: 'C2 CORE', table5Label: 'PLC CORE' },
+      { btn: testWhirlpoolBtn, defaultLabel: 'DATA SINK', table5Label: 'BUS VORTEX' },
+      { btn: testSkywayBtn, defaultLabel: 'SKYWAY', table5Label: 'OT BUSWAY' },
+      { btn: testTableBoss1Btn, defaultLabel: 'APT DRONE', table5Label: 'FROSTYGOOP' },
+      { btn: testAbyssalBossBtn, defaultLabel: 'C2 BOSS', table5Label: 'SANDWORM' },
+    ];
+    this.syncTableAwareLabels();
+
     const testEvoBtn = document.createElement('button');
     testEvoBtn.type = 'button';
     testEvoBtn.className = 'debug-action-btn';
@@ -291,15 +304,29 @@ export class DebugDrawer {
     this.cameraVal.textContent = DEFAULT_TUNING.cameraLerp.toFixed(2);
   }
 
+  private syncTableAwareLabels(): void {
+    const isTable5 = this.state.activeTableId === 'table5';
+    for (const item of this.tableAwareButtons) {
+      const next = isTable5 ? item.table5Label : item.defaultLabel;
+      if (item.btn.textContent !== next) {
+        item.btn.textContent = next;
+      }
+    }
+  }
+
   toggle(): void {
     this.isOpen = !this.isOpen;
     this.panel.classList.toggle('hidden', !this.isOpen);
     this.toggleBtn.setAttribute('aria-expanded', String(this.isOpen));
     this.toggleBtn.textContent = this.isOpen ? 'DEBUG [-]' : 'DEBUG [+]';
+    if (this.isOpen) {
+      this.syncTableAwareLabels();
+    }
   }
 
   updateTelemetry(): void {
     if (!this.isOpen) return;
+    this.syncTableAwareLabels();
     const t = this.engine.getTelemetry();
     const mask = this.engine.ball.collisionFilter.mask;
     const layer = t.onRamp ? `WALL|RAMP (${mask})` : `WALL|PLAY (${mask})`;

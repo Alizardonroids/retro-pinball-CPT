@@ -26,10 +26,11 @@ import { drawPixelText, formatTimerClock } from '../PixelFont';
 import { drawArcLetterPanel } from '../ArcLetterRenderer';
 import { drawSpecimenSprite } from '../SpecimenSpriteRenderer';
 import {
-  TABLE5_PLUNGER_BODY_BOTTOM_Y,
-  drawTable5PlungerProp,
-  drawTable5PlungerPropCharging,
-  drawTable5SpinnerFrame,
+  drawTable5ApronOverlay,
+  drawTable5BackdropOverlay,
+  preloadTable5Overlays,
+} from './Table5OverlayAssets';
+import {
   drawTable5SpriteFrame,
   resolveTable5FrameIndex,
   type Table5SpriteId,
@@ -42,17 +43,22 @@ function hash2d(a: number, b: number): number {
 }
 
 /**
- * Heavy Industrial Arc-Foundry renderer for Table 5 Table.
+ * SCADA / Industrial Control Deck renderer for Table 5 (OT / ICS).
  *
- * Strict 3-tier depth-ordered pipeline with crisp layered outlines and zero glow blur:
- *   Layer 0: Cached 360x880 riveted steel plating backdrop, I-beams, hazard chevrons & vents
- *   Layer 1: Tier 0 Sub-Floor Steel Conduit Tunnel (tunnel balls underneath diamond-grates)
- *   Layer 2: Tier 1 Main Deck features, flippers, main balls, roulette, catch & skyway boss
- *   Layer 3: Tier 2 Raised Mezzanine, gradual ramps, elevated flipper & scaled elevated balls
- *   Layer 4: Forge sparks, steam puffs, floating popups & screen-space overdrive overlays
+ * Strict 3-tier depth-ordered pipeline with Hybrid Overlay architecture and zero glow blur:
+ *   Layer 0: 720x1760 pixel-art SCADA backdrop overlay (with procedural fallback)
+ *   Layer 1: Tier 0 Sub-Floor OT Fieldbus Conduit (balls underneath inspection grates)
+ *   Layer 2: Tier 1 Main Deck features, flippers, main balls, roulette, catch & field mini-boss
+ *   Layer 3: Tier 2 Raised HMI Deck mezzanine, Uplink ramp, OT Busway & elevated balls
+ *   Layer 4: Alpha-masked dual SCADA operator console apron foreground overlay
+ *   Layer 5: Telemetry sparks, floating popups & screen-space overdrive / site marquee overlays
  */
 export class Table5Renderer {
   private staticBackdrop: HTMLCanvasElement | null = null;
+
+  constructor() {
+    preloadTable5Overlays();
+  }
 
   render(
     ctx: CanvasRenderingContext2D,
@@ -71,10 +77,13 @@ export class Table5Renderer {
 
     const tSec = engine.elapsedMs / 1000;
 
-    // Layer 0: Static riveted steel plating, I-beams, hazard chevrons & furnace vents
-    ctx.drawImage(this.getStaticBackdropCanvas(), 0, 0);
+    // Layer 0: Crisp 16-bit SNES SCADA backdrop overlay (procedural fallback until decoded)
+    const drewBackdrop = drawTable5BackdropOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
+    if (!drewBackdrop) {
+      ctx.drawImage(this.getStaticBackdropCanvas(), 0, 0);
+    }
 
-    // Layer 1: Tier 0 Sub-Floor Steel Conduit Tunnel (balls render BELOW grates)
+    // Layer 1: Tier 0 Sub-Floor OT Fieldbus Conduit (balls render BELOW grates)
     this.drawSubFloorConduitTunnel(ctx, engine, state, tSec);
 
     // Layer 2: Tier 1 Main Deck
@@ -96,11 +105,14 @@ export class Table5Renderer {
     this.drawForgeRoulette(ctx, engine, state, tSec);
     this.drawSkywayBossAndCatch(ctx, engine, state, tSec);
 
-    // Layer 3: Tier 2 Raised Split-Level Mezzanine & Smooth Gradual Ramps
+    // Layer 3: Tier 2 Raised Split-Level HMI Deck Mezzanine & Smooth Gradual Ramps
     this.drawMezzanineAndRampsLayer(ctx, engine, state, tSec);
     this.drawElevatedBalls(ctx, engine, state);
 
-    // Layer 4: Forge sparks, steam puffs & floating popups
+    // Layer 4: Alpha-masked dual SCADA operator console apron foreground overlay
+    drawTable5ApronOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
+
+    // Layer 5: Bus sparks, telemetry puffs & floating popups
     this.drawSparksAndPopups(ctx, engine, state);
 
     ctx.restore();
@@ -108,7 +120,7 @@ export class Table5Renderer {
     // Screen-space OT / ICS facility theme accent frame & site marquee badge
     this.drawOtIcsOverlay(ctx, state);
 
-    // Screen-space 2X Iron Frenzy & Mezzanine Overdrive indicators
+    // Screen-space 2X Bus Frenzy & HMI Deck Overdrive indicators
     if (state.frenzyRemainingMs > 0 || engine.mezzanineOverdriveMs > 0) {
       this.drawStatusOverlays(ctx, engine, state);
     }
@@ -935,28 +947,18 @@ export class Table5Renderer {
     h: number,
   ): void {
     g.save();
-    // Soft low-contrast molten-amber underglow behind louvers
-    const ember = g.createRadialGradient(
-      x + w * 0.5,
-      y + h * 0.65,
-      4,
-      x + w * 0.5,
-      y + h * 0.65,
-      Math.max(w, h) * 0.72,
-    );
-    ember.addColorStop(0, 'rgba(220, 114, 34, 0.32)');
-    ember.addColorStop(0.6, 'rgba(148, 56, 18, 0.16)');
-    ember.addColorStop(1, 'rgba(14, 18, 26, 0.9)');
-    g.fillStyle = ember;
+    g.fillStyle = '#151A20';
     g.fillRect(x, y, w, h);
-
-    // Louvered dark steel bars
-    g.fillStyle = '#0A0F16';
     for (let ly = y + 3; ly < y + h - 2; ly += 6) {
-      g.fillRect(x, ly, w, 3.2);
+      g.fillStyle = '#2C343E';
+      g.fillRect(x + 2, ly, w - 4, 4);
+      g.fillStyle = '#151A20';
+      g.fillRect(x + 4, ly + 1, w - 14, 1.5);
+      g.fillStyle = ((ly >> 2) % 2 === 0) ? '#72D9E6' : '#F2C94C';
+      g.fillRect(x + w - 7, ly + 1, 3, 2);
     }
-    g.strokeStyle = '#33445A';
-    g.lineWidth = 1.5;
+    g.strokeStyle = '#98AABF';
+    g.lineWidth = 1.2;
     g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
     g.restore();
   }
@@ -1260,13 +1262,13 @@ export class Table5Renderer {
     }
     drawPixelText(
       ctx,
-      'TUNNEL',
+      'OT BUS',
       0,
       entry.radius + 14,
       entryFlash > 0.1 ? '#FFE4A3' : '#72D9E6',
       0.9,
       'center',
-      '#0B1017',
+      '#151A20',
     );
     ctx.restore();
 
@@ -1464,11 +1466,11 @@ export class Table5Renderer {
     }
     ctx.restore();
 
-    drawPixelText(ctx, 'TABLE 5', cx, 537, 'rgba(186, 208, 232, 0.48)', 1.1, 'center');
-    drawPixelText(ctx, 'EMBLEM 05', cx, 548, 'rgba(240, 168, 72, 0.44)', 0.9, 'center');
+    drawPixelText(ctx, 'OT / ICS', cx, 537, 'rgba(152, 170, 191, 0.68)', 1.1, 'center');
+    drawPixelText(ctx, 'SCADA 05', cx, 548, 'rgba(242, 201, 76, 0.64)', 0.9, 'center');
 
     if (engine.balls.length > 1) {
-      drawPixelText(ctx, 'IRON MULTIBALL!', cx, cy - 69, '#72D9E6', 1, 'center');
+      drawPixelText(ctx, 'BUS MULTIBALL!', cx, cy - 69, '#72D9E6', 1, 'center');
     }
   }
 
@@ -1801,22 +1803,22 @@ export class Table5Renderer {
     ctx.save();
     ctx.translate(x, y);
 
-    // Grounded contact shadow & soft molten furnace outer aura
+    // Grounded contact shadow & cool SCADA amber/cyan aura (zero molten orange)
     const aura = ctx.createRadialGradient(0, 0, radius - 4, 0, 0, radius + 16);
-    aura.addColorStop(0, flash ? 'rgba(255, 255, 255, 0.85)' : 'rgba(245, 146, 36, 0.56)');
+    aura.addColorStop(0, flash ? 'rgba(255, 255, 255, 0.85)' : readyForBoss ? 'rgba(242, 201, 76, 0.56)' : 'rgba(114, 217, 230, 0.42)');
     aura.addColorStop(
       0.58,
       readyForBoss
-        ? `rgba(217, 75, 42, ${(0.38 + pulse * 0.28).toFixed(2)})`
-        : 'rgba(184, 72, 20, 0.22)',
+        ? `rgba(242, 201, 76, ${(0.28 + pulse * 0.24).toFixed(2)})`
+        : 'rgba(44, 52, 62, 0.22)',
     );
-    aura.addColorStop(1, 'rgba(11, 16, 23, 0)');
+    aura.addColorStop(1, 'rgba(21, 26, 32, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
     ctx.arc(0, 0, radius + 16, 0, Math.PI * 2);
     ctx.fill();
 
-    // Thick weathered bronze-steel circular furnace porthole bezel (outer r = radius + 7.5 = 23.5)
+    // Thick brushed-steel circular PLC vault bezel (outer r = radius + 7.5 = 23.5)
     const outerR = radius + 7.5;
     const innerR = radius - 1.5;
     ctx.fillStyle = '#080D14';
@@ -1825,9 +1827,9 @@ export class Table5Renderer {
     ctx.fill();
 
     const ringG = ctx.createRadialGradient(-6, -8, innerR - 2, 0, 0, outerR + 2);
-    ringG.addColorStop(0, flash ? '#FFF4D8' : '#A88262');
-    ringG.addColorStop(0.55, '#6B4E3B');
-    ringG.addColorStop(1, '#3A2A20');
+    ringG.addColorStop(0, flash ? '#FFFFFF' : '#98AABF');
+    ringG.addColorStop(0.55, '#4A5868');
+    ringG.addColorStop(1, '#2C343E');
     ctx.fillStyle = ringG;
     ctx.beginPath();
     ctx.arc(0, 0, outerR, 0, Math.PI * 2);
@@ -1840,7 +1842,7 @@ export class Table5Renderer {
     ctx.arc(0, 0, innerR + 1.2, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 8 perimeter rivets on bronze-steel porthole ring
+    // 8 perimeter rivets on steel vault ring
     const rivetR = (outerR + innerR) * 0.5 + 0.6;
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI * 2) / 8 + Math.PI / 8;
@@ -1850,49 +1852,45 @@ export class Table5Renderer {
       ctx.beginPath();
       ctx.arc(rx, ry, 2.0, 0, Math.PI * 2);
       ctx.fill();
-      gDot(ctx, rx - 0.35, ry - 0.35, 1.05, '#D4B08C');
+      gDot(ctx, rx - 0.35, ry - 0.35, 1.05, '#DCE8F5');
     }
 
-    // Layered molten-orange-to-gold radial furnace glow cavity
-    const moltenG = ctx.createRadialGradient(
-      0,
-      4.5,
-      1.2,
-      0,
-      1,
-      innerR,
-    );
+    // Layered deep ESD & cyan/gold PLC Core glow cavity
+    const coreG = ctx.createRadialGradient(0, 2, 1.2, 0, 0, innerR);
     if (flash) {
-      moltenG.addColorStop(0, '#FFFFFF');
-      moltenG.addColorStop(0.5, '#FFE88A');
-      moltenG.addColorStop(1, '#E06218');
+      coreG.addColorStop(0, '#FFFFFF');
+      coreG.addColorStop(0.5, '#E6FAFF');
+      coreG.addColorStop(1, '#72D9E6');
     } else if (readyForBoss) {
-      moltenG.addColorStop(0, '#FFF8CC');
-      moltenG.addColorStop(0.32, '#FFCA40');
-      moltenG.addColorStop(0.66, '#E84A1A');
-      moltenG.addColorStop(1, '#4D1206');
+      coreG.addColorStop(0, '#FFF8CC');
+      coreG.addColorStop(0.38, '#F2C94C');
+      coreG.addColorStop(0.75, '#7E6118');
+      coreG.addColorStop(1, '#151A20');
     } else {
-      moltenG.addColorStop(0, '#FFF2B2');
-      moltenG.addColorStop(0.34, '#FFA42C');
-      moltenG.addColorStop(0.7, '#C94C14');
-      moltenG.addColorStop(1, '#471508');
+      coreG.addColorStop(0, '#E6FAFF');
+      coreG.addColorStop(0.38, '#72D9E6');
+      coreG.addColorStop(0.76, '#1E4E60');
+      coreG.addColorStop(1, '#151A20');
     }
-    ctx.fillStyle = moltenG;
+    ctx.fillStyle = coreG;
     ctx.beginPath();
     ctx.arc(0, 0, innerR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle rising molten flicker arcs inside cavity
-    ctx.fillStyle = `rgba(255, 240, 172, ${(0.5 + pulse * 0.35).toFixed(2)})`;
+    // Subtle pulsing PLC core telemetry ring inside cavity
+    ctx.strokeStyle = readyForBoss
+      ? `rgba(255, 242, 178, ${(0.55 + pulse * 0.35).toFixed(2)})`
+      : `rgba(230, 250, 255, ${(0.45 + pulse * 0.3).toFixed(2)})`;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.ellipse(0, 5.2, 5.6 + pulse * 1.4, 3.0 + pulse * 0.6, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(0, 0, 5.5 + pulse * 2.2, 0, Math.PI * 2);
+    ctx.stroke();
 
-    // Baked 4-frame Table5Boss jaw crest sprite guarding scoop mouth
-    const stFrame = resolveTable5FrameIndex(tSec, engine.foundryFlashMs, 0.2);
-    drawTable5SpriteFrame(ctx, 'bossNode', stFrame, 0, -10, 1.0);
+    // Baked 4-frame PLC Core breach module sprite
+    const stFrame = resolveTable5FrameIndex(tSec * 1000, engine.foundryFlashMs, 240);
+    drawTable5SpriteFrame(ctx, 'bossNode', stFrame, 0, -10, 28, 26);
 
-    // 3 Crimson-Amber Diamond Boss Pips below scoop
+    // 3 Amber-Cyan Diamond Boss Pips below scoop
     for (let i = 0; i < 3; i++) {
       const px = (i - 1) * 11;
       const py = radius + 12.5;
@@ -1900,8 +1898,8 @@ export class Table5Renderer {
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = lit ? (readyForBoss ? '#FF5E3A' : '#F0A848') : '#182230';
-      ctx.strokeStyle = lit ? '#FFE4A3' : '#5A708A';
+      ctx.fillStyle = lit ? (readyForBoss ? '#F2C94C' : '#72D9E6') : '#151A20';
+      ctx.strokeStyle = lit ? '#FFF2B2' : '#98AABF';
       ctx.lineWidth = 1.2;
       ctx.fillRect(-3.2, -3.2, 6.4, 6.4);
       ctx.strokeRect(-3.2, -3.2, 6.4, 6.4);
@@ -1910,13 +1908,13 @@ export class Table5Renderer {
 
     drawPixelText(
       ctx,
-      readyForBoss ? 'BOSS!' : 'FOUNDRY',
+      readyForBoss ? 'BOSS!' : 'PLC CORE',
       0,
       -outerR - 8,
-      readyForBoss ? '#FF8A65' : '#F0A848',
+      readyForBoss ? '#F2C94C' : '#72D9E6',
       0.95,
       'center',
-      '#0B1017',
+      '#151A20',
     );
     ctx.restore();
   }
@@ -1956,9 +1954,9 @@ export class Table5Renderer {
       ctx.arc(0, 0, b.radius - 1.6, 0, Math.PI * 2);
       ctx.fill();
 
-      // Baked 4-frame BumperCore armored bumper cap sprite
-      const frFrame = resolveTable5FrameIndex(tSec, b.flashMs, b.id * 0.37);
-      drawTable5SpriteFrame(ctx, 'bumperCore', frFrame, 0, 0, 1.0);
+      // Baked 4-frame Industrial Transformer / PLC Relay Coil sprite
+      const frFrame = resolveTable5FrameIndex(tSec * 1000, b.flashMs, 260);
+      drawTable5SpriteFrame(ctx, 'bumperCore', frFrame, 0, 0, 30, 30);
       ctx.restore();
     }
   }
@@ -1969,102 +1967,89 @@ export class Table5Renderer {
     state: GameState,
     tSec: number,
   ): void {
+    // Hero Animation 2: Rotating HMI Bus-Gate Rotor Spinner (legacy table5-spinner-prop.png retired)
     const { x, y, width } = engine.spinnerPos;
     const rawCos = Math.cos(engine.spinnerAngle);
-    const scaleY = Math.max(0.16, Math.abs(rawCos));
+    const scaleY = Math.max(0.18, Math.abs(rawCos));
     const frontFace = rawCos >= 0;
     const spinningFast = Math.abs(engine.spinnerAngVel) > 14;
     const charged = state.spinnerCharge >= 100;
 
-    const twoPi = Math.PI * 2;
-    const norm = (((engine.spinnerAngle % twoPi) + twoPi) % twoPi) / twoPi;
-    const frame = (Math.floor(norm * 6 + 0.5) % 6) as 0 | 1 | 2 | 3 | 4 | 5;
-
     ctx.save();
     ctx.translate(x, y);
 
-    // 6-frame pixel-art spinner sprite (zero shadowBlur), with procedural fallback until loaded
-    const drewSprite = drawTable5SpinnerFrame(ctx, frame, 0, 0, width);
-    if (!drewSprite) {
-      // Bolted steel end-flanges framing the hazard spinner drum
-      const halfW = width * 0.5 - 2;
-      const halfH = Math.max(2.0, 6.6 * scaleY);
-      for (const side of [-1, 1] as const) {
-        const fx = side < 0 ? -halfW - 4 : halfW - 0.5;
-        ctx.fillStyle = '#080D14';
-        ctx.beginPath();
-        ctx.roundRect(fx - 1, -8.5, 5.5, 17, 1.5);
-        ctx.fill();
-        const flG = ctx.createLinearGradient(0, -8, 0, 8);
-        flG.addColorStop(0, '#B4C6DC');
-        flG.addColorStop(0.5, '#687E96');
-        flG.addColorStop(1, '#314254');
-        ctx.fillStyle = flG;
-        ctx.beginPath();
-        ctx.roundRect(fx, -7.5, 3.8, 15, 1);
-        ctx.fill();
-        // Top & bottom flange bolts
-        gDot(ctx, fx + 1.9, -5.0, 0.85, '#080D14');
-        gDot(ctx, fx + 1.9, 5.0, 0.85, '#080D14');
-      }
+    const halfW = width * 0.5 - 2;
+    const halfH = Math.max(2.6, 8.2 * scaleY);
 
-      // Double-sided foreshortened drum with yellow-black diagonal hazard striping
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(-halfW, -halfH, halfW * 2, halfH * 2);
-      ctx.clip();
-      this.fillHazardStripes(
-        ctx,
-        -halfW,
-        -halfH,
-        halfW * 2,
-        halfH * 2,
-        7.2,
-        spinningFast ? '#FFE082' : frontFace ? '#D49E2A' : '#8C681C',
-        spinningFast ? '#2A3F52' : '#121820',
-      );
-      // Cylindrical specular highlight band along spinning face
-      ctx.fillStyle = frontFace
-        ? 'rgba(255, 250, 224, 0.24)'
-        : 'rgba(18, 26, 36, 0.28)';
-      ctx.fillRect(-halfW, -halfH * 0.4, halfW * 2, halfH * 0.5);
-      ctx.restore();
+    // Recessed dark slot beneath rotor
+    ctx.fillStyle = '#080D14';
+    ctx.fillRect(-halfW, -9, halfW * 2, 18);
 
-      ctx.strokeStyle = '#080D14';
-      ctx.lineWidth = 1.6;
-      ctx.strokeRect(-halfW, -halfH, halfW * 2, halfH * 2);
-
-      // Central axle status strip
-      if (halfH > 2.2) {
-        ctx.fillStyle = charged ? '#F0A848' : '#72D9E6';
-        ctx.fillRect(-halfW + 1, -0.7, (halfW - 1) * 2, 1.4);
-      }
+    // Machined brushed-steel mounting brackets flanking rotor axle
+    for (const side of [-1, 1] as const) {
+      const fx = side < 0 ? -halfW - 4 : halfW - 0.5;
+      ctx.fillStyle = '#080D14';
+      ctx.fillRect(fx - 1, -10, 6, 20);
+      ctx.fillStyle = '#2C343E';
+      ctx.fillRect(fx, -9, 4, 18);
+      ctx.fillStyle = '#98AABF';
+      ctx.fillRect(fx, -9, 4, 2);
+      gDot(ctx, fx + 2, -6, 0.9, '#98AABF');
+      gDot(ctx, fx + 2, 6, 0.9, '#98AABF');
     }
 
-    // Orbiting spark glints when spinning fast or kickbacks charged
-    if (spinningFast || charged) {
-      const count = spinningFast ? 4 : 3;
-      const spd = spinningFast ? 14 : 4.2;
-      const orbitX = width * 0.44;
-      const orbitY = spinningFast ? 11 : 8.5;
-      for (let i = 0; i < count; i++) {
-        const a = tSec * spd + (i * Math.PI * 2) / count;
-        const ox = Math.cos(a) * orbitX;
-        const oy = Math.sin(a) * orbitY;
-        ctx.fillStyle = i % 2 === 0 ? '#E6FAFF' : '#F0A848';
-        ctx.fillRect(ox - 1.5, oy - 1.5, 3, 3);
-      }
+    // Center steel axle shaft
+    ctx.fillStyle = '#98AABF';
+    ctx.fillRect(-halfW - 1, -1.5, halfW * 2 + 2, 3);
+
+    // Foreshortened ribbed #98AABF / #F2C94C HMI bus-gate rotor blades
+    ctx.fillStyle = '#151A20';
+    ctx.fillRect(-halfW, -halfH, halfW * 2, halfH * 2);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-halfW + 1, -halfH + 1, halfW * 2 - 2, Math.max(1, halfH * 2 - 2));
+    ctx.clip();
+    this.fillHazardStripes(
+      ctx,
+      -halfW,
+      -halfH,
+      halfW * 2,
+      halfH * 2,
+      8,
+      spinningFast ? '#FFF2B2' : frontFace ? '#F2C94C' : '#9E7D28',
+      '#151A20',
+    );
+    // Horizontal steel cooling ribs
+    ctx.fillStyle = 'rgba(152, 170, 191, 0.48)';
+    ctx.fillRect(-halfW, -halfH * 0.65, halfW * 2, 1.5);
+    ctx.fillRect(-halfW, halfH * 0.35, halfW * 2, 1.5);
+    ctx.restore();
+
+    ctx.strokeStyle = '#080D14';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(-halfW, -halfH, halfW * 2, halfH * 2);
+
+    // Scrolling Modbus telemetry LEDs across rotor face
+    const ledCount = 5;
+    for (let i = 0; i < ledCount; i++) {
+      const lx = -halfW + 6 + i * ((halfW * 2 - 12) / (ledCount - 1));
+      const lit = spinningFast
+        ? ((Math.floor(tSec * 24) + i) % 2 === 0)
+        : ((Math.floor(tSec * 6) + i) % ledCount === 0);
+      ctx.fillStyle = lit ? (charged ? '#F2C94C' : '#72D9E6') : '#151A20';
+      ctx.fillRect(lx - 1.5, -1.5, 3, 3);
     }
 
-    drawPixelText(ctx, 'SPIN', 0, -22, '#72D9E6', 0.85, 'center');
+    drawPixelText(ctx, 'BUS', 0, -22, '#72D9E6', 0.85, 'center', '#151A20');
 
-    // Widened charge bar below spinner brackets
+    // Widened PLC charge bar below rotor brackets
     const pct = Math.max(0, Math.min(1, state.spinnerCharge / 100));
-    ctx.fillStyle = '#070B11';
+    ctx.fillStyle = '#080D14';
     ctx.fillRect(-19, 17, 38, 6);
-    ctx.fillStyle = '#182230';
+    ctx.fillStyle = '#151A20';
     ctx.fillRect(-18, 18, 36, 4);
-    ctx.fillStyle = pct >= 1 && Math.floor(tSec * 6) % 2 === 0 ? '#FFE4A3' : '#72D9E6';
+    ctx.fillStyle = pct >= 1 && Math.floor(tSec * 6) % 2 === 0 ? '#F2C94C' : '#72D9E6';
     ctx.fillRect(-18, 18, 36 * pct, 4);
     ctx.restore();
   }
@@ -2168,9 +2153,9 @@ export class Table5Renderer {
           ctx.arc(0, 0, 14, 0, Math.PI * 2);
           ctx.fill();
         }
-        // Baked 4-frame DropTarget armored drop-target carapace
-        const arFrame = resolveTable5FrameIndex(tSec, dt.flashMs, dt.id * 0.25);
-        drawTable5SpriteFrame(ctx, 'dropNode', arFrame, 0, 0, 0.92);
+        // Baked 4-frame DIN-Rail Circuit Breaker sprite
+        const arFrame = resolveTable5FrameIndex(tSec * 1000, dt.flashMs, 260);
+        drawTable5SpriteFrame(ctx, 'dropNode', arFrame, 0, 0, 18, 22);
       }
       ctx.restore();
     }
@@ -2429,24 +2414,24 @@ export class Table5Renderer {
       const flash = sling.flashMs > 0;
       ctx.save();
 
-      // 1. Multi-stroke molten-amber outer edge glow along kicking hypotenuse (a -> c)
+      // 1. High-visibility safety amber outer edge glow along kicking hypotenuse (a -> c)
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(c.x, c.y);
-      ctx.strokeStyle = flash ? 'rgba(255, 224, 130, 0.62)' : 'rgba(255, 118, 28, 0.36)';
-      ctx.lineWidth = 12;
+      ctx.strokeStyle = flash ? 'rgba(255, 242, 178, 0.65)' : 'rgba(242, 201, 76, 0.36)';
+      ctx.lineWidth = 11;
       ctx.stroke();
-      ctx.strokeStyle = flash ? 'rgba(255, 240, 178, 0.78)' : 'rgba(255, 168, 52, 0.48)';
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = flash ? 'rgba(255, 255, 255, 0.78)' : 'rgba(242, 201, 76, 0.52)';
+      ctx.lineWidth = 6.5;
       ctx.stroke();
 
-      // Subtle warm amber bottom-lip glint along (b -> c) matching concept art
+      // Subtle amber bottom-lip glint along (b -> c)
       ctx.beginPath();
       ctx.moveTo(b.x, b.y);
       ctx.lineTo(c.x, c.y);
-      ctx.strokeStyle = flash ? 'rgba(255, 210, 110, 0.55)' : 'rgba(255, 140, 32, 0.32)';
-      ctx.lineWidth = 6.5;
+      ctx.strokeStyle = flash ? 'rgba(255, 242, 178, 0.55)' : 'rgba(114, 217, 230, 0.28)';
+      ctx.lineWidth = 6.0;
       ctx.stroke();
 
       // 2. Bold outer steel housing drop outline (all 3 sides a -> b -> c)
@@ -2561,12 +2546,12 @@ export class Table5Renderer {
       ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // 6. Bright molten-amber active inner kicking edge core (a -> c)
+      // 6. Bright safety-gold active inner kicking edge core (a -> c)
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(c.x, c.y);
-      ctx.strokeStyle = flash ? '#FFFFFF' : '#FFB83A';
+      ctx.strokeStyle = flash ? '#FFFFFF' : '#F2C94C';
       ctx.lineWidth = 3.0;
       ctx.stroke();
 
@@ -2715,11 +2700,11 @@ export class Table5Renderer {
         ctx.arc(0, 0, 14.2, 0, Math.PI * 2);
         ctx.stroke();
 
-        const mtFrame = resolveTable5FrameIndex(tSec, flashMs, 0.4);
-        drawTable5SpriteFrame(ctx, 'midNode', mtFrame, 0, 0, 0.84);
+        const mtFrame = resolveTable5FrameIndex(tSec * 1000, flashMs, 240);
+        drawTable5SpriteFrame(ctx, 'midNode', mtFrame, 0, 0, 24, 21);
       } else {
-        const bdFrame = resolveTable5FrameIndex(tSec, 0, 0.6);
-        drawTable5SpriteFrame(ctx, 'plungerNode', bdFrame, 0, 0.5, 0.82);
+        const bdFrame = resolveTable5FrameIndex(tSec * 1000, 0, 360);
+        drawTable5SpriteFrame(ctx, 'plungerNode', bdFrame, 0, 0.5, 22, 22);
       }
       ctx.restore();
     };
@@ -2770,83 +2755,58 @@ export class Table5Renderer {
     engine: Table5Engine,
     tSec: number,
   ): void {
+    // Hero Animation 1: Servo-Actuated Industrial Breaker Plunger (legacy table5-plunger-prop.png retired)
     const cx = engine.plungerCenterX;
     const restY = engine.plungerRestingY;
     const maxPull = engine.plungerMaxPullPx;
-    const rawPull = engine.plungerVisualPull || engine.plungerPullRatio;
-    const pullRatio = Math.max(0, engine.plungerPullRatio);
-    const pullClamped = Math.max(-0.22, Math.min(1.04, rawPull));
-
+    const pullRatio = Math.max(0, Math.min(1, engine.plungerPullRatio));
     const isFlashShot = engine.rescueBoost.projectileActive;
     const interceptMs = engine.rescueBoost.interceptBurstMs;
-    const isPeakBlast =
-      isFlashShot || interceptMs > 240 || engine.plungerRecoil > 0.56 || rawPull < -0.04;
-    const isLiftBlast = !isPeakBlast && (engine.plungerRecoil > 0.28 || interceptMs > 110);
-    const isCooldown =
-      !isPeakBlast && !isLiftBlast && (engine.plungerRecoil > 0.04 || interceptMs > 0);
-    const isLaunching = isPeakBlast || isLiftBlast || isCooldown;
+    const isLaunching = isFlashShot || interceptMs > 0 || engine.plungerRecoil > 0.1;
+    const isPulling = !isLaunching && pullRatio > 0.04;
 
-    // Use plungerPullRatio (cleared to 0 on release) so spring-damper settling never re-triggers charge frames
-    const activePull = pullRatio;
-    const isPulling = !isLaunching && activePull > 0.05;
-
-    let frameIdx: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
-    let anchorBottomY: number;
-    if (isPeakBlast) {
-      frameIdx = 5;
-      anchorBottomY = 859;
-    } else if (isLiftBlast) {
-      // Frame 6 already includes its crisp -11px native upward hover lift
-      frameIdx = 6;
-      anchorBottomY = 859;
-    } else if (isCooldown) {
-      frameIdx = 7;
-      anchorBottomY = 859;
-    } else if (isPulling) {
-      if (activePull < 0.28) frameIdx = 1;
-      else if (activePull < 0.54) frameIdx = 2;
-      else if (activePull < 0.78) frameIdx = 3;
-      else frameIdx = 4;
-      anchorBottomY = 859;
-    } else {
-      frameIdx = 0;
-      anchorBottomY = 859 + Math.sin(tSec * 3.4) * 1.0;
-    }
+    // Machined piston head Y matches exact physics seat/pull
+    const pistonTopY = isPulling
+      ? restY + 2 - pullRatio * maxPull
+      : isLaunching
+        ? restY - 18 * Math.min(1, engine.plungerRecoil + (isFlashShot ? 0.6 : 0))
+        : restY + 2 + Math.sin(tSec * 3.4) * 1.0;
 
     ctx.save();
 
-    // 1. Depth tick marks & spaced thruster coil bands lining the riveted beam barrel
-    ctx.strokeStyle = 'rgba(155, 176, 201, 0.24)';
+    // 1. Depth tick marks & PLC solenoid coil strips lining the shooter channel
+    ctx.strokeStyle = 'rgba(152, 170, 191, 0.30)';
     ctx.lineWidth = 1;
     for (let y = 260; y <= 760; y += 36) {
       ctx.beginPath();
       ctx.moveTo(321, y);
-      ctx.lineTo(327, y);
-      ctx.moveTo(341, y);
+      ctx.lineTo(326, y);
+      ctx.moveTo(342, y);
       ctx.lineTo(347, y);
       ctx.stroke();
     }
 
-    // 3 side thruster coil strips spaced along the levitation beam barrel (matching mockup)
-    const coilGlow = isPulling ? 0.4 + pullRatio * 0.55 : isLaunching ? 0.95 : 0.24;
-    for (const cy of [736, 774, 812]) {
-      ctx.fillStyle = '#070B11';
-      ctx.fillRect(321, cy, 4, 8);
-      ctx.fillRect(343, cy, 4, 8);
-      ctx.fillStyle =
-        isLaunching || pullRatio > 0.75
-          ? `rgba(240, 168, 72, ${coilGlow.toFixed(2)})`
-          : `rgba(114, 217, 230, ${coilGlow.toFixed(2)})`;
-      ctx.fillRect(322, cy + 1, 2, 6);
-      ctx.fillRect(344, cy + 1, 2, 6);
+    // 2. Rising #72D9E6 -> #F2C94C segmented PLC charge bars on left/right rails
+    const totalBars = 6;
+    const litBars = isLaunching ? totalBars : Math.ceil(pullRatio * totalBars);
+    for (let i = 0; i < totalBars; i++) {
+      const by = 824 - i * 20;
+      const lit = i < litBars;
+      const color = i >= 4 ? '#F2C94C' : '#72D9E6';
+      ctx.fillStyle = '#080D14';
+      ctx.fillRect(321, by, 4, 12);
+      ctx.fillRect(343, by, 4, 12);
+      ctx.fillStyle = lit ? color : '#1F2A36';
+      ctx.fillRect(322, by + 1, 2, 10);
+      ctx.fillRect(344, by + 1, 2, 10);
     }
 
-    // 2. Power chevrons cleanly ABOVE the max-charge levitated Pinball (y = 692..628)
-    if (pullRatio > 0.04) {
-      const litCount = Math.ceil(pullRatio * 5);
+    // 3. Upward chevron indicators above max-charge ball seat
+    if (isPulling) {
+      const litChev = Math.ceil(pullRatio * 5);
       for (let i = 0; i < 5; i++) {
         const cy = 692 - i * 16;
-        ctx.strokeStyle = i < litCount ? '#F0A848' : 'rgba(114, 217, 230, 0.22)';
+        ctx.strokeStyle = i < litChev ? '#F2C94C' : 'rgba(114, 217, 230, 0.24)';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(cx - 7, cy + 4);
@@ -2856,90 +2816,94 @@ export class Table5Renderer {
       }
     }
 
-    // 3. Chute-clipped 8-frame claw-up PlungerNode sprite (ZERO blast/cradle plate between ball and beam!)
+    // 4. Servo-actuated steel piston shaft, solenoid spring coils & breaker head
     ctx.save();
     ctx.beginPath();
     ctx.rect(320, 194, 28, 684);
     ctx.clip();
 
-    let drewPlungerNodeSheet = false;
-    if (isPulling && (frameIdx === 1 || frameIdx === 2 || frameIdx === 3 || frameIdx === 4)) {
-      const liftedTipY = restY - Math.max(0, pullClamped) * maxPull;
-      const ballBottomY = engine.isBallInPlungerLane()
-        ? Math.min(liftedTipY, engine.ball.position.y + BALL_CONFIG.radius)
-        : liftedTipY;
-      // Tuck sparse wispy beam tips slightly under the Pinball so solid glowing energy hugs it on every charge stage
-      const contactOverlap =
-        frameIdx === 1 ? 12 : frameIdx === 2 ? 15 : frameIdx === 3 ? 6 : 12;
-      const beamTopTargetY = ballBottomY - contactOverlap;
-      drewPlungerNodeSheet = drawTable5PlungerPropCharging(
-        ctx,
-        frameIdx,
-        cx,
-        anchorBottomY,
-        beamTopTargetY,
-      );
-    } else {
-      drewPlungerNodeSheet = drawTable5PlungerProp(ctx, frameIdx, cx, anchorBottomY, 1);
-      if (drewPlungerNodeSheet && (frameIdx === 5 || frameIdx === 6)) {
-        // Seamlessly fade open-topped F5/F6 beams upward into the steel barrel (zero shadowBlur)
-        const spriteTopY = Math.round(anchorBottomY - TABLE5_PLUNGER_BODY_BOTTOM_Y);
-        const outerFade = ctx.createLinearGradient(0, spriteTopY + 2, 0, spriteTopY - 62);
-        outerFade.addColorStop(0, 'rgba(110, 244, 255, 0.92)');
-        outerFade.addColorStop(0.35, 'rgba(92, 232, 255, 0.42)');
-        outerFade.addColorStop(1, 'rgba(92, 232, 255, 0)');
-        ctx.fillStyle = outerFade;
-        ctx.fillRect(320, spriteTopY - 62, 28, 64);
+    // Base servo housing anchored at chute floor
+    ctx.fillStyle = '#080D14';
+    ctx.fillRect(cx - 12, 840, 24, 26);
+    ctx.fillStyle = '#2C343E';
+    ctx.fillRect(cx - 10, 842, 20, 22);
+    ctx.fillStyle = '#F2C94C';
+    ctx.fillRect(cx - 10, 844, 20, 3);
+    ctx.fillStyle = '#98AABF';
+    ctx.fillRect(cx - 8, 850, 16, 2);
 
-        const coreFade = ctx.createLinearGradient(0, spriteTopY + 2, 0, spriteTopY - 46);
-        coreFade.addColorStop(0, 'rgba(240, 255, 255, 0.96)');
-        coreFade.addColorStop(0.4, 'rgba(195, 250, 255, 0.48)');
-        coreFade.addColorStop(1, 'rgba(224, 255, 255, 0)');
-        ctx.fillStyle = coreFade;
-        ctx.fillRect(cx - 8, spriteTopY - 46, 16, 48);
-      }
+    // Chrome piston shaft linking base to head
+    const shaftH = Math.max(8, 842 - pistonTopY);
+    ctx.fillStyle = '#080D14';
+    ctx.fillRect(cx - 5, pistonTopY + 4, 10, shaftH);
+    ctx.fillStyle = '#6E8096';
+    ctx.fillRect(cx - 3.5, pistonTopY + 4, 7, shaftH);
+    ctx.fillStyle = '#DCE8F5';
+    ctx.fillRect(cx - 2, pistonTopY + 4, 2, shaftH);
+
+    // Horizontal solenoid coil rings compressed/expanded along shaft
+    const ringCount = 5;
+    for (let i = 0; i < ringCount; i++) {
+      const ry = pistonTopY + 12 + ((i + 0.5) / ringCount) * Math.max(12, shaftH - 12);
+      if (ry > 838) continue;
+      ctx.fillStyle = '#080D14';
+      ctx.fillRect(cx - 8, ry - 2, 16, 4);
+      ctx.fillStyle = isLaunching || pullRatio > 0.72 ? '#F2C94C' : '#72D9E6';
+      ctx.fillRect(cx - 6.5, ry - 1, 13, 2);
     }
 
-    if (!drewPlungerNodeSheet) {
-      const fallbackFrame = isLaunching ? 3 : isPulling ? 2 : 0;
-      drawTable5SpriteFrame(ctx, 'plungerNode', fallbackFrame, cx, anchorBottomY - 21, 0.94);
+    // Machined breaker plunger head plate
+    ctx.fillStyle = '#080D14';
+    ctx.fillRect(cx - 11, pistonTopY - 2, 22, 12);
+    ctx.fillStyle = '#98AABF';
+    ctx.fillRect(cx - 9.5, pistonTopY, 19, 8);
+    ctx.fillStyle = '#2C343E';
+    ctx.fillRect(cx - 9.5, pistonTopY + 5, 19, 3);
+    ctx.fillStyle = isLaunching ? '#FFFFFF' : isPulling ? '#F2C94C' : '#72D9E6';
+    ctx.fillRect(cx - 7, pistonTopY + 1, 14, 2.5);
+
+    // Recoil discharge capacitor arc pulse
+    if (isLaunching) {
+      const blastG = ctx.createLinearGradient(0, pistonTopY, 0, pistonTopY - 58);
+      blastG.addColorStop(0, 'rgba(242, 201, 76, 0.90)');
+      blastG.addColorStop(0.45, 'rgba(114, 217, 230, 0.58)');
+      blastG.addColorStop(1, 'rgba(114, 217, 230, 0)');
+      ctx.fillStyle = blastG;
+      ctx.fillRect(cx - 10, pistonTopY - 58, 20, 58);
     }
     ctx.restore();
 
-    // 4. Weak-pull Flash Cannon mid-air rescue emblem & upper projectile
+    // 5. Weak-pull BUS SURGE mid-air capacitor rescue emblem & upper pulse
     if (engine.rescueBoost.armed) {
       const blink = Math.floor(tSec * 8) % 2 === 0;
-      ctx.fillStyle = blink ? '#72D9E6' : '#254261';
-      ctx.strokeStyle = '#070B11';
+      ctx.fillStyle = blink ? '#F2C94C' : '#2C343E';
+      ctx.strokeStyle = '#080D14';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(236, 420, 72, 26, 5);
       ctx.fill();
       ctx.stroke();
-      drawPixelText(ctx, 'TAP!', 272, 425, blink ? '#070B11' : '#E6FAFF', 1, 'center');
-      drawPixelText(ctx, 'FLASH CANNON', 272, 434, blink ? '#070B11' : '#E6FAFF', 0.85, 'center');
+      drawPixelText(ctx, 'TAP!', 272, 425, blink ? '#151A20' : '#E6FAFF', 1, 'center');
+      drawPixelText(ctx, 'BUS SURGE', 272, 434, blink ? '#151A20' : '#F2C94C', 0.85, 'center');
     }
     if (engine.rescueBoost.projectileActive) {
       const px = engine.rescueBoost.projX;
       const py = engine.rescueBoost.projY;
-      if (py < anchorBottomY - 125) {
-        const beamStartY = anchorBottomY - TABLE5_PLUNGER_BODY_BOTTOM_Y;
-        ctx.strokeStyle = '#72D9E6';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(cx, beamStartY);
-        ctx.lineTo(px, py);
-        ctx.stroke();
-        ctx.strokeStyle = '#E6FAFF';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(cx, beamStartY);
-        ctx.lineTo(px, py);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = '#72D9E6';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, pistonTopY);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.strokeStyle = '#F2C94C';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, pistonTopY);
+      ctx.lineTo(px, py);
+      ctx.stroke();
 
-      ctx.fillStyle = '#E6FAFF';
-      ctx.strokeStyle = '#070B11';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.strokeStyle = '#080D14';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(px, py, 6.2, 0, Math.PI * 2);
@@ -3139,17 +3103,17 @@ export class Table5Renderer {
       fr,
       engine.getActiveForgeRouletteOptions(),
       {
-        vortexName: 'MAG-VORTEX',
-        bgDark: '#0D1420',
-        bgFlash: '#22364F',
-        coreColor: '#060A10',
-        ringColors: ['#1A283B', '#273E59', '#121D2B', '#060A10'],
+        vortexName: 'OT BUS VORTEX',
+        bgDark: '#151A20',
+        bgFlash: '#2C343E',
+        coreColor: '#0B1017',
+        ringColors: ['#151A20', '#2C343E', '#1A222C', '#0B1017'],
         armMain: '#72D9E6',
-        armAlt: '#F0A848',
+        armAlt: '#F2C94C',
         sparkMain: '#E6FAFF',
-        sparkAlt: '#FFE082',
+        sparkAlt: '#FFE4A3',
         rimIdle: '#72D9E6',
-        rimReveal: '#F0A848',
+        rimReveal: '#F2C94C',
         textAccent: '#72D9E6',
       },
       tSec,
@@ -3205,8 +3169,8 @@ export class Table5Renderer {
           : boss.isVariant
             ? 'flyerNodeVariant'
             : 'flyerNode';
-      const bossFrame = resolveTable5FrameIndex(tSec, boss.flashMs, 0.1);
-      drawTable5SpriteFrame(ctx, spriteId, bossFrame, 0, 0, 1.3);
+      const bossFrame = resolveTable5FrameIndex(tSec * 1000, boss.flashMs, 160);
+      drawTable5SpriteFrame(ctx, spriteId, bossFrame, 0, 0, 44, 38);
       ctx.restore();
 
       // Segmented Boss HP bar + countdown timer
@@ -3308,27 +3272,26 @@ export class Table5Renderer {
       ctx.fillRect(px - 2, py, 4, 9);
     }
 
-    // 2. Smooth Gradual Forge Climb Ramp: (86,392) -> (224,246)
+    // 2. Smooth Gradual Uplink Bus Ramp: (86,392) -> (224,246)
     const forgeGlow =
       engine.activeRampRides.some((r) => r.type === 'forgeClimb') || engine.forgeRampFlashMs > 0;
     this.drawGirderRamp(
       ctx,
       engine.forgeRampPoints,
-      forgeGlow ? '#FFE4A3' : '#D94B4B',
-      '#FFB3B3',
-      '#7A2222',
+      forgeGlow ? '#FFF2B2' : '#F2C94C',
+      '#72D9E6',
+      '#2C343E',
       6.5,
       { x: 3, y: 5 },
     );
 
-    // Forge Ramp crimson twin-pincer SideNode claw collar at (86, 392) feeding into girders
+    // Uplink Bus armored cable-tray clamp collar at (86, 392)
     const rx = engine.forgeRampEntryPos.x;
     const ry = engine.forgeRampEntryPos.y;
     const rPulse = 0.5 + 0.5 * Math.sin(tSec * 6.5);
     ctx.save();
     ctx.translate(rx, ry);
 
-    // Sculpted crimson twin-pincer SideNode claw collar framing ramp mouth
     for (const side of [-1, 1] as const) {
       ctx.save();
       ctx.scale(side, 1);
@@ -3341,17 +3304,16 @@ export class Table5Renderer {
       ctx.closePath();
 
       const clawG = ctx.createLinearGradient(0, -16, 16, 14);
-      clawG.addColorStop(0, forgeGlow ? '#FFE0A3' : '#F05B5B');
-      clawG.addColorStop(0.55, forgeGlow ? '#E87A3C' : '#C93838');
-      clawG.addColorStop(1, '#6E1C1C');
+      clawG.addColorStop(0, forgeGlow ? '#FFF2B2' : '#F2C94C');
+      clawG.addColorStop(0.55, forgeGlow ? '#98AABF' : '#4A5868');
+      clawG.addColorStop(1, '#2C343E');
       ctx.fillStyle = clawG;
       ctx.fill();
       ctx.strokeStyle = '#080D14';
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      // Specular inner pincer edge highlight
-      ctx.strokeStyle = forgeGlow ? '#FFFFFF' : 'rgba(255, 198, 198, 0.7)';
+      ctx.strokeStyle = forgeGlow ? '#FFFFFF' : 'rgba(114, 217, 230, 0.72)';
       ctx.lineWidth = 1.0;
       ctx.beginPath();
       ctx.moveTo(11.5, -13);
@@ -3360,19 +3322,17 @@ export class Table5Renderer {
       ctx.restore();
     }
 
-    // Center dark steel hinge socket linking twin pincers
     ctx.fillStyle = '#080D14';
     ctx.beginPath();
     ctx.arc(0, 11, 5.2, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = forgeGlow ? '#FFE4A3' : '#D94B4B';
+    ctx.fillStyle = forgeGlow ? '#FFF2B2' : '#F2C94C';
     ctx.beginPath();
     ctx.arc(0, 11, 3.4, 0, Math.PI * 2);
     ctx.fill();
-    gDot(ctx, -0.8, 10.2, 1.1, '#FFE0E0');
+    gDot(ctx, -0.8, 10.2, 1.1, '#FFFFFF');
 
-    // Animated intake chevron
-    ctx.strokeStyle = `rgba(240, 168, 72, ${(0.6 + rPulse * 0.4).toFixed(2)})`;
+    ctx.strokeStyle = `rgba(242, 201, 76, ${(0.6 + rPulse * 0.4).toFixed(2)})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-4.5, 4);
@@ -3380,10 +3340,10 @@ export class Table5Renderer {
     ctx.lineTo(4.5, 4);
     ctx.stroke();
 
-    const scFrame = resolveTable5FrameIndex(tSec, engine.forgeRampFlashMs, 0.15);
-    drawTable5SpriteFrame(ctx, 'sideNode', scFrame, 0, -14, 0.88);
+    const scFrame = resolveTable5FrameIndex(tSec * 1000, engine.forgeRampFlashMs, 220);
+    drawTable5SpriteFrame(ctx, 'sideNode', scFrame, 0, -14, 26, 24);
     ctx.restore();
-    drawPixelText(ctx, 'FORGE', rx, ry + 20, '#FFB3B3', 0.9, 'center', '#080D14');
+    drawPixelText(ctx, 'UPLINK', rx, ry + 20, '#F2C94C', 0.9, 'center', '#151A20');
 
     // 3. Semi-transparent diamond-mesh steel-grate Mezzanine deck (Main Deck visible below!)
     ctx.save();
@@ -3476,13 +3436,13 @@ export class Table5Renderer {
 
     drawPixelText(
       ctx,
-      odActive ? 'MEZZ 2X!' : 'UPPER DECK',
+      odActive ? 'HMI 2X!' : 'HMI DECK',
       mb.minX + mw * 0.5,
       mb.minY + 9,
-      odActive ? '#FFE4A3' : 'rgba(218, 232, 248, 0.78)',
+      odActive ? '#FFE4A3' : 'rgba(218, 232, 248, 0.86)',
       0.85,
       'center',
-      '#080D14',
+      '#151A20',
     );
 
     // 4. 2x Bright orange-cyan ringed Mezzanine Coil Targets at (216, 266) & (216, 300)
@@ -3680,15 +3640,15 @@ export class Table5Renderer {
     ctx.arc(0, 0, radius - 3.6, -Math.PI * 0.35, Math.PI * 0.35);
     ctx.stroke();
 
-    // Baked 4-frame OrbitNode sentinel sprite
-    const mgFrame = resolveTable5FrameIndex(tSec, engine.magLockFlashMs, 0.3);
-    drawTable5SpriteFrame(ctx, 't5_01', mgFrame, 0, -1, 0.92);
+    // Baked 4-frame RTU Bus-Lock sentinel sprite
+    const mgFrame = resolveTable5FrameIndex(tSec * 1000, engine.magLockFlashMs, 280);
+    drawTable5SpriteFrame(ctx, 't5_01', mgFrame, 0, -1, 24, 22);
 
-    // 3 Mag-Lock pips
+    // 3 Bus-Lock pips
     for (let i = 0; i < 3; i++) {
       const lit = i < engine.magLockCount;
-      ctx.fillStyle = lit ? '#72D9E6' : '#182230';
-      ctx.strokeStyle = '#9BB0C9';
+      ctx.fillStyle = lit ? '#72D9E6' : '#151A20';
+      ctx.strokeStyle = '#98AABF';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.arc((i - 1) * 9, radius + 6.5, 2.7, 0, Math.PI * 2);
@@ -3696,7 +3656,7 @@ export class Table5Renderer {
       ctx.stroke();
     }
 
-    drawPixelText(ctx, 'MAG-LOCK', 0, radius + 14, '#72D9E6', 0.85, 'center');
+    drawPixelText(ctx, 'BUS-LOCK', 0, radius + 14, '#72D9E6', 0.85, 'center');
     ctx.restore();
   }
 
@@ -4015,13 +3975,13 @@ export class Table5Renderer {
       ctx.globalAlpha = 1;
       drawPixelText(
         ctx,
-        `2X IRON FRENZY ${clock}`,
+        `2X BUS FRENZY ${clock}`,
         pillX + pillW * 0.5,
         nextY + 4,
         col,
         1,
         'center',
-        '#060A10',
+        '#151A20',
       );
       ctx.restore();
       nextY += 20;
@@ -4034,7 +3994,7 @@ export class Table5Renderer {
       const pillW = 126;
       const pillH = 15;
       ctx.globalAlpha = 0.9;
-      ctx.fillStyle = '#0D1724';
+      ctx.fillStyle = '#151A20';
       ctx.fillRect(pillX, nextY, pillW, pillH);
       ctx.strokeStyle = '#72D9E6';
       ctx.lineWidth = 1.4;
@@ -4042,13 +4002,13 @@ export class Table5Renderer {
       ctx.globalAlpha = 1;
       drawPixelText(
         ctx,
-        `MEZZ OVERDRIVE ${clock}`,
+        `HMI OVERDRIVE ${clock}`,
         pillX + pillW * 0.5,
         nextY + 3.5,
         '#72D9E6',
         0.9,
         'center',
-        '#060A10',
+        '#151A20',
       );
       ctx.restore();
     }

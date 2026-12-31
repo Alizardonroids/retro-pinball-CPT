@@ -4406,16 +4406,16 @@ export class BossArenaRenderer {
     const g = c.getContext('2d');
     if (!g) return c;
 
-    // 1. Deep industrial foundry backdrop gradient
+    // 1. Deep SCADA Substation Control Grid backdrop gradient
     const bg = g.createLinearGradient(0, ARENA_TOP, 0, ARENA_HEIGHT);
-    bg.addColorStop(0, '#161E28');
-    bg.addColorStop(0.28, '#202934');
-    bg.addColorStop(0.72, '#242C36');
-    bg.addColorStop(1, '#12161D');
+    bg.addColorStop(0, '#12161C');
+    bg.addColorStop(0.28, '#151A20');
+    bg.addColorStop(0.72, '#1A212A');
+    bg.addColorStop(1, '#101419');
     g.fillStyle = bg;
     g.fillRect(0, ARENA_TOP, ARENA_WIDTH, ARENA_HEIGHT - ARENA_TOP);
 
-    // 2. Weathered diamond-plate steel deck plates (4x8 bolted grid with scuffs & rivets)
+    // 2. Brushed ESD steel deck plates (4x8 bolted grid with subtle telemetry seams & rivets)
     const cols = 4;
     const rows = 8;
     const plateW = (ARENA_WIDTH - 36) / cols;
@@ -4425,7 +4425,7 @@ export class BossArenaRenderer {
         const px = 18 + col * plateW;
         const py = ARENA_TOP + 22 + r * plateH;
         const shadeIdx = (r * 3 + col * 5) % 3;
-        g.fillStyle = shadeIdx === 0 ? '#2B333E' : shadeIdx === 1 ? '#252D37' : '#2F3844';
+        g.fillStyle = shadeIdx === 0 ? '#242B34' : shadeIdx === 1 ? '#1F262E' : '#28303A';
         g.fillRect(px + 1, py + 1, plateW - 2, plateH - 2);
 
         // Embossed diagonal diamond-plate tread lozenges
@@ -4438,26 +4438,26 @@ export class BossArenaRenderer {
             g.save();
             g.translate(tx, ty);
             g.rotate(ang);
-            g.fillStyle = 'rgba(12, 16, 22, 0.34)';
+            g.fillStyle = 'rgba(10, 14, 18, 0.34)';
             g.fillRect(-2.6, -0.7, 5.2, 2.0);
-            g.fillStyle = 'rgba(148, 166, 188, 0.14)';
+            g.fillStyle = 'rgba(152, 170, 191, 0.14)';
             g.fillRect(-2.6, -1.2, 5.2, 1.1);
             g.restore();
           }
         }
 
-        // Subtle deterministic rust / soot weathering blotches
+        // Subtle ESD cable-trace floor grooves
         const seed = r * 17 + col * 31;
-        g.fillStyle = seed % 2 === 0 ? 'rgba(92, 52, 26, 0.14)' : 'rgba(10, 14, 20, 0.18)';
-        g.fillRect(px + 4 + (seed % 18), py + 6 + ((seed * 3) % 24), 16, 9);
-        g.fillStyle = 'rgba(116, 68, 34, 0.09)';
-        g.fillRect(px + plateW - 22 - (seed % 10), py + plateH - 18, 14, 8);
+        g.fillStyle = seed % 2 === 0 ? 'rgba(114, 217, 230, 0.04)' : 'rgba(10, 14, 20, 0.18)';
+        g.fillRect(px + 4 + (seed % 18), py + 6 + ((seed * 3) % 24), 16, 2);
+        g.fillStyle = 'rgba(242, 201, 76, 0.04)';
+        g.fillRect(px + plateW - 22 - (seed % 10), py + plateH - 18, 14, 2);
 
-        // Beveled dark weld seams + cool top-left edge highlight
+        // Beveled dark weld seams + cool steel edge highlight
         g.strokeStyle = '#0D1117';
         g.lineWidth = 1.8;
         g.strokeRect(px + 0.5, py + 0.5, plateW - 1, plateH - 1);
-        g.strokeStyle = 'rgba(146, 168, 192, 0.16)';
+        g.strokeStyle = 'rgba(152, 170, 191, 0.16)';
         g.lineWidth = 1;
         g.beginPath();
         g.moveTo(px + 2, py + plateH - 2);
@@ -4476,11 +4476,11 @@ export class BossArenaRenderer {
           g.beginPath();
           g.arc(rx + 0.6, ry + 0.6, 1.9, 0, Math.PI * 2);
           g.fill();
-          g.fillStyle = '#58677A';
+          g.fillStyle = '#5C6D80';
           g.beginPath();
           g.arc(rx, ry, 1.6, 0, Math.PI * 2);
           g.fill();
-          g.fillStyle = '#9EB0C4';
+          g.fillStyle = '#98AABF';
           g.beginPath();
           g.arc(rx - 0.4, ry - 0.4, 0.55, 0, Math.PI * 2);
           g.fill();
@@ -4488,74 +4488,56 @@ export class BossArenaRenderer {
       }
     }
 
-    // Subtle warm/cool ambient floor tone vignette + crisp copper foundry floor ring
+    // Subtle SCADA deck tone vignette + crisp amber-gold HMI bus ring
     const floorGrad = g.createRadialGradient(180, 392, 16, 180, 392, 150);
-    floorGrad.addColorStop(0, 'rgba(54, 66, 80, 0.28)');
-    floorGrad.addColorStop(0.65, 'rgba(20, 26, 34, 0.18)');
+    floorGrad.addColorStop(0, 'rgba(44, 52, 62, 0.28)');
+    floorGrad.addColorStop(0.65, 'rgba(21, 26, 32, 0.18)');
     floorGrad.addColorStop(1, 'rgba(10, 14, 20, 0.34)');
     g.fillStyle = floorGrad;
     g.fillRect(18, ARENA_TOP + 22, ARENA_WIDTH - 36, ARENA_HEIGHT - ARENA_TOP - 24);
 
-    // Crisp copper/amber center foundry circle (matching reference mockup)
-    g.strokeStyle = 'rgba(196, 126, 68, 0.58)';
+    // Crisp amber/cyan SCADA substation center bus ring
+    g.strokeStyle = 'rgba(242, 201, 76, 0.48)';
     g.lineWidth = 1.6;
     g.beginPath();
     g.arc(180, 392, 86, 0, Math.PI * 2);
     g.stroke();
-    g.strokeStyle = 'rgba(24, 18, 14, 0.45)';
+    g.strokeStyle = 'rgba(114, 217, 230, 0.32)';
     g.lineWidth = 1;
     g.beginPath();
-    g.arc(180, 392, 87.6, 0, Math.PI * 2);
+    g.arc(180, 392, 82, 0, Math.PI * 2);
     g.stroke();
 
-    // 3. Recessed Floor Grates with warm molten amber furnace underglow
-    const drawFurnaceGrate = (x: number, y: number, w: number, h: number): void => {
-      // Soft outer heat scorch border
-      g.fillStyle = 'rgba(14, 16, 20, 0.58)';
+    // 3. Recessed PLC Server Rack Vents (replaces molten orange furnace grates)
+    const drawPlcRackVent = (x: number, y: number, w: number, h: number): void => {
+      g.fillStyle = 'rgba(10, 14, 18, 0.65)';
       g.fillRect(x - 4, y - 4, w + 8, h + 8);
 
-      // Recessed dark steel frame
-      g.fillStyle = '#1B2129';
+      g.fillStyle = '#1C232B';
       g.strokeStyle = '#090C11';
       g.lineWidth = 1.8;
       g.fillRect(x - 2, y - 2, w + 4, h + 4);
       g.strokeRect(x - 2, y - 2, w + 4, h + 4);
 
-      // Inner deep furnace cavity + molten amber gradient
       g.save();
       g.beginPath();
       g.rect(x + 2, y + 2, w - 4, h - 4);
       g.clip();
-      const fg = g.createLinearGradient(x, y, x, y + h);
-      fg.addColorStop(0, '#2B1107');
-      fg.addColorStop(0.45, '#5A1E08');
-      fg.addColorStop(0.78, '#D96414');
-      fg.addColorStop(1, '#FFB43B');
-      g.fillStyle = fg;
+      g.fillStyle = '#11161C';
       g.fillRect(x + 2, y + 2, w - 4, h - 4);
 
-      // Diagonal hot fire tongues inside grate
-      const tg = g.createRadialGradient(x + w * 0.52, y + h * 0.88, 2, x + w * 0.52, y + h * 0.78, w * 0.55);
-      tg.addColorStop(0, 'rgba(255, 224, 128, 0.75)');
-      tg.addColorStop(0.5, 'rgba(255, 130, 32, 0.45)');
-      tg.addColorStop(1, 'rgba(255, 80, 16, 0)');
-      g.fillStyle = tg;
-      g.fillRect(x + 2, y + 2, w - 4, h - 4);
-
-      // Vertical heavy iron grate bars
-      const barCount = 6;
-      const barStep = (w - 4) / barCount;
-      for (let i = 1; i < barCount; i++) {
-        const bx = x + 2 + i * barStep;
-        g.fillStyle = '#0A0D12';
-        g.fillRect(bx - 1.5, y + 2, 3.2, h - 4);
-        g.fillStyle = '#3B4552';
-        g.fillRect(bx - 0.8, y + 2, 1.4, h - 4);
+      // Horizontal 1U server rack louvers & tiny status LEDs
+      for (let ry = y + 5; ry < y + h - 4; ry += 7) {
+        g.fillStyle = '#2C343E';
+        g.fillRect(x + 4, ry, w - 8, 4.5);
+        g.fillStyle = '#151A20';
+        g.fillRect(x + 6, ry + 1.5, w - 18, 1.5);
+        g.fillStyle = ((ry >> 2) % 2 === 0) ? '#72D9E6' : '#F2C94C';
+        g.fillRect(x + w - 10, ry + 1.2, 2.5, 2);
       }
       g.restore();
 
-      // Frame top/left highlight bevel + corner bolts
-      g.strokeStyle = 'rgba(130, 148, 170, 0.35)';
+      g.strokeStyle = 'rgba(152, 170, 191, 0.35)';
       g.lineWidth = 1;
       g.beginPath();
       g.moveTo(x - 1, y + h + 1);
@@ -4563,7 +4545,7 @@ export class BossArenaRenderer {
       g.lineTo(x + w + 1, y - 1);
       g.stroke();
 
-      g.fillStyle = '#68778A';
+      g.fillStyle = '#98AABF';
       for (const [bx, by] of [
         [x + 1, y + 1],
         [x + w - 1, y + 1],
@@ -4576,16 +4558,16 @@ export class BossArenaRenderer {
       }
     };
 
-    // Upper grate behind boss rail, plus lower-left and lower-right grates
-    drawFurnaceGrate(112, 208, 52, 42);
-    drawFurnaceGrate(40, 450, 52, 52);
-    drawFurnaceGrate(268, 450, 52, 52);
+    // Upper PLC rack vent behind boss rail, plus lower-left and lower-right rack bays
+    drawPlcRackVent(112, 208, 52, 42);
+    drawPlcRackVent(40, 450, 52, 52);
+    drawPlcRackVent(268, 450, 52, 52);
 
-    // Warm molten amber furnace glow rising from bottom drain pit below flippers
+    // Subtle cool cyan/amber telemetry glow rising from bottom drain pit below flippers
     const pitGrad = g.createLinearGradient(180, ARENA_HEIGHT, 180, 574);
-    pitGrad.addColorStop(0, 'rgba(255, 134, 34, 0.58)');
-    pitGrad.addColorStop(0.45, 'rgba(214, 82, 18, 0.28)');
-    pitGrad.addColorStop(1, 'rgba(214, 82, 18, 0)');
+    pitGrad.addColorStop(0, 'rgba(114, 217, 230, 0.28)');
+    pitGrad.addColorStop(0.55, 'rgba(44, 52, 62, 0.16)');
+    pitGrad.addColorStop(1, 'rgba(21, 26, 32, 0)');
     g.fillStyle = pitGrad;
     g.fillRect(114, 574, 132, ARENA_HEIGHT - 574);
 
@@ -4721,12 +4703,12 @@ export class BossArenaRenderer {
       g.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
       g.stroke();
-      // Oxidized bronze/copper base
-      g.strokeStyle = '#7A4F2C';
+      // Brushed steel conduit base
+      g.strokeStyle = '#3B4856';
       g.lineWidth = width;
       g.stroke();
-      // Warm copper highlight
-      g.strokeStyle = '#B87C44';
+      // Cool steel highlight
+      g.strokeStyle = '#98AABF';
       g.lineWidth = Math.max(1.2, width * 0.42);
       g.stroke();
       g.restore();
@@ -4785,8 +4767,8 @@ export class BossArenaRenderer {
     g.beginPath();
     g.arc(gx, gy, gr - 1.2, 0, Math.PI * 2);
     g.fill();
-    // High-pressure red arc
-    g.strokeStyle = '#D94330';
+    // High-pressure gold arc
+    g.strokeStyle = '#F2C94C';
     g.lineWidth = 1.8;
     g.beginPath();
     g.arc(gx, gy, gr - 3.2, -0.5, 0.7);
@@ -4876,9 +4858,9 @@ export class BossArenaRenderer {
       g.stroke();
 
       for (const ry of [-14, -5, 4, 13] as const) {
-        g.fillStyle = '#9C5C24';
+        g.fillStyle = '#B88D2A';
         g.fillRect(side === -1 ? 2 : -14, ry - 3, 12, 6);
-        g.fillStyle = '#E8A44A';
+        g.fillStyle = '#F2C94C';
         g.fillRect(side === -1 ? 4 : -12, ry - 2, 8, 2);
       }
 
@@ -4937,9 +4919,9 @@ export class BossArenaRenderer {
     const dtMs = this.steelLastBackdropMs > 0 ? Math.min(50, Math.max(0, now - this.steelLastBackdropMs)) : 16.67;
     this.steelLastBackdropMs = now;
 
-    // Breathing warm amber furnace underglow over the three recessed grates & drain pit
-    const wave = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now * 0.0038);
-    const glowAlpha = 0.16 + 0.14 * wave + overload * 0.22;
+    // Blinking SCADA PLC server rack telemetry LEDs over the three recessed rack vents
+    const wave = reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now * 0.0046);
+    const glowAlpha = 0.14 + 0.12 * wave + overload * 0.22;
     ctx.save();
     for (const [gx, gy, gw, gh] of [
       [112, 208, 52, 42],
@@ -4947,21 +4929,31 @@ export class BossArenaRenderer {
       [268, 450, 52, 52],
     ] as const) {
       const cx = gx + gw * 0.5;
-      const cy = gy + gh * 0.65;
-      const gg = ctx.createRadialGradient(cx, cy, 4, cx, cy, gw * 0.95);
-      gg.addColorStop(0, `rgba(255, 168, 56, ${glowAlpha.toFixed(2)})`);
-      gg.addColorStop(0.55, `rgba(235, 96, 22, ${(glowAlpha * 0.45).toFixed(2)})`);
-      gg.addColorStop(1, 'rgba(235, 96, 22, 0)');
+      const cy = gy + gh * 0.55;
+      const gg = ctx.createRadialGradient(cx, cy, 4, cx, cy, gw * 0.85);
+      gg.addColorStop(0, `rgba(114, 217, 230, ${glowAlpha.toFixed(2)})`);
+      gg.addColorStop(0.6, `rgba(242, 201, 76, ${(glowAlpha * 0.35).toFixed(2)})`);
+      gg.addColorStop(1, 'rgba(21, 26, 32, 0)');
       ctx.fillStyle = gg;
       ctx.beginPath();
-      ctx.arc(cx, cy, gw * 0.95, 0, Math.PI * 2);
+      ctx.arc(cx, cy, gw * 0.85, 0, Math.PI * 2);
       ctx.fill();
+
+      // Blinking 1U status LED dots
+      for (let row = 0; row < 4; row++) {
+        const ly = gy + 7 + row * 9;
+        if (ly > gy + gh - 6) break;
+        const on = reduced || ((Math.floor(now / 260) + row + gx) % 3 !== 0);
+        ctx.fillStyle = on ? (row % 2 === 0 ? '#72D9E6' : '#F2C94C') : '#151A20';
+        ctx.fillRect(gx + 8, ly, 3, 2);
+        ctx.fillRect(gx + gw - 12, ly, 3, 2);
+      }
     }
 
-    // Subtle lower drain-pit furnace pulse
+    // Subtle lower drain-pit cyan/amber bus pulse
     const pitGlow = ctx.createRadialGradient(180, 628, 6, 180, 628, 72);
-    pitGlow.addColorStop(0, `rgba(255, 152, 44, ${(0.20 + 0.14 * wave).toFixed(2)})`);
-    pitGlow.addColorStop(1, 'rgba(255, 98, 22, 0)');
+    pitGlow.addColorStop(0, `rgba(114, 217, 230, ${(0.18 + 0.12 * wave).toFixed(2)})`);
+    pitGlow.addColorStop(1, 'rgba(21, 26, 32, 0)');
     ctx.fillStyle = pitGlow;
     ctx.beginPath();
     ctx.arc(180, 628, 72, 0, Math.PI * 2);
@@ -5035,21 +5027,21 @@ export class BossArenaRenderer {
           spillGrad.addColorStop(0, `rgba(114, 217, 230, ${(0.22 + wallFlash * 0.20).toFixed(2)})`);
           spillGrad.addColorStop(1, 'rgba(114, 217, 230, 0)');
         } else {
-          spillGrad.addColorStop(0, `rgba(255, 148, 36, ${(0.14 * lit).toFixed(2)})`);
-          spillGrad.addColorStop(1, 'rgba(255, 148, 36, 0)');
+          spillGrad.addColorStop(0, `rgba(242, 201, 76, ${(0.14 * lit).toFixed(2)})`);
+          spillGrad.addColorStop(1, 'rgba(242, 201, 76, 0)');
         }
         ctx.fillStyle = spillGrad;
         ctx.fillRect(spillX, sy - 1, 14, sh + 2);
 
         // Segmented glowing light cell
-        ctx.fillStyle = isSurgeSide || wallFlash > 0.35 ? '#35A9C4' : '#B84A10';
+        ctx.fillStyle = isSurgeSide || wallFlash > 0.35 ? '#35A9C4' : '#A68324';
         ctx.fillRect(rx + 2, sy, 8, sh);
         ctx.fillStyle =
           isSurgeSide || wallFlash > 0.35
             ? `rgba(196, 248, 255, ${(0.72 + 0.28 * phase).toFixed(2)})`
-            : `rgba(255, 168, 48, ${(0.72 + 0.28 * phase).toFixed(2)})`;
+            : `rgba(242, 201, 76, ${(0.72 + 0.28 * phase).toFixed(2)})`;
         ctx.fillRect(rx + 2.8, sy + 1.2, 6.4, sh - 2.4);
-        ctx.fillStyle = isSurgeSide || wallFlash > 0.35 ? '#F2FEFF' : '#FFE8A8';
+        ctx.fillStyle = isSurgeSide || wallFlash > 0.35 ? '#F2FEFF' : '#FFF2B2';
         ctx.fillRect(rx + 4.2, sy + 2.8, 3.4, Math.max(2, sh - 5.6));
 
         // Bolted iron bracket divider cap between cells
@@ -5250,39 +5242,36 @@ export class BossArenaRenderer {
       ctx.arc(0, 0, pil.radius - 1, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Forged anvil silhouette centered in bumper
-      ctx.fillStyle = isFlash ? '#FFFFFF' : hits >= 1 ? '#6A7F99' : '#4E627A';
+      // DIN-Rail Isolator Relay Pylon (replaces forged anvil silhouette)
+      ctx.fillStyle = isFlash ? '#FFFFFF' : '#2C343E';
       ctx.strokeStyle = '#070B11';
       ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(-12, -5);
-      ctx.lineTo(9, -5);
-      ctx.lineTo(13, -1);
-      ctx.lineTo(8, 1);
-      ctx.lineTo(6, 6);
-      ctx.lineTo(10, 9);
-      ctx.lineTo(-10, 9);
-      ctx.lineTo(-6, 6);
-      ctx.lineTo(-8, 1);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillRect(-10, -11, 20, 22);
+      ctx.strokeRect(-10, -11, 20, 22);
 
-      // Specular anvil face highlight
-      ctx.fillStyle = isFlash ? '#FFFFFF' : '#9BB0C9';
-      ctx.fillRect(-10, -4, 18, 2.2);
+      // DIN rail metal clips & top steel header
+      ctx.fillStyle = isFlash ? '#FFFFFF' : '#98AABF';
+      ctx.fillRect(-9, -10, 18, 3);
+      ctx.fillRect(-12, -3, 2, 6);
+      ctx.fillRect(10, -3, 2, 6);
 
-      // Glowing molten fracture crack when anvil is cracked (1/2)
+      // Recessed relay breaker core & amber/cyan toggle switch
+      ctx.fillStyle = '#151A20';
+      ctx.fillRect(-7, -5, 14, 12);
+      ctx.fillStyle = isFlash ? '#FFFFFF' : hits >= 1 ? '#F2C94C' : '#72D9E6';
+      ctx.fillRect(-5, hits >= 1 ? 1 : -3, 10, 4);
+
+      // Glowing yellow/cyan overload fault crack when relay is tripped (1/2)
       if (hits >= 1) {
         ctx.strokeStyle = '#FFE4A3';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.moveTo(-2, -6);
-        ctx.lineTo(2, 0);
+        ctx.moveTo(-2, -10);
+        ctx.lineTo(2, -1);
         ctx.lineTo(-3, 4);
-        ctx.lineTo(1, 9);
+        ctx.lineTo(1, 10);
         ctx.stroke();
-        ctx.strokeStyle = '#FF5E3A';
+        ctx.strokeStyle = '#F2C94C';
         ctx.lineWidth = 1.0;
         ctx.stroke();
       }
@@ -5509,13 +5498,13 @@ export class BossArenaRenderer {
 
     ctx.save();
 
-    // 1. Phase 2 Molten Heavy Slam Aura behind sprite
+    // 1. Phase 2 Grid Overload Aura behind sprite
     if (isPhase2) {
       const pulse = reduced ? 0.72 : 0.55 + 0.45 * Math.sin(now * 0.014);
       const aura = ctx.createRadialGradient(b.x, b.y, 10, b.x, b.y, 58);
-      aura.addColorStop(0, `rgba(255, 94, 58, ${(0.40 * pulse).toFixed(2)})`);
-      aura.addColorStop(0.6, `rgba(240, 168, 72, ${(0.24 * pulse).toFixed(2)})`);
-      aura.addColorStop(1, 'rgba(11, 16, 23, 0)');
+      aura.addColorStop(0, `rgba(242, 201, 76, ${(0.38 * pulse).toFixed(2)})`);
+      aura.addColorStop(0.6, `rgba(114, 217, 230, ${(0.22 * pulse).toFixed(2)})`);
+      aura.addColorStop(1, 'rgba(21, 26, 32, 0)');
       ctx.fillStyle = aura;
       ctx.beginPath();
       ctx.arc(b.x, b.y, 58, 0, Math.PI * 2);
@@ -5574,7 +5563,7 @@ export class BossArenaRenderer {
     } else if (isStunned) {
       drawPixelText(ctx, 'STUNNED!', Math.round(b.x), labelY, '#72D9E6', 1, 'center', PALETTE.BLACK);
     } else if (isGuarding) {
-      drawPixelText(ctx, 'IRON GUARD', Math.round(b.x), labelY, '#72D9E6', 1, 'center', PALETTE.BLACK);
+      drawPixelText(ctx, 'BUS SHIELD', Math.round(b.x), labelY, '#72D9E6', 1, 'center', PALETTE.BLACK);
     }
 
     ctx.restore();

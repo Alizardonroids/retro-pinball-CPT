@@ -1,4 +1,4 @@
-import table5BossSheetUrl from '../assets/sprites/table5-boss-sheet.png';
+import table5BossSheetUrl from '../assets/sprites/table5-sandworm-boss-sheet.png';
 
 export const TABLE5_BOSS_COLS = 3;
 export const TABLE5_BOSS_ROWS = 4;
@@ -409,8 +409,7 @@ export function drawTable5BossSprite(
   ctx.scale(pose.facingDir === 1 ? -1 : 1, 1);
   ctx.scale(pose.scaleX, pose.scaleY);
 
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(source, rect.sx, rect.sy, rect.sw, rect.sh, dx, dy, drawSize, drawSize);
 
   // Brief cyan eye-glow burst on attack cells (0,1 coiled / 1,3 gliding), zero shadowBlur
@@ -462,7 +461,7 @@ export interface ForgeSpark {
   color: string;
 }
 
-const SPARK_COLORS = ['#FFB84D', '#FF8C2E', '#FFE29A'] as const;
+const SPARK_COLORS = ['#F2C94C', '#72D9E6', '#FFE4A3'] as const;
 
 export class ArenaSparkField {
   readonly sparks: ForgeSpark[] = [];

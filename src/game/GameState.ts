@@ -1137,6 +1137,10 @@ export class GameState {
         this.showBanner('IMAGING 100%!', `RECOVERY 100% +${pts}`, PALETTE.WHITE, '#1E7482', 1900);
         return { title: 'IMAGING 100%!', subtitle: `RECOVERY 100% +${pts}`, points: pts };
       }
+      if (this.activeTableId === 'table5') {
+        this.showBanner('BUS CHARGE 100%!', `INTERLOCK READY +${pts}`, '#151A20', '#F2C94C', 1900);
+        return { title: 'BUS CHARGE 100%!', subtitle: `INTERLOCK READY +${pts}`, points: pts };
+      }
       this.showBanner('CHARGE MAXED!', `KICKBACK 100% +${pts}`, PALETTE.WHITE, PALETTE.GREEN, 1900);
       return { title: 'CHARGE MAXED!', subtitle: `KICKBACK 100% +${pts}`, points: pts };
     }
@@ -1161,6 +1165,10 @@ export class GameState {
       if (this.activeTableId === 'table3') {
         this.showBanner('ISOLATION AIRLOCK!', 'ENTER LAZARUS BOSS!', '#FFF8CC', '#1E7482', 1600);
         return { title: 'ISOLATION AIRLOCK!', subtitle: 'BOSS BATTLE!', points: 0 };
+      }
+      if (this.activeTableId === 'table5') {
+        this.showBanner('SANDWORM ICS GRID!', 'ENTER APT44 BOSS!', '#151A20', '#F2C94C', 1600);
+        return { title: 'SANDWORM ICS GRID!', subtitle: 'BOSS BATTLE!', points: 0 };
       }
       this.showBanner('C2 SERVER NEST!', 'ENTER C2 BUNKER BOSS!', PALETTE.WHITE, '#9C6EFF', 1600);
       return { title: 'C2 SERVER NEST!', subtitle: 'BOSS BATTLE!', points: 0 };
@@ -1270,7 +1278,8 @@ export class GameState {
 
     if (catchModeAlreadyActive) {
       const routeTag = route === 'flipper' ? 'FLIPPER FEED' : 'BUMPER DROP';
-      this.showBanner('SKYWAY SHOT!', `${routeTag} +${pts} +${CREDIT_REWARDS.SKYWAY_RAMP}P`, PALETTE.WHITE, PALETTE.BLUE, 1300);
+      const title = this.activeTableId === 'table5' ? 'OT BUSWAY SHOT!' : 'SKYWAY SHOT!';
+      this.showBanner(title, `${routeTag} +${pts} +${CREDIT_REWARDS.SKYWAY_RAMP}P`, PALETTE.WHITE, PALETTE.BLUE, 1300);
       return { points: pts, triggerCatchMode: false };
     }
 
@@ -1278,8 +1287,9 @@ export class GameState {
     const triggerCatchMode = this.skywayPipCount >= GAME_RULES.SKYWAY_PIPS_FOR_CAPTURE;
     if (!triggerCatchMode) {
       const routeTag = route === 'flipper' ? 'FLIPPER' : 'BUMPERS';
+      const prefix = this.activeTableId === 'table5' ? 'OT BUSWAY' : 'SKYWAY';
       this.showBanner(
-        `SKYWAY ${this.skywayPipCount}/${GAME_RULES.SKYWAY_PIPS_FOR_CAPTURE}`,
+        `${prefix} ${this.skywayPipCount}/${GAME_RULES.SKYWAY_PIPS_FOR_CAPTURE}`,
         `${routeTag} +${pts} +${CREDIT_REWARDS.SKYWAY_RAMP}P`,
         PALETTE.WHITE,
         PALETTE.BLUE,

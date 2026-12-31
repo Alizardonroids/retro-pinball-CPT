@@ -222,7 +222,12 @@ export default defineConfig({
           if (norm.includes('/Table4Engine') || norm.includes('/Table4Renderer') || norm.includes('/Table4SpriteSheets')) {
             return 'table-4';
           }
-          if (norm.includes('/Table5Engine') || norm.includes('/Table5Renderer') || norm.includes('/Table5SpriteSheets')) {
+          if (
+            norm.includes('/Table5Engine') ||
+            norm.includes('/Table5Renderer') ||
+            norm.includes('/Table5SpriteSheets') ||
+            norm.includes('/Table5OverlayAssets')
+          ) {
             return 'table-5';
           }
           if (
