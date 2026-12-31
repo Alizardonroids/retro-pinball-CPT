@@ -2,6 +2,11 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [1.7.1] - 2026-12-31
+
+### Added
+- <!-- badge: NEW --> **16-Bit MITRE Specimen & APT Sprite Atlases (103/111):** Generated and packed 80 additional Nano Banana 16-bit SNES pixel art sprites, completing **100%** of **Table 1 Threat Hunting** (31/31), **Table 2 Pentesting** (23/23), and **Table 3 Incident Response** (25/25) plus **24/32** of **Table 5 OT / ICS** (only final sheet `t5_sheet4` / 8 sprites remaining after image-generation quota reset).
+
 ## [1.7.0] - 2026-12-30
 
 ### Added
