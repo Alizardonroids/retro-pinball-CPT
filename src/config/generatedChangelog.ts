@@ -5,6 +5,16 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.10.0",
+    "date": "2027-01-01",
+    "headline": "On-Table Retro CRT ICS Facility Selector (Table 5): Moved OT/ICS…",
+    "badge": "NEW",
+    "highlights": [
+      "On-Table Retro CRT ICS Facility Selector (Table 5): Moved OT/ICS facility selection from the Title Screen onto Table 5 before Ball 1 launch, featuring a riveted 16-bit SCADA CRT display with 5 crisp 16-bit SNES facility mini-previews (Power Plant, Bridge Control, Airport Baggage, Grain Production, Cargo Terminal), clean Left/Right Flipper cycling (plus on-screen ◀/▶ tap buttons), live 16-step tasking & MITRE T-code briefing strip, instant plunger lock-in with deployment banner, save/resume facility persistence, and a compact read-only facility summary badge on Mission Select.",
+      "Full 16-Step Facility-Tailored OT/ICS Tasking: Expanded all 5 OT/ICS facilities in cptConfig.ts with unique 16-step (7 PREP, 5 EXEC, 4 POST_MISSION) mission profiles featuring site-specific objective names, distinct pinball shot routing (primaryTarget), and facility-tuned hit counts while preserving all MITRE T-codes and Pelican Case perk hooks."
+    ]
+  },
+  {
     "version": "1.9.3",
     "date": "2027-01-01",
     "headline": "Spinner Task Decoupling (No Kickback Drain Required): Decoupled…",
