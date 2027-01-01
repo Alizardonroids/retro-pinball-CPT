@@ -258,17 +258,20 @@ export class Table3Renderer {
     }
     const hasWarpTargets = warpTargetLanes.size > 0;
 
-    const isCommitted = engine.capacitorLaunch.active;
+    const isCommitted =
+      engine.capacitorLaunch.active ||
+      (engine.capacitorLaunchArmed && !engine.isBallInPlungerLane());
+    const pull = engine.getEffectivePlungerPull();
     const isAiming =
       !hasWarpTargets &&
       !isCommitted &&
       engine.plungerIsDragging &&
-      engine.plungerPullRatio > 0.04 &&
+      pull > 0.04 &&
       engine.isBallInPlungerLane();
     const aimedLane = isCommitted
       ? engine.capacitorLaunch.targetLane
       : isAiming
-        ? engine.getVoltLaneForPower(engine.plungerPullRatio)
+        ? engine.getVoltLaneForPower(pull)
         : -1;
     const blinkTick = Math.floor(timeSec * 8) % 2 === 0;
 
@@ -292,7 +295,7 @@ export class Table3Renderer {
       }
       ctx.restore();
     } else {
-      // Conduit beam from Tesla Arc Crown (180, 36) to the aimed (or active skill shot) V-O-L-T slot
+      // Conduit beam from Tesla Arc Crown (180, 36) to the aimed (or active skill shot) ML/CL/NA/HA slot
       const beamTargetIdx =
         aimedLane >= 0 ? aimedLane : engine.skillShotActive ? engine.skillShotLane : -1;
       const beamLane = beamTargetIdx >= 0 ? engine.topLanes[beamTargetIdx] : null;
@@ -306,7 +309,9 @@ export class Table3Renderer {
             ? '#FFF8CC'
             : '#FFE066'
           : isAimBeam
-            ? '#5CE1E6'
+            ? blinkTick
+              ? '#E4FFFF'
+              : '#5CE1E6'
             : 'rgba(242, 201, 76, 0.55)';
         ctx.lineWidth = isAimBeam ? 2.4 : 1.6;
         if (!isAimBeam) ctx.setLineDash([4, 4]);
@@ -319,55 +324,68 @@ export class Table3Renderer {
       }
     }
 
-    // V-O-L-T Medallions
+    // ML-CL-NA-HA Medallions
     for (const lane of engine.topLanes) {
       const isWarpTarget = warpTargetLanes.has(lane.index);
       const isSkill = !hasWarpTargets && engine.skillShotActive && lane.index === engine.skillShotLane;
       const isAimed = isWarpTarget || lane.index === aimedLane;
       const isLockedOn = !isWarpTarget && lane.index === aimedLane && isSkill;
-      const blink = (isSkill || isAimed) && blinkTick;
+      const isSecondarySkillHint = isSkill && aimedLane >= 0 && !isAimed;
+      const isIdleSkill = isSkill && aimedLane < 0;
+      const shouldBlink = isAimed || isIdleSkill;
+      const blink = shouldBlink && blinkTick;
 
       // Crisp outer targeting halo ring
       if (isAimed || isSkill) {
         ctx.beginPath();
         ctx.arc(lane.x, lane.y, 13.2, 0, Math.PI * 2);
-        ctx.strokeStyle = isLockedOn
-          ? blinkTick
-            ? '#FFF8CC'
-            : '#FFE066'
-          : isWarpTarget
+        ctx.strokeStyle = isSecondarySkillHint
+          ? 'rgba(242, 201, 76, 0.72)'
+          : isLockedOn
             ? blinkTick
-              ? '#FFE066'
-              : '#72F2FA'
-            : isAimed
-              ? '#72F2FA'
-              : blinkTick
+              ? '#FFF8CC'
+              : '#FFE066'
+            : isWarpTarget
+              ? blinkTick
                 ? '#FFE066'
-                : 'rgba(242, 201, 76, 0.5)';
-        ctx.lineWidth = isAimed ? 2.2 : 1.6;
+                : '#72F2FA'
+              : isAimed
+                ? blinkTick
+                  ? '#E4FFFF'
+                  : '#72F2FA'
+                : blinkTick
+                  ? '#FFE066'
+                  : 'rgba(242, 201, 76, 0.5)';
+        ctx.lineWidth = isSecondarySkillHint ? 1.5 : isAimed ? 2.4 : 1.6;
         ctx.stroke();
 
         // Downward golden/cyan indicator triangle right above the targeted slot
-        const arrowX = Math.round(lane.x);
-        const arrowY = Math.round(lane.y - 16);
-        ctx.fillStyle = isLockedOn
-          ? '#FFF8CC'
-          : isWarpTarget
+        if (isAimed || isIdleSkill) {
+          const arrowX = Math.round(lane.x);
+          const arrowY = Math.round(lane.y - 16);
+          ctx.fillStyle = isLockedOn
             ? blinkTick
-              ? '#FFE066'
-              : '#72F2FA'
-            : isAimed
-              ? '#72F2FA'
-              : '#FFE066';
-        ctx.strokeStyle = '#070B14';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(arrowX, arrowY + 4);
-        ctx.lineTo(arrowX - 4, arrowY - 2);
-        ctx.lineTo(arrowX + 4, arrowY - 2);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+              ? '#FFF8CC'
+              : '#FFE066'
+            : isWarpTarget
+              ? blinkTick
+                ? '#FFE066'
+                : '#72F2FA'
+              : isAimed
+                ? blinkTick
+                  ? '#E4FFFF'
+                  : '#72F2FA'
+                : '#FFE066';
+          ctx.strokeStyle = '#070B14';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(arrowX, arrowY + 4);
+          ctx.lineTo(arrowX - 4, arrowY - 2);
+          ctx.lineTo(arrowX + 4, arrowY - 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
       }
 
       ctx.beginPath();
@@ -383,12 +401,19 @@ export class Table3Renderer {
               ? '#FFE066'
               : '#5CE1E6'
             : isAimed
-              ? '#5CE1E6'
-              : isSkill && blink
+              ? blink
+                ? '#E4FFFF'
+                : '#5CE1E6'
+              : isIdleSkill && blink
                 ? '#FFE066'
                 : '#162036';
       ctx.fill();
-      ctx.strokeStyle = lane.lit || isSkill || isAimed ? '#FFF8CC' : '#3B5282';
+      ctx.strokeStyle =
+        lane.lit || isAimed || isIdleSkill
+          ? '#FFF8CC'
+          : isSecondarySkillHint
+            ? '#F2C94C'
+            : '#3B5282';
       ctx.lineWidth = 1.6;
       ctx.stroke();
 
@@ -397,7 +422,11 @@ export class Table3Renderer {
         lane.label,
         lane.x,
         lane.y - 3,
-        lane.lit || isAimed || (isSkill && blink) ? '#070B14' : '#A8B7CC',
+        lane.lit || isAimed || (isIdleSkill && blink)
+          ? '#070B14'
+          : isSecondarySkillHint
+            ? '#FFE066'
+            : '#A8B7CC',
         1,
         'center',
       );

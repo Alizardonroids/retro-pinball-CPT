@@ -2,6 +2,13 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [1.7.3] - 2026-12-31
+
+### Fixed
+- <!-- badge: TABLE3 --> **Daemon Cove Anti-Stuck Protection:** Aligned `sweepACoveGuard` flush from `(280, 376)` to `(292, 460)` to close the top-bevel gap, immediately eject trapped/cove balls clear of Daemon on `SWEEPB`/`SWEEPC` transitions, and added continuous escape and `SWEEPA` dwell-ejection fail-safes.
+- <!-- badge: TABLE3 --> **Imager Rail Upward Orbit Launch:** Updated `surgeRamp` exit impulse to launch upward along the left-orbit chute around the top dome arch (`{ x: -0.4, y: -15.8 }`) with exit lightning arc and cooldown guard instead of dropping onto the left spinner, while preserving downward `FIBER BUS` (`skyway`) exit.
+- <!-- badge: TABLE3 --> **Upper Rollover Projection & Plunger Calibration:** Calibrated `ML / CL / NA / HA` power bands to reachable chute-clearing pulls (`<0.71 / <0.81 / <0.91`), blocked `skyway-entry` from hijacking fresh plunger shots, widened `capacitorLaunch` crown capture, and updated the HUD so the projected lane blinks during drag/flight while any different random Skill Shot lane shows a steady secondary gold hint ring.
+
 ## [1.7.2] - 2026-12-31
 
 ### Added

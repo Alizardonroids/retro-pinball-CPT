@@ -497,7 +497,6 @@ export class Table3Engine {
   private centerPinBody: Matter.Body | null = null;
   private lastCenterPinHitMs = new Map<number, number>();
   private cameraFocusBallId: number | null = null;
-  private lastLaunchPullRatio = 0.7;
   private featureLegendDismissed = false;
   readonly dropBankAngle = 0.14;
 
@@ -582,6 +581,7 @@ export class Table3Engine {
     ballScale: 1,
     activeBallIndex: 0,
   };
+  capacitorLaunchArmed = false;
   skillShotLane = 0;
   skillShotActive = true;
   skillShotWindowMs = 0;
@@ -701,6 +701,7 @@ export class Table3Engine {
     },
   };
   private sweepACoveGuard: Matter.Body | null = null;
+  private sweepACoveDwellMs = new Map<number, number>();
   dynamoBoss: DynamoBossState = {
     phase: 'ANCHOR',
     stage: 'EGG',
@@ -1614,15 +1615,17 @@ export class Table3Engine {
     }
 
     // 15. SweepA Cove Guard (seals cove during SweepB & SweepC) + Stationary SweepB Target
-    this.sweepACoveGuard = Matter.Bodies.rectangle(289, 418, 8, 96, {
-      isStatic: true,
-      angle: this.dropBankAngle,
-      label: 'sweepA-cove-guard',
-      restitution: 0.65,
-      friction: 0.002,
-      frictionStatic: 0.002,
-      collisionFilter: { category: COLLISION_CATEGORY.PLAYFIELD, mask: 0 },
-    });
+    this.sweepACoveGuard = this.wallSegment(
+      { x: 280, y: 376 },
+      { x: 292, y: 460 },
+      8,
+      'sweepA-cove-guard',
+      0.65,
+    );
+    this.sweepACoveGuard.collisionFilter = {
+      category: COLLISION_CATEGORY.PLAYFIELD,
+      mask: 0,
+    };
     bodies.push(this.sweepACoveGuard);
 
     this.sweepACove.sweepB.body = Matter.Bodies.circle(
@@ -1753,6 +1756,8 @@ export class Table3Engine {
     this.resetTeslaRoulette();
     this.resetVoltWarpCircuit();
     this.resetOrbitNodeTraps();
+    this.capacitorLaunchArmed = false;
+    this.sweepACoveDwellMs.clear();
     this.activeTopLaneContacts.clear();
     this.activeBottomLaneContacts.clear();
     this.cameraFocusBallId = body.id;
@@ -1786,6 +1791,8 @@ export class Table3Engine {
     this.rescueBoost.peakReached = false;
     this.rescueBoost.minYSeen = 800;
     this.capacitorLaunch.active = false;
+    this.capacitorLaunchArmed = false;
+    this.sweepACoveDwellMs.clear();
     this.rampRide.active = false;
     this.skillShotLane = Math.floor(Math.random() * 4);
     this.skillShotActive = true;
@@ -1825,6 +1832,8 @@ export class Table3Engine {
     this.teslaRouletteDeferred = false;
     this.resetVoltWarpCircuit();
     this.resetOrbitNodeTraps();
+    this.capacitorLaunchArmed = false;
+    this.sweepACoveDwellMs.clear();
     this.voltWarp.lit = false;
     this.voltWarp.flashMs = 0;
     this.cameraFocusBallId = null;
@@ -1951,18 +1960,28 @@ export class Table3Engine {
     this.plungerIsDragging = dragging;
     if (dragging) {
       this.plungerSpringVelocity = 0;
+      if (this.isBallInPlungerLane()) {
+        this.capacitorLaunchArmed = false;
+      }
     }
     this.syncPlungerTipBody();
   }
 
+  getEffectivePlungerPull(): number {
+    return Math.max(this.plungerPullRatio, Math.max(0, this.plungerVisualPull));
+  }
+
   getVoltLaneForPower(pullRatio: number): number {
-    const clamped = Math.max(0, Math.min(0.999, 1 - Math.max(0, Math.min(1, pullRatio))));
-    return Math.floor(clamped * 4);
+    const p = Math.max(0, Math.min(1, pullRatio));
+    if (p < 0.71) return 3; // HA
+    if (p < 0.81) return 2; // NA
+    if (p < 0.91) return 1; // CL
+    return 0; // ML
   }
 
   releasePlunger(): void {
     if (this.ballSaverAutoLaunchMs > 0) return;
-    const power = Math.max(this.plungerPullRatio, Math.max(0, this.plungerVisualPull));
+    const power = this.getEffectivePlungerPull();
     this.plungerPullRatio = 0;
     this.plungerIsDragging = false;
     this.plungerSpringVelocity = -(11.5 + power * 15.0);
@@ -1987,7 +2006,9 @@ export class Table3Engine {
       y: this.plungerRestingY + 6 + this.plungerMaxPullPx + 10,
     });
 
-    this.lastLaunchPullRatio = power;
+    this.capacitorLaunch.targetLane = this.getVoltLaneForPower(power);
+    this.capacitorLaunchArmed = true;
+    this.ball.collisionFilter.mask = BALL_COLLISION_MASK;
     this.plungerBlastMs = 260;
     this.plungerBlastPower = power;
     const impulse = 10.2 + power * 12.6;
@@ -2490,7 +2511,7 @@ export class Table3Engine {
       this.audio.playDropTargetHit();
       if (this.dropTargets.every((t) => t.isDown)) {
         this.dropBankResetTimerMs = 0;
-        this.resetOrbitNodeTraps();
+        this.resetOrbitNodeTraps(true, true);
         this.sweepACove.phase = 'SWEEPB';
         const ek = this.sweepACove.sweepB;
         ek.hits = 0;
@@ -2503,6 +2524,7 @@ export class Table3Engine {
         if (ek.body) {
           ek.body.collisionFilter.mask = 0xffffffff;
         }
+        this.ejectBallsInsideSweepACove(true);
         this.state.bankClears += 1;
         this.state.addScore(SCORE_VALUES.BANK_CLEAR, true, 254, 396, '#5CE1E6');
         this.state.shopStore.addCredits(CREDIT_REWARDS.BANK_CLEAR);
@@ -2798,7 +2820,13 @@ export class Table3Engine {
     }
 
     if (label === 'skyway-entry') {
-      if (this.skywayCooldownMs > 0 || this.rampRide.active || ballBody.velocity.y > -3.0) return;
+      if (
+        this.skywayCooldownMs > 0 ||
+        this.rampRide.active ||
+        this.capacitorLaunchArmed ||
+        this.plungerGateOpen ||
+        ballBody.velocity.y > -3.0
+      ) return;
       this.skywayCooldownMs = 2000;
       const idx = this.balls.findIndex((b) => b.body === ballBody);
       this.rampRide = { active: true, type: 'skyway', progress: 0, ballIndex: Math.max(0, idx) };
@@ -3321,7 +3349,8 @@ export class Table3Engine {
       this.sweepACoveGuard.collisionFilter.mask = COLLISION_CATEGORY.BALL;
     }
     this.dropBankResetTimerMs = 0;
-    this.resetOrbitNodeTraps();
+    this.resetOrbitNodeTraps(true, false);
+    this.ejectBallsInsideSweepACove(false);
     tc.phase = 'SWEEPC';
     const isVariant = forceVariant !== undefined ? forceVariant : this.state.rollVariant(0.22);
     el.active = true;
@@ -3348,6 +3377,59 @@ export class Table3Engine {
     );
   }
 
+  private getSweepACoveGuardX(y: number): number {
+    const clampedY = Math.max(376, Math.min(460, y));
+    return 280 + ((clampedY - 376) / 84) * 12;
+  }
+
+  private isBallInSweepACove(pos: Vec2, marginPx = 0): boolean {
+    return (
+      pos.y >= 364 &&
+      pos.y <= 476 &&
+      pos.x <= 316 &&
+      pos.x >= this.getSweepACoveGuardX(pos.y) - marginPx
+    );
+  }
+
+  private ejectBallFromSweepACove(inst: ElectricBallInstance, avoidDaemon: boolean): void {
+    const pos = inst.body.position;
+    const goUpper = pos.y < 418;
+    const target = avoidDaemon
+      ? { x: 266, y: goUpper ? 378 : 458 }
+      : {
+          x: Math.min(266, this.getSweepACoveGuardX(pos.y) - 18),
+          y: Math.max(380, Math.min(456, pos.y)),
+        };
+    const velocity = avoidDaemon
+      ? { x: -9.5, y: goUpper ? -4.5 : 3.5 }
+      : { x: -9.2, y: goUpper ? -3.5 : 2.5 };
+
+    inst.body.collisionFilter.mask = BALL_COLLISION_MASK;
+    Matter.Body.setPosition(inst.body, target);
+    Matter.Body.setVelocity(inst.body, velocity);
+    inst.prevX = target.x;
+    inst.prevY = target.y;
+    this.sweepACoveDwellMs.delete(inst.body.id);
+    this.spawnLightningArc(pos.x, pos.y, target.x, target.y, '#5CE1E6');
+  }
+
+  private ejectBallsInsideSweepACove(avoidDaemon: boolean): void {
+    for (const inst of this.balls) {
+      const id = inst.body.id;
+      if (
+        this.isBallWarping(id) ||
+        this.isBallInOrbitNodeTrap(id) ||
+        this.teslaRoulette.capturedBallId === id ||
+        this.catchEncounter.capturedBallId === id
+      ) {
+        continue;
+      }
+      if (this.isBallInSweepACove(inst.body.position, 6)) {
+        this.ejectBallFromSweepACove(inst, avoidDaemon);
+      }
+    }
+  }
+
   private stepSweepACove(fixedDtMs: number): void {
     const tc = this.sweepACove;
     const ek = tc.sweepB;
@@ -3360,6 +3442,49 @@ export class Table3Engine {
     if (ek.body) {
       ek.body.collisionFilter.mask =
         tc.phase === 'SWEEPB' && !this.isDynamoHidden() ? 0xffffffff : 0;
+    }
+
+    if (tc.phase !== 'SWEEPA') {
+      for (const inst of this.balls) {
+        const id = inst.body.id;
+        if (
+          this.isBallWarping(id) ||
+          this.isBallInOrbitNodeTrap(id) ||
+          this.teslaRoulette.capturedBallId === id ||
+          this.catchEncounter.capturedBallId === id
+        ) {
+          this.sweepACoveDwellMs.delete(id);
+          continue;
+        }
+        if (this.isBallInSweepACove(inst.body.position, 4)) {
+          this.ejectBallFromSweepACove(inst, tc.phase === 'SWEEPB');
+        }
+      }
+    } else {
+      for (const inst of this.balls) {
+        const id = inst.body.id;
+        if (
+          this.isBallWarping(id) ||
+          this.isBallInOrbitNodeTrap(id) ||
+          this.teslaRoulette.capturedBallId === id ||
+          this.catchEncounter.capturedBallId === id ||
+          !this.isBallInSweepACove(inst.body.position, 2)
+        ) {
+          this.sweepACoveDwellMs.delete(id);
+          continue;
+        }
+        const speed = Math.hypot(inst.body.velocity.x, inst.body.velocity.y);
+        if (speed < 1.8) {
+          const dwell = (this.sweepACoveDwellMs.get(id) ?? 0) + fixedDtMs;
+          if (dwell >= 450) {
+            this.ejectBallFromSweepACove(inst, false);
+          } else {
+            this.sweepACoveDwellMs.set(id, dwell);
+          }
+        } else {
+          this.sweepACoveDwellMs.delete(id);
+        }
+      }
     }
 
     ek.animMs += fixedDtMs;
@@ -3386,6 +3511,7 @@ export class Table3Engine {
       const sampleCount = 11;
       for (const inst of this.balls) {
         if (this.isBallWarping(inst.body.id) || this.isBallInOrbitNodeTrap(inst.body.id)) continue;
+        if (this.capacitorLaunch.active && inst.body === this.ball) continue;
         const bx = inst.body.position.x;
         const by = inst.body.position.y;
         let hitSeg = false;
@@ -3457,6 +3583,7 @@ export class Table3Engine {
 
     if (el.headU >= 1 + el.bodyLenU) {
       this.resetSweepACove();
+      this.sweepACoveDwellMs.clear();
       this.resetDropBank(true);
     }
   }
@@ -3823,6 +3950,7 @@ export class Table3Engine {
     if (db.stage === 'STONES' && !pausedForRide && this.state.phase === 'PLAYING') {
       for (const inst of this.balls) {
         if (this.isBallWarping(inst.body.id) || this.isBallInOrbitNodeTrap(inst.body.id)) continue;
+        if (this.capacitorLaunch.active && inst.body === this.ball) continue;
         if (inst.body.id === this.teslaRoulette.capturedBallId) continue;
         if (inst.body.id === this.catchEncounter.capturedBallId) continue;
         for (const stone of db.lightningStones) {
@@ -4993,6 +5121,7 @@ export class Table3Engine {
     if (!this.plungerGateOpen) {
       for (const inst of this.balls) {
         if (this.isBallWarping(inst.body.id) || this.isBallInOrbitNodeTrap(inst.body.id)) continue;
+        if (this.capacitorLaunch.active && inst.body === this.ball) continue;
         const pos = inst.body.position;
         const vel = inst.body.velocity;
         if (
@@ -5011,15 +5140,23 @@ export class Table3Engine {
     }
     this.plungerGateAnim += ((this.plungerGateOpen ? 1 : 0) - this.plungerGateAnim) * Math.min(1, dtSec * 14);
 
+    if (this.capacitorLaunchArmed && !this.isBallInPlungerLane() && bPos.y > 195) {
+      this.capacitorLaunchArmed = false;
+    }
+
     if (
-      this.skillShotActive &&
-      this.rescueBoost.hasLaunchedThisBall &&
-      bPos.x > 220 &&
-      bPos.x < 312 &&
-      bPos.y < 126 &&
-      this.ball.velocity.x < -1.2
+      this.capacitorLaunchArmed &&
+      !this.isBallInPlungerLane() &&
+      bPos.x > 150 &&
+      bPos.x < 308 &&
+      bPos.y < 176 &&
+      this.ball.velocity.x < -1.0
     ) {
-      const laneIdx = this.getVoltLaneForPower(this.lastLaunchPullRatio);
+      const laneIdx = this.capacitorLaunch.targetLane;
+      this.capacitorLaunchArmed = false;
+      this.plungerGateOpen = false;
+      this.plungerGateBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
+      this.ball.collisionFilter.mask = 0;
       this.capacitorLaunch = {
         active: true,
         stage: 'entry',
@@ -5068,7 +5205,8 @@ export class Table3Engine {
         this.rescueBoost.interceptBurstMs = 420;
         this.rescueBoost.burstX = bPos.x;
         this.rescueBoost.burstY = bPos.y;
-        this.lastLaunchPullRatio = 0.82;
+        this.capacitorLaunch.targetLane = this.getVoltLaneForPower(0.82);
+        this.capacitorLaunchArmed = true;
         Matter.Body.setVelocity(this.ball, { x: 0, y: -21.5 });
         this.camera.triggerShake(2, 120);
         this.state.showBanner('TAPE BOOST!', 'MID-AIR CHUTE LAUNCH!', '#FFF8CC', '#B57C12', 1600);
@@ -5141,6 +5279,7 @@ export class Table3Engine {
             }
           }
           this.voltWarp.ballCooldowns.delete(removedId);
+          this.sweepACoveDwellMs.delete(removedId);
           for (let t = this.orbitNodeTraps.length - 1; t >= 0; t--) {
             if (this.orbitNodeTraps[t].ballId === removedId) {
               this.orbitNodeTraps.splice(t, 1);
@@ -5256,9 +5395,10 @@ export class Table3Engine {
       if (t >= 1) {
         cap.active = false;
         cap.ballScale = 1;
+        this.ball.collisionFilter.mask = BALL_COLLISION_MASK;
         Matter.Body.setVelocity(this.ball, {
-          x: -Math.cos(laneAng) * 5.2,
-          y: -Math.sin(laneAng) * 5.2,
+          x: -Math.cos(laneAng) * 5.6,
+          y: -Math.sin(laneAng) * 5.6,
         });
       }
     }
@@ -5344,7 +5484,15 @@ export class Table3Engine {
     Matter.Body.setVelocity(inst.body, { x: 0, y: 0 });
     if (this.rampRide.progress >= 1) {
       this.rampRide.active = false;
-      Matter.Body.setVelocity(inst.body, { x: 0.4, y: 9.8 });
+      if (isSkyway) {
+        Matter.Body.setVelocity(inst.body, { x: 0.4, y: 9.8 });
+      } else {
+        Matter.Body.setVelocity(inst.body, { x: -0.4, y: -15.8 });
+        this.skywayCooldownMs = Math.max(this.skywayCooldownMs, 650);
+        this.spawnLightningArc(34, 274, 34, 224, '#5CE1E6');
+        this.audio.playElectricScoutPulse();
+        this.triggerHaptic(12);
+      }
       if (this.state.easyMode) {
         this.state.ballSaverRemainingMs = Math.max(
           this.state.ballSaverRemainingMs,
@@ -5503,11 +5651,14 @@ export class Table3Engine {
     }
   }
 
-  private resetOrbitNodeTraps(): void {
+  private resetOrbitNodeTraps(ejectToPlayfield = false, avoidDaemon = false): void {
     for (const trap of this.orbitNodeTraps) {
-      const found = this.balls.find((inst) => inst.body.id === trap.ballId)?.body;
-      if (found) {
-        found.collisionFilter.mask = BALL_COLLISION_MASK;
+      const inst = this.balls.find((b) => b.body.id === trap.ballId);
+      if (inst) {
+        inst.body.collisionFilter.mask = BALL_COLLISION_MASK;
+        if (ejectToPlayfield) {
+          this.ejectBallFromSweepACove(inst, avoidDaemon);
+        }
       }
     }
     this.orbitNodeTraps = [];
@@ -5644,7 +5795,8 @@ export class Table3Engine {
       (10.2 + power * 12.6) * variance,
     );
     Matter.Body.setVelocity(this.ball, { x: 0, y: -impulse });
-    this.lastLaunchPullRatio = power;
+    this.capacitorLaunch.targetLane = this.getVoltLaneForPower(power);
+    this.capacitorLaunchArmed = true;
     this.rescueBoost.hasLaunchedThisBall = true;
     this.rescueBoost.peakReached = false;
     this.rescueBoost.minYSeen = this.ball.position.y;
@@ -5673,6 +5825,8 @@ export class Table3Engine {
     this.teslaRouletteDeferred = false;
     this.resetVoltWarpCircuit();
     this.resetOrbitNodeTraps();
+    this.capacitorLaunchArmed = false;
+    this.sweepACoveDwellMs.clear();
     this.zapBumpers.forEach((z) => {
       z.lit = false;
       z.flashMs = 0;
@@ -5795,10 +5949,12 @@ export class Table3Engine {
       dt.isDown = true;
       dt.body.collisionFilter.mask = 0;
     }
+    this.resetOrbitNodeTraps(true, true);
     this.sweepACove.phase = 'SWEEPB';
     this.sweepACove.sweepB.hits = 0;
     if (this.sweepACoveGuard) this.sweepACoveGuard.collisionFilter.mask = COLLISION_CATEGORY.BALL;
     if (this.sweepACove.sweepB.body) this.sweepACove.sweepB.body.collisionFilter.mask = 0xffffffff;
+    this.ejectBallsInsideSweepACove(true);
   }
   debugSetVaultState(litCount: number, openNow = false): void {
     const clamped = Math.max(0, Math.min(4, Math.round(litCount)));
@@ -5993,6 +6149,9 @@ export class Table3Engine {
       this.syncCapacitorNodeEnclosure();
       this.capacitorNodeEnclosure.openProgress = this.capacitorNodeEnclosure.open ? 1 : 0;
       this.resetSweepACove();
+      this.sweepACoveDwellMs.clear();
+      this.capacitorLaunchArmed = false;
+      this.ball.collisionFilter.mask = BALL_COLLISION_MASK;
       const allDropsDown = this.dropTargets.length > 0 && this.dropTargets.every((d) => d.isDown);
       const savedCovePhase = saved.sweepACovePhase;
       if (savedCovePhase === 'SWEEPB' || savedCovePhase === 'SWEEPC' || allDropsDown) {
