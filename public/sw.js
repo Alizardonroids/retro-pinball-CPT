@@ -5,7 +5,7 @@ const BYPASS_ICON_PATHS = new Set([
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',
-  '/icon.svg',
+  '/favicon-32.png',
 ]);
 
 function offlineResponse() {

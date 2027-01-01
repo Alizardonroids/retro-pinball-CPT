@@ -5,6 +5,16 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.10.1",
+    "date": "2027-01-01",
+    "headline": "CPT Pinball Public App Name & Metadata: Updated the public app/icon…",
+    "badge": "FEEL",
+    "highlights": [
+      "CPT Pinball Public App Name & Metadata: Updated the public app/icon name across manifest.webmanifest, index.html (apple-mobile-web-app-title, <title>, splash screen label), and 404.html to CPT Pinball with updated CPT Cyber Ops manifest copy.",
+      "16-Bit Multi-Table App Icon Suite: Replaced the legacy placeholder icons and flat SVG favicon with new 16-bit SNES pixel art uniting all 4 active CPT tables (Threat Hunting radar, Pentesting lightning shield, Incident Response containment shield, and OT/ICS industrial gear) around a 4-energy chrome pinball and flippers across icon-512.png, icon-192.png, apple-touch-icon.png, safe-zone icon-maskable-512.png, and favicon-32.png (generated via scripts/build-app-icons.mjs)."
+    ]
+  },
+  {
     "version": "1.10.0",
     "date": "2027-01-01",
     "headline": "On-Table Retro CRT ICS Facility Selector (Table 5): Moved OT/ICS…",

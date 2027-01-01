@@ -15,7 +15,8 @@
 /404.html
   Cache-Control: public, max-age=0, must-revalidate
 
-/icon.svg
+/favicon-32.png
+  Content-Type: image/png
   Cache-Control: public, max-age=0, must-revalidate
 
 /manifest.webmanifest

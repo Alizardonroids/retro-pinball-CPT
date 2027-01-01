@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Retro Pinball: Baseline",
-  "short_name": "Retro Pinball",
-  "description": "Retro 5-table arcade pinball starter baseline with Compendium, Boss Arenas, Upgrade Mode & Lo-Fi soundtrack.",
+  "name": "CPT Pinball",
+  "short_name": "CPT Pinball",
+  "description": "16-bit Cyber Protection Team arcade pinball across Threat Hunting, Pentesting, Incident Response, and OT/ICS missions.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

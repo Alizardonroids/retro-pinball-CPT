@@ -2,6 +2,12 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [1.10.1] - 2027-01-01
+
+### Changed
+- <!-- badge: UI --> **CPT Pinball Public App Name & Metadata:** Updated the public app/icon name across `manifest.webmanifest`, `index.html` (`apple-mobile-web-app-title`, `<title>`, splash screen label), and `404.html` to `CPT Pinball` with updated CPT Cyber Ops manifest copy.
+- <!-- badge: UI --> **16-Bit Multi-Table App Icon Suite:** Replaced the legacy placeholder icons and flat SVG favicon with new 16-bit SNES pixel art uniting all 4 active CPT tables (Threat Hunting radar, Pentesting lightning shield, Incident Response containment shield, and OT/ICS industrial gear) around a 4-energy chrome pinball and flippers across `icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, safe-zone `icon-maskable-512.png`, and `favicon-32.png` (generated via `scripts/build-app-icons.mjs`).
+
 ## [1.10.0] - 2027-01-01
 
 ### Added

@@ -232,6 +232,7 @@ const EXPECTED_PNG_DIMS: readonly (readonly [string, number, number])[] = [
   ['src/assets/sprites/table5-plunger-prop.png', 512, 144],
   ['src/assets/sprites/table5-spinner-prop.png', 516, 48],
   ['public/apple-touch-icon.png', 180, 180],
+  ['public/favicon-32.png', 32, 32],
   ['public/icon-192.png', 192, 192],
   ['public/icon-512.png', 512, 512],
   ['public/icon-maskable-512.png', 512, 512],
@@ -293,12 +294,34 @@ describe('CleanBaseline IP-cleanliness & asset integrity', () => {
     expect(hits, hits.slice(0, 40).join('\n')).toEqual([]);
   });
 
-  it('ships all 14 placeholder PNG assets at exact expected IHDR pixel dimensions', () => {
+  it('ships all 15 PNG assets at exact expected IHDR pixel dimensions', () => {
     for (const [rel, expectedW, expectedH] of EXPECTED_PNG_DIMS) {
       const abs = path.join(REPO_ROOT, rel);
       expect(fs.existsSync(abs), `Missing ${rel}`).toBe(true);
       const { width, height } = readPngDims(abs);
       expect({ rel, width, height }).toEqual({ rel, width: expectedW, height: expectedH });
     }
+  });
+
+  it('uses CPT Pinball public branding and wires favicon-32.png without legacy icon.svg', () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, 'public/manifest.webmanifest'), 'utf8'),
+    ) as { name: string; short_name: string };
+    expect(manifest.name).toBe('CPT Pinball');
+    expect(manifest.short_name).toBe('CPT Pinball');
+
+    const indexHtml = fs.readFileSync(path.join(REPO_ROOT, 'index.html'), 'utf8');
+    expect(indexHtml).toContain('<title>CPT Pinball</title>');
+    expect(indexHtml).toContain('<meta name="apple-mobile-web-app-title" content="CPT Pinball" />');
+    expect(indexHtml).toContain('href="/favicon-32.png"');
+    expect(indexHtml).not.toContain('/icon.svg');
+
+    const notFoundHtml = fs.readFileSync(path.join(REPO_ROOT, 'public/404.html'), 'utf8');
+    expect(notFoundHtml).toContain('CPT Pinball');
+
+    const sw = fs.readFileSync(path.join(REPO_ROOT, 'public/sw.js'), 'utf8');
+    expect(sw).toContain("'/favicon-32.png'");
+    expect(sw).not.toContain("'/icon.svg'");
+    expect(fs.existsSync(path.join(REPO_ROOT, 'public/icon.svg'))).toBe(false);
   });
 });
