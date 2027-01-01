@@ -355,6 +355,9 @@ function bootstrap(): void {
       askedInRunIds.clear();
       audio.stopTitleMusic();
       engine.loadSavedRunState(tableId);
+      if (tableId === 'table5') {
+        syncDocumentTheme('table5', state.getActiveOtSiteId());
+      }
       wasBossArenaActive = engine.isBossArenaActive();
       audio.setCatchMusicPaused(false);
       audio.startAmbientMusic();
@@ -886,7 +889,18 @@ function bootstrap(): void {
       }
       evoModeRenderer.render(ctx, evoMode, camera, Boolean(state.banner));
     }
-    hudRenderer.render(ctx, state, settings, engine.isBallInPlungerLane(), engine.isBossArenaActive());
+    const suppressReadyPrompt = Boolean(
+      (activeEngine as unknown as { isOtFacilitySelectorOpen?: () => boolean })
+        .isOtFacilitySelectorOpen?.(),
+    );
+    hudRenderer.render(
+      ctx,
+      state,
+      settings,
+      engine.isBallInPlungerLane(),
+      engine.isBossArenaActive(),
+      suppressReadyPrompt,
+    );
     if (!engine.isBossArenaActive() && !anyModalOpen && state.phase === 'PLAYING' && !evoMode.isActive()) {
       const activeObj = state.mission.getCurrentObjective();
       if (activeObj) {

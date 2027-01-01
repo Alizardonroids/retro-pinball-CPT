@@ -25,6 +25,8 @@ import { drawEmblemBallSaver } from '../EmblemSaverRenderer';
 import { drawPixelText, formatTimerClock } from '../PixelFont';
 import { drawArcLetterPanel } from '../ArcLetterRenderer';
 import { drawSpecimenSprite } from '../SpecimenSpriteRenderer';
+import { preloadTable5FacilityPreviews } from './Table5FacilityAssets';
+import { drawTable5FacilitySelector } from './Table5FacilitySelectorRenderer';
 import {
   drawTable5ApronOverlay,
   drawTable5BackdropOverlay,
@@ -58,6 +60,7 @@ export class Table5Renderer {
 
   constructor() {
     preloadTable5Overlays();
+    preloadTable5FacilityPreviews();
   }
 
   render(
@@ -123,6 +126,18 @@ export class Table5Renderer {
     // Screen-space 2X Bus Frenzy & HMI Deck Overdrive indicators
     if (state.frenzyRemainingMs > 0 || engine.mezzanineOverdriveMs > 0) {
       this.drawStatusOverlays(ctx, engine, state);
+    }
+
+    // Screen-space Ball 1 pre-launch retro CRT ICS facility selector
+    if (engine.isOtFacilitySelectorOpen()) {
+      drawTable5FacilitySelector(
+        ctx,
+        state,
+        engine.elapsedMs,
+        engine.otSelectorSwitchFlashMs,
+        engine.otSelectorLeftHeld,
+        engine.otSelectorRightHeld,
+      );
     }
   }
 

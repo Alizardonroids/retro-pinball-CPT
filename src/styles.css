@@ -4413,44 +4413,15 @@ html[data-theme='table5'] .pause-challenge-row.done {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 3px;
   padding: 2px 4px;
-  margin-bottom: 4px;
+  margin-bottom: 0;
   font-weight: 800;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ics-selector-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 3px;
-}
-.ics-site-btn {
-  grid-column: span 2;
-  appearance: none;
-  background: #1b222b;
-  color: #dce6f2;
-  border: 1px solid rgba(190, 208, 226, 0.28);
-  border-radius: 3px;
-  padding: 4px 2px;
-  font-family: inherit;
-  font-size: 7px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ics-site-btn:nth-child(4),
-.ics-site-btn:nth-child(5) {
-  grid-column: span 3;
-}
-.ics-site-btn.active {
-  background: var(--site-accent, #e6a832);
-  color: #0b0f14;
-  border-color: #ffffff;
-  box-shadow: 0 0 8px var(--site-accent, #e6a832);
+.ics-selector-wrap.readonly {
+  padding: 5px 6px;
 }
 
 /* Toolset Perk Rack & On-Table Armory */

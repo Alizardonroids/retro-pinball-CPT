@@ -13,8 +13,16 @@ import {
   SCORE_VALUES,
   WORLD_HEIGHT,
 } from '../../config/constants';
-import type { PinballTargetKind } from '../../config/cptConfig';
-import { PALETTE } from '../../config/palette';
+import {
+  getOtIcsSiteSpec,
+  OT_ICS_SITES,
+  type PinballTargetKind,
+} from '../../config/cptConfig';
+import { PALETTE, syncDocumentTheme } from '../../config/palette';
+import {
+  OT_SELECTOR_NEXT_RECT,
+  OT_SELECTOR_PREV_RECT,
+} from '../../render/tables/Table5FacilitySelectorRenderer';
 import type { MissionFeatureAnchor } from '../../render/MissionBeaconRenderer';
 import type { TableSlotId } from '../../config/tables';
 import { haptics } from '../../input/HapticsManager';
@@ -234,6 +242,7 @@ interface SteelSavedRunState {
   guaranteedCaptureActive?: boolean;
   ballSaverRemainingMs?: number;
   runConsumablePurchases?: Partial<Record<string, number>>;
+  otFacilityLocked?: boolean;
   cptMission?: unknown;
   fieldGear?: unknown;
 }
@@ -348,6 +357,12 @@ export class Table5Engine {
     ballId: null as number | null,
     ballIndex: 0,
   };
+  // On-table Ball 1 pre-launch retro CRT ICS facility selector state
+  otFacilityLocked = false;
+  otSelectorSwitchFlashMs = 0;
+  otSelectorLeftHeld = false;
+  otSelectorRightHeld = false;
+
   magLockCount = 0; // 0..3; every 3rd lock triggers 10s 2X Mag-Overdrive
   magLockFlashMs = 0;
   mezzanineOverdriveMs = 0;
@@ -1624,15 +1639,58 @@ export class Table5Engine {
       c.flashMs = 0;
     });
     this.resetDropBank(false);
+    this.otFacilityLocked = false;
+    this.otSelectorSwitchFlashMs = 0;
+    this.otSelectorLeftHeld = false;
+    this.otSelectorRightHeld = false;
+    syncDocumentTheme('table5', this.state.getActiveOtSiteId());
     this.syncHardwareMods();
     this.spawnBallInPlunger();
-    this.state.showBanner(
-      'OT / ICS MISSION',
-      'ROE ENFORCED · ML/CL/NA/HA!',
-      '#FFE066',
-      '#0B1017',
-      2200,
+  }
+
+  isOtFacilitySelectorOpen(): boolean {
+    return (
+      !this.otFacilityLocked &&
+      this.state.activeTableId === 'table5' &&
+      this.state.phase === 'READY' &&
+      this.state.ballNumber === 1 &&
+      !this.bossArena.isActive() &&
+      this.isBallInPlungerLane()
     );
+  }
+
+  cycleOtFacility(dir: -1 | 1): void {
+    if (!this.isOtFacilitySelectorOpen()) return;
+    const len = OT_ICS_SITES.length;
+    const currentIdx = Math.max(
+      0,
+      OT_ICS_SITES.findIndex((s) => s.id === this.state.getActiveOtSiteId()),
+    );
+    const nextSite = OT_ICS_SITES[(currentIdx + dir + len) % len];
+    this.state.setOtSiteId(nextSite.id);
+    syncDocumentTheme('table5', nextSite.id);
+    this.otSelectorSwitchFlashMs = 160;
+    this.audio.playMenuTick?.();
+    this.triggerHaptic(12);
+  }
+
+  handleOtSelectorTap(canvasX: number, canvasY: number): boolean {
+    if (!this.isOtFacilitySelectorOpen()) return false;
+    const pad = 6;
+    const hit = (r: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }) =>
+      canvasX >= r.x - pad &&
+      canvasX <= r.x + r.w + pad &&
+      canvasY >= r.y - pad &&
+      canvasY <= r.y + r.h + pad;
+    if (hit(OT_SELECTOR_PREV_RECT)) {
+      this.cycleOtFacility(-1);
+      return true;
+    }
+    if (hit(OT_SELECTOR_NEXT_RECT)) {
+      this.cycleOtFacility(1);
+      return true;
+    }
+    return false;
   }
 
   isBallInPlungerLane(): boolean {
@@ -1727,6 +1785,22 @@ export class Table5Engine {
     this.rescueBoost.armed = false;
     if (this.state.phase === 'READY') {
       this.state.phase = 'PLAYING';
+      if (!this.otFacilityLocked) {
+        this.otFacilityLocked = true;
+        this.otSelectorLeftHeld = false;
+        this.otSelectorRightHeld = false;
+        const site = getOtIcsSiteSpec(this.state.getActiveOtSiteId());
+        const firstObj = this.state.mission.getCurrentObjective();
+        this.state.showBanner(
+          `DEPLOY: ${site.shortName}`,
+          firstObj
+            ? `${firstObj.shortLabel} - ${firstObj.actionInstruction}`
+            : 'ROE ENFORCED - ML/CL/NA/HA!',
+          site.palette.accentPrimary,
+          '#0B1017',
+          2400,
+        );
+      }
     }
     this.audio.playPlungerLaunch(power);
   }
@@ -1748,6 +1822,22 @@ export class Table5Engine {
     if (this.bossArena.isActive()) {
       if (side === 'left') this.bossArena.setLeftFlipper(pressed);
       else this.bossArena.setRightFlipper(pressed);
+      return;
+    }
+    if (this.isOtFacilitySelectorOpen()) {
+      if (side === 'left') {
+        const wasHeld = this.otSelectorLeftHeld;
+        this.otSelectorLeftHeld = pressed;
+        if (pressed && !wasHeld) {
+          this.cycleOtFacility(-1);
+        }
+      } else {
+        const wasHeld = this.otSelectorRightHeld;
+        this.otSelectorRightHeld = pressed;
+        if (pressed && !wasHeld) {
+          this.cycleOtFacility(1);
+        }
+      }
       return;
     }
     const eff = this.state.isTilted ? false : pressed;
@@ -1783,6 +1873,8 @@ export class Table5Engine {
   }
 
   releaseAllFlippers(): void {
+    this.otSelectorLeftHeld = false;
+    this.otSelectorRightHeld = false;
     this.leftFlipper.pressed = false;
     this.rightFlipper.pressed = false;
     this.upperLeftFlipper.pressed = false;
@@ -3040,6 +3132,7 @@ export class Table5Engine {
     this.foundryFlashMs = Math.max(0, this.foundryFlashMs - fixedDtMs);
     this.magLockCooldownMs = Math.max(0, this.magLockCooldownMs - fixedDtMs);
     this.magLockFlashMs = Math.max(0, this.magLockFlashMs - fixedDtMs);
+    this.otSelectorSwitchFlashMs = Math.max(0, this.otSelectorSwitchFlashMs - fixedDtMs);
     this.mezzanineOverdriveMs = Math.max(0, this.mezzanineOverdriveMs - fixedDtMs);
     this.martCooldownMs = Math.max(0, this.martCooldownMs - fixedDtMs);
     this.martPostExitCooldownMs = Math.max(0, this.martPostExitCooldownMs - fixedDtMs);
@@ -4580,6 +4673,7 @@ export class Table5Engine {
       guaranteedCaptureActive: this.state.guaranteedCaptureActive,
       ballSaverRemainingMs: this.state.ballSaverRemainingMs,
       runConsumablePurchases: { ...this.state.runConsumablePurchases },
+      otFacilityLocked: this.otFacilityLocked,
       cptMission: this.state.mission.serialize(),
       fieldGear: this.state.serializeFieldGear(),
     };
@@ -4605,7 +4699,13 @@ export class Table5Engine {
       this.state.multiplier = safeInt(saved.multiplier, 1, GAME_RULES.MAX_MULTIPLIER, 1);
       if (saved.cptMission) {
         this.state.mission.hydrate(saved.cptMission);
+        this.state.missionLog.setSelectedOtSite(this.state.mission.getState().otSiteId);
       }
+      this.otFacilityLocked = safeBool(saved.otFacilityLocked, true);
+      this.otSelectorSwitchFlashMs = 0;
+      this.otSelectorLeftHeld = false;
+      this.otSelectorRightHeld = false;
+      syncDocumentTheme('table5', this.state.getActiveOtSiteId());
       if (saved.fieldGear) {
         this.state.hydrateFieldGear(saved.fieldGear);
       }

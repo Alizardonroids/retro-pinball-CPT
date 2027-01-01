@@ -340,50 +340,33 @@ export class TitleScreenModal {
     tagline.textContent = activeOtSite ? activeOtSite.tagline : spec.tagline;
     card.appendChild(tagline);
 
-    // Elevated 5-facility ICS theme selector on OT / ICS (table5)
+    // Compact read-only ICS facility summary on OT / ICS (selection happens on-table before Ball 1 launch)
     if (isOt && activeOtSite) {
       const icsWrap = document.createElement('div');
-      icsWrap.className = 'ics-selector-wrap';
+      icsWrap.className = 'ics-selector-wrap readonly';
 
       const icsHead = document.createElement('div');
       icsHead.className = 'ics-selector-head';
       const icsLabel = document.createElement('span');
       icsLabel.className = 'ics-selector-label';
-      icsLabel.textContent = '⚙ SELECT ICS FACILITY (5)';
-      const siteRec = this.state.missionLog.getOtSiteGradeRecord(activeOtSite.id);
+      icsLabel.textContent = '⚙ 5 ICS SITES · ON TABLE';
+      const clearedCount = OT_ICS_SITES.filter(
+        (site) => this.state.missionLog.getOtSiteGradeRecord(site.id).bestGrade !== null,
+      ).length;
       const overallRec = this.state.missionLog.getTableGradeRecord('table5');
       const icsGrades = document.createElement('span');
       icsGrades.className = 'ics-selector-grades';
-      icsGrades.textContent = `SITE ${siteRec.bestGrade ?? '--'} · OT ${overallRec.bestGrade ?? '--'}`;
+      icsGrades.textContent = `${clearedCount}/${OT_ICS_SITES.length} DONE · OT ${overallRec.bestGrade ?? '--'}`;
       icsHead.append(icsLabel, icsGrades);
 
+      const savedOt = this.getSavedRun(spec.id);
       const icsSub = document.createElement('div');
       icsSub.className = 'ics-selector-sub';
-      icsSub.textContent = `ACTIVE: ${activeOtSite.icon} ${activeOtSite.shortName} — SETS OBJECTIVES`;
+      icsSub.textContent = savedOt
+        ? `SAVED: ${activeOtSite.icon} ${activeOtSite.shortName} · RESUME LOCKED`
+        : `LAST: ${activeOtSite.icon} ${activeOtSite.shortName} · USE FLIPPERS BEFORE LAUNCH`;
 
-      const icsGrid = document.createElement('div');
-      icsGrid.className = 'ics-selector-grid';
-      for (const site of OT_ICS_SITES) {
-        const sRec = this.state.missionLog.getOtSiteGradeRecord(site.id);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `ics-site-btn${site.id === activeOtSite.id ? ' active' : ''}`;
-        btn.style.setProperty('--site-accent', site.palette.accentPrimary);
-        btn.title = `${site.name} — ${site.tagline}`;
-        btn.textContent = sRec.bestGrade
-          ? `${site.icon} ${site.hudTag} [${sRec.bestGrade}]`
-          : `${site.icon} ${site.hudTag}`;
-        btn.addEventListener('pointerdown', (e) => e.stopPropagation());
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          this.state.setOtSiteId(site.id);
-          this.audio.unlock();
-          this.audio.playMenuTick?.();
-          this.render();
-        });
-        icsGrid.appendChild(btn);
-      }
-      icsWrap.append(icsHead, icsSub, icsGrid);
+      icsWrap.append(icsHead, icsSub);
       card.appendChild(icsWrap);
     }
 

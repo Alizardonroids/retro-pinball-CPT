@@ -1012,4 +1012,53 @@ describe('CPT Retro Pinball systems', () => {
     expect(state.mission.getCurrentObjective()?.id).toBe('exec_task_complete');
     expect(state.spinnerCharge).toBe(100);
   });
+
+  it('builds distinct 16-step facility-tailored mission profiles for all 5 OT/ICS sites', () => {
+    const canonicalIds = [
+      'prep_kit',
+      'prep_travel',
+      'prep_intro_call',
+      'prep_scoping',
+      'prep_intel',
+      'prep_som',
+      'prep_risk',
+      'exec_connect',
+      'exec_onsite_kit',
+      'exec_mitre_list',
+      'exec_task_complete',
+      'exec_doc_findings',
+      'post_outbrief',
+      'post_draft_report',
+      'post_recommendations',
+      'post_submit_final',
+    ];
+
+    const routeSignatures = new Set<string>();
+    const labelSignatures = new Set<string>();
+
+    for (const site of OT_ICS_SITES) {
+      const queue = buildMissionQueue('table5', site.id);
+      expect(queue).toHaveLength(16);
+      expect(queue.map((s) => s.id)).toEqual(canonicalIds);
+      expect(queue.filter((s) => s.phase === 'PREP')).toHaveLength(7);
+      expect(queue.filter((s) => s.phase === 'EXEC')).toHaveLength(5);
+      expect(queue.filter((s) => s.phase === 'POST_MISSION')).toHaveLength(4);
+
+      for (const step of queue) {
+        const maxLen = step.id === 'post_recommendations' ? 15 : 14;
+        expect(step.shortLabel.length, `${site.id}:${step.id} shortLabel`).toBeLessThanOrEqual(maxLen);
+        expect(TABLE_FEATURE_LABELS.table5[step.primaryTarget]).toBeTruthy();
+        expect(step.actionInstruction.trim().length).toBeGreaterThan(0);
+        if (step.phase === 'POST_MISSION') {
+          expect(step.timeLimitMs).toBeGreaterThan(0);
+        }
+      }
+
+      routeSignatures.add(queue.map((s) => `${s.primaryTarget}:${s.requiredHits}`).join('|'));
+      labelSignatures.add(queue.map((s) => s.label).join('|'));
+    }
+
+    expect(routeSignatures.size).toBe(5);
+    expect(labelSignatures.size).toBe(5);
+  });
 });

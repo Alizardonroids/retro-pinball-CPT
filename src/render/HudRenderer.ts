@@ -59,12 +59,13 @@ export class HudRenderer {
     settings: HudSettings,
     inPlungerLane: boolean,
     inBossArena = false,
+    suppressReadyPrompt = false,
   ): void {
     this.drawDmdBezel(ctx, state, settings);
     this.drawMissionObjectiveTicker(ctx, state, settings);
     this.drawBottomNudgeButton(ctx, state, settings, inPlungerLane && !inBossArena, inBossArena);
     this.drawPocketConsumablePill(ctx, state, settings, inBossArena);
-    this.drawBannersAndPrompts(ctx, state, settings, inPlungerLane && !inBossArena);
+    this.drawBannersAndPrompts(ctx, state, settings, inPlungerLane && !inBossArena, suppressReadyPrompt);
 
     if (settings.crtScanlines) {
       this.drawCrtScanlines(ctx);
@@ -1186,6 +1187,7 @@ export class HudRenderer {
     state: GameState,
     settings: HudSettings,
     inPlungerLane: boolean,
+    suppressReadyPrompt = false,
   ): void {
     if (state.phase === 'ITEM_SHOP' || state.phase === 'PAUSED') return;
     const t = getEffectiveTablePalette(settings.theme, state.getActiveOtSiteId());
@@ -1255,7 +1257,7 @@ export class HudRenderer {
       return;
     }
 
-    if (state.phase === 'READY' && inPlungerLane) {
+    if (state.phase === 'READY' && inPlungerLane && !suppressReadyPrompt) {
       const boxW = 204;
       const boxH = 26;
       const boxX = Math.round((CANVAS_WIDTH - boxW) / 2 - 12);

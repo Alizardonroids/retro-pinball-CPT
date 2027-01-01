@@ -227,7 +227,9 @@ export default defineConfig({
             norm.includes('/Table5Engine') ||
             norm.includes('/Table5Renderer') ||
             norm.includes('/Table5SpriteSheets') ||
-            norm.includes('/Table5OverlayAssets')
+            norm.includes('/Table5OverlayAssets') ||
+            norm.includes('/Table5FacilityAssets') ||
+            norm.includes('/Table5FacilitySelectorRenderer')
           ) {
             return 'table-5';
           }

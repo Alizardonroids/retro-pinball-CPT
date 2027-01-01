@@ -222,4 +222,22 @@ describe('Table 5 SCADA / Industrial Control Deck overlay assets & labels', () =
       }
     }
   });
+
+  it('ships valid 240x144 RGBA PNG mini previews for all 5 OT/ICS facilities', () => {
+    const facilityPngs = [
+      'src/assets/sprites/table5-site-power-plant.png',
+      'src/assets/sprites/table5-site-bridge-control.png',
+      'src/assets/sprites/table5-site-airport-baggage.png',
+      'src/assets/sprites/table5-site-grain-production.png',
+      'src/assets/sprites/table5-site-cargo-terminal.png',
+    ];
+
+    for (const rel of facilityPngs) {
+      const hdr = readPngHeader(rel);
+      expect(hdr.width, `${rel} width`).toBe(240);
+      expect(hdr.height, `${rel} height`).toBe(144);
+      expect(hdr.bitDepth, `${rel} bitDepth`).toBe(8);
+      expect(hdr.colorType, `${rel} colorType (RGBA)`).toBe(6);
+    }
+  });
 });

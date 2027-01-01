@@ -234,6 +234,17 @@ export class InputManager {
       return;
     }
 
+    // Table 5 on-table retro CRT ICS facility selector prev/next tap targets
+    const otEngine = this.engine as unknown as {
+      isOtFacilitySelectorOpen?: () => boolean;
+      handleOtSelectorTap?: (x: number, y: number) => boolean;
+    };
+    const otSelectorOpen = !inBossArena && Boolean(otEngine.isOtFacilitySelectorOpen?.());
+    if (otSelectorOpen && otEngine.handleOtSelectorTap?.(canvasX, canvasY)) {
+      haptics.triggerGesture('light');
+      return;
+    }
+
     // Plunger lane pull-and-release detection using worldY (main table only)
     const inPlungerHitZone =
       !inBossArena && this.engine.isBallInPlungerLane() && canvasX >= 300 && worldY >= 610;
@@ -254,9 +265,9 @@ export class InputManager {
       return;
     }
 
-    // Upper screen swipe-to-nudge zone (tightened above arena dome in Boss Arenas)
+    // Upper screen swipe-to-nudge zone (tightened above arena dome in Boss Arenas; disabled while OT facility selector is open)
     const swipeCeilingY = inBossArena ? 156 : 236;
-    if (canvasY < swipeCeilingY) {
+    if (!otSelectorOpen && canvasY < swipeCeilingY) {
       this.pointers.set(e.pointerId, {
         id: e.pointerId,
         role: 'nudge-swipe',

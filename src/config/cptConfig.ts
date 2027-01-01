@@ -474,6 +474,42 @@ export interface OtIcsPaletteOverride {
   readonly accentGlow: string;
 }
 
+export interface OtMissionStepTemplate {
+  readonly id: string;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly primaryTarget: PinballTargetKind;
+  readonly requiredHits: number;
+  readonly actionVerb: string;
+  readonly timeLimitMs?: number;
+  readonly mitreCode?: MitreTCodeId;
+}
+
+export interface OtIcsMissionProfile {
+  readonly prep: readonly [
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+  ];
+  readonly exec: readonly [
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+  ];
+  readonly post: readonly [
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+    OtMissionStepTemplate,
+  ];
+}
+
 export interface OtIcsSiteSpec {
   readonly id: OtIcsSiteId;
   readonly icon: string;
@@ -488,6 +524,7 @@ export interface OtIcsSiteSpec {
     { readonly code: MitreTCodeId; readonly task: string; readonly docLabel: string },
     { readonly code: MitreTCodeId; readonly task: string; readonly docLabel: string },
   ];
+  readonly missionProfile: OtIcsMissionProfile;
 }
 
 export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
@@ -516,6 +553,30 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       { code: 'T0836', task: 'Verify Relay Setpoint Ranges', docLabel: 'Doc T0836 Setpoint Diff' },
       { code: 'T0855', task: 'Log Substation PLC Findings', docLabel: 'Doc T0855/T0836 Report' },
     ],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'Turbine Diagnostics Kit', shortLabel: 'TURBINE KIT', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+        { id: 'prep_travel', label: 'Grid Substation Access', shortLabel: 'GRID ACCESS', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_intro_call', label: 'Plant Control Brief', shortLabel: 'PLANT BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Relay Protection Scope', shortLabel: 'RELAY SCOPE', primaryTarget: 'bumpers', requiredHits: 4, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'Substation Threat Intel', shortLabel: 'SUBSTN INTEL', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'CLIMB' },
+        { id: 'prep_som', label: 'Grid Islanding Plan', shortLabel: 'ISLAND PLAN', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'prep_risk', label: 'High-Voltage Safety ROE', shortLabel: 'SAFETY ROE', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'SCADA Historian Uplink', shortLabel: 'SCADA LINK', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'exec_onsite_kit', label: 'Breaker Panel Tap Rig', shortLabel: 'BREAKER RIG', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT' },
+        { id: 'exec_mitre_list', label: 'POWER PLANT: Block Unauthorized Breaker Cmd', shortLabel: 'TTP T0855', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN', mitreCode: 'T0855' },
+        { id: 'exec_task_complete', label: 'Verify Relay Setpoint Ranges', shortLabel: 'TASK T0836', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T0836' },
+        { id: 'exec_doc_findings', label: 'Doc T0855/T0836 Report', shortLabel: 'DOC T0855', primaryTarget: 'center_pocket', requiredHits: 2, actionVerb: 'ENTER', mitreCode: 'T0855' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Grid Ops Outbrief', shortLabel: 'GRID BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Relay Findings', shortLabel: 'RELAY DRAFT', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Breaker Trip Hardening', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'CLIMB', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Submit Substation Sign-Off', shortLabel: 'SIGN-OFF', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
   },
   {
     id: 'bridge_control',
@@ -542,6 +603,30 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       { code: 'T0836', task: 'Check Lift Angle Thresholds', docLabel: 'Doc T0836 Lift Params' },
       { code: 'T0831', task: 'Map Control Abuse Findings', docLabel: 'Doc T0831 Marine Brief' },
     ],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'Hydraulic PLC Test Kit', shortLabel: 'PLC KIT', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+        { id: 'prep_travel', label: 'Drawbridge Span Survey', shortLabel: 'SPAN SURVEY', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'CLIMB' },
+        { id: 'prep_intro_call', label: 'Harbor Master Call', shortLabel: 'PORT CALL', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Gate Interlock Relays', shortLabel: 'GATE RELAYS', primaryTarget: 'bumpers', requiredHits: 3, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'Marine Signal Intel', shortLabel: 'MARINE INTEL', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_som', label: 'Span Lift Contingency', shortLabel: 'LIFT PLAN', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'prep_risk', label: 'Traffic Lockout ROE', shortLabel: 'LOCK ROE', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'Control House Bus Link', shortLabel: 'SPAN UPLINK', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'CLIMB' },
+        { id: 'exec_onsite_kit', label: 'Gate Sensor Tap Setup', shortLabel: 'GATE SENSORS', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'exec_mitre_list', label: 'BRIDGE CTRL: Audit Hydraulic Control Loop', shortLabel: 'TTP T0831', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE', mitreCode: 'T0831' },
+        { id: 'exec_task_complete', label: 'Check Lift Angle Thresholds', shortLabel: 'TASK T0836', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T0836' },
+        { id: 'exec_doc_findings', label: 'Doc T0831 Marine Brief', shortLabel: 'DOC T0831', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT', mitreCode: 'T0831' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Harbor Ops Outbrief', shortLabel: 'HARBOR BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Span Audit Report', shortLabel: 'SPAN DRAFT', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'CLIMB', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Interlock Gate Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Clear Bridge Operations', shortLabel: 'CLEAR SPAN', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
   },
   {
     id: 'airport_baggage',
@@ -568,6 +653,30 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       { code: 'T0826', task: 'Restore Conveyor Availability', docLabel: 'Doc T0826 Sorter SLA' },
       { code: 'T0816', task: 'Document Divert Fault TTPs', docLabel: 'Doc T0816/T0826 Brief' },
     ],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'RFID Sorter Probe Kit', shortLabel: 'RFID KIT', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_travel', label: 'Conveyor Hall Survey', shortLabel: 'BELT SURVEY', primaryTarget: 'bumpers', requiredHits: 4, actionVerb: 'HIT' },
+        { id: 'prep_intro_call', label: 'Terminal Ops Brief', shortLabel: 'OPS BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Diverter PLC Scope', shortLabel: 'SORTER SCOPE', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'Baggage Tag Threat Intel', shortLabel: 'TAG INTEL', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'CLIMB' },
+        { id: 'prep_som', label: 'Belt Routing Fallback', shortLabel: 'ROUTING PLAN', primaryTarget: 'spinner_orbit', requiredHits: 3, actionVerb: 'SPIN' },
+        { id: 'prep_risk', label: 'Flight SLA Risk ROE', shortLabel: 'SLA RISK', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'Terminal PLC Bus Tap', shortLabel: 'TERMINAL TAP', primaryTarget: 'spinner_orbit', requiredHits: 3, actionVerb: 'SPIN' },
+        { id: 'exec_onsite_kit', label: 'Diverter Sensor Check', shortLabel: 'DIVERT CHECK', primaryTarget: 'bumpers', requiredHits: 5, actionVerb: 'HIT' },
+        { id: 'exec_mitre_list', label: 'AIRPORT BAG: Stop Sorter PLC Reboot Loop', shortLabel: 'TTP T0816', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT', mitreCode: 'T0816' },
+        { id: 'exec_task_complete', label: 'Restore Conveyor Availability', shortLabel: 'TASK T0826', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T0826' },
+        { id: 'exec_doc_findings', label: 'Doc T0816/T0826 Brief', shortLabel: 'DOC T0816', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'CLIMB', mitreCode: 'T0816' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Terminal Ops Outbrief', shortLabel: 'OPS OUTBRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Sorter SLA Report', shortLabel: 'SLA DRAFT', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Conveyor Fault Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'bumpers', requiredHits: 4, actionVerb: 'HIT', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'File Airport OT Report', shortLabel: 'FILE REPORT', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
   },
   {
     id: 'grain_production',
@@ -594,6 +703,30 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       { code: 'T0836', task: 'Lock Auger Speed Parameters', docLabel: 'Doc T0836 Batch Spec' },
       { code: 'T0879', task: 'Map Safety-Trip Findings', docLabel: 'Doc T0879 Safety Log' },
     ],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'Climate Sensor Test Kit', shortLabel: 'SENSOR KIT', primaryTarget: 'bumpers', requiredHits: 3, actionVerb: 'HIT' },
+        { id: 'prep_travel', label: 'Silo Vault Inspection', shortLabel: 'SILO ACCESS', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'prep_intro_call', label: 'Mill Operator Brief', shortLabel: 'MILL BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Auger Drive PLC Scope', shortLabel: 'AUGER SCOPE', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'Dust Hazard Threat Intel', shortLabel: 'HAZARD INTEL', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_som', label: 'Batch Isolation Plan', shortLabel: 'BATCH PLAN', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'CLIMB' },
+        { id: 'prep_risk', label: 'Dust Explosion Safety ROE', shortLabel: 'DUST SAFETY', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'Silo Telemetry Uplink', shortLabel: 'SILO UPLINK', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'exec_onsite_kit', label: 'Temp Probe Calibration', shortLabel: 'TEMP PROBES', primaryTarget: 'bumpers', requiredHits: 5, actionVerb: 'HIT' },
+        { id: 'exec_mitre_list', label: 'GRAIN SILO: Safeguard Silo Temp Limits', shortLabel: 'TTP T0879', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'CLIMB', mitreCode: 'T0879' },
+        { id: 'exec_task_complete', label: 'Lock Auger Speed Parameters', shortLabel: 'TASK T0836', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T0836' },
+        { id: 'exec_doc_findings', label: 'Doc T0879 Safety Log', shortLabel: 'DOC T0879', primaryTarget: 'center_pocket', requiredHits: 2, actionVerb: 'ENTER', mitreCode: 'T0879' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Mill Safety Outbrief', shortLabel: 'MILL BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Safety-Trip Report', shortLabel: 'SAFETY DRAFT', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Auger Interlock Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Seal Grain Mill Logs', shortLabel: 'SEAL LOGS', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
   },
   {
     id: 'cargo_terminal',
@@ -620,6 +753,30 @@ export const OT_ICS_SITES: readonly OtIcsSiteSpec[] = [
       { code: 'T0882', task: 'Halt Manifest Telemetry Leak', docLabel: 'Doc T0882 Exfil Traces' },
       { code: 'T0882', task: 'Compile Port OT TTP Report', docLabel: 'Doc T0826/T0882 Brief' },
     ],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'Port Crane Telemetry Kit', shortLabel: 'PORT KIT', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+        { id: 'prep_travel', label: 'Container Yard Survey', shortLabel: 'YARD SURVEY', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'prep_intro_call', label: 'Berth Control Brief', shortLabel: 'BERTH BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Gantry Crane Scope', shortLabel: 'CRANE SCOPE', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'CLIMB' },
+        { id: 'prep_intel', label: 'Maritime OT Link Intel', shortLabel: 'LINK INTEL', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_som', label: 'Gantry Lockout Plan', shortLabel: 'GANTRY PLAN', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'prep_risk', label: 'Port Safety & ROE Check', shortLabel: 'PORT ROE', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'Gantry Radio Uplink', shortLabel: 'CRANE UPLINK', primaryTarget: 'skyway_ramp', requiredHits: 2, actionVerb: 'RIDE' },
+        { id: 'exec_onsite_kit', label: 'Yard Switchgear Tap', shortLabel: 'YARD TAP', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+        { id: 'exec_mitre_list', label: 'CARGO CRANE: Stabilize Gantry Yard Link', shortLabel: 'TTP T0826', primaryTarget: 'bumpers', requiredHits: 5, actionVerb: 'HIT', mitreCode: 'T0826' },
+        { id: 'exec_task_complete', label: 'Halt Manifest Telemetry Leak', shortLabel: 'TASK T0882', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T0882' },
+        { id: 'exec_doc_findings', label: 'Doc T0826/T0882 Brief', shortLabel: 'DOC T0882', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'CLIMB', mitreCode: 'T0882' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Port Authority Outbrief', shortLabel: 'PORT BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Yard OT Findings', shortLabel: 'YARD DRAFT', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Crane Bus Hardening Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Submit Port OT Report', shortLabel: 'SUBMIT PORT', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
   },
 ] as const;
 
@@ -837,6 +994,41 @@ export function buildMissionQueue(
     };
   };
 
+  if (tableId === 'table5') {
+    const site = getOtIcsSiteSpec(otSiteId);
+    const buildOtPhase = (
+      templates: readonly OtMissionStepTemplate[],
+      phase: 'PREP' | 'EXEC' | 'POST_MISSION',
+      startIndex: number,
+    ): MissionObjectiveSpec[] =>
+      templates.map((tpl, offset) => {
+        const hint = labels[tpl.primaryTarget];
+        const countSuffix =
+          tpl.requiredHits > 1 && tpl.primaryTarget !== 'capture_or_boss'
+            ? ` ${tpl.requiredHits}X`
+            : '';
+        return {
+          id: tpl.id,
+          phase,
+          index: startIndex + offset,
+          label: tpl.label,
+          shortLabel: tpl.shortLabel,
+          primaryTarget: tpl.primaryTarget,
+          targetHint: hint,
+          actionInstruction: `${tpl.actionVerb} ${hint}${countSuffix}`,
+          requiredHits: tpl.requiredHits,
+          ...(tpl.timeLimitMs !== undefined ? { timeLimitMs: tpl.timeLimitMs } : {}),
+          ...(tpl.mitreCode !== undefined ? { mitreCode: tpl.mitreCode } : {}),
+        };
+      });
+
+    return [
+      ...buildOtPhase(site.missionProfile.prep, 'PREP', 0),
+      ...buildOtPhase(site.missionProfile.exec, 'EXEC', 7),
+      ...buildOtPhase(site.missionProfile.post, 'POST_MISSION', 12),
+    ];
+  }
+
   const prepSteps: MissionObjectiveSpec[] = [
     makeStep(
       {
@@ -924,30 +1116,13 @@ export function buildMissionQueue(
     ),
   ];
 
-  let listCode: MitreTCodeId;
-  let listLabel: string;
-  let taskCode: MitreTCodeId;
-  let taskLabel: string;
-  let docCode: MitreTCodeId;
-  let docLabel: string;
-
-  if (tableId === 'table5') {
-    const site = getOtIcsSiteSpec(otSiteId);
-    listCode = site.execMitreTasks[0].code;
-    listLabel = `${site.shortName}: ${site.execMitreTasks[0].task}`;
-    taskCode = site.execMitreTasks[1].code;
-    taskLabel = site.execMitreTasks[1].task;
-    docCode = site.execMitreTasks[2].code;
-    docLabel = site.execMitreTasks[2].docLabel;
-  } else {
-    const t = EXEC_TASKS_BY_TABLE[tableId];
-    listCode = t.listCode;
-    listLabel = t.listLabel;
-    taskCode = t.taskCode;
-    taskLabel = t.taskLabel;
-    docCode = t.docCode;
-    docLabel = t.docLabel;
-  }
+  const t = EXEC_TASKS_BY_TABLE[tableId];
+  const listCode = t.listCode;
+  const listLabel = t.listLabel;
+  const taskCode = t.taskCode;
+  const taskLabel = t.taskLabel;
+  const docCode = t.docCode;
+  const docLabel = t.docLabel;
 
   const execSteps: MissionObjectiveSpec[] = [
     makeStep(
