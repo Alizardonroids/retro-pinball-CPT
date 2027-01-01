@@ -2468,6 +2468,7 @@ export class Table3Engine {
       const speed = Math.hypot(ballBody.velocity.x, ballBody.velocity.y);
       if (speed < 0.8) return;
       this.lastSpinnerContactMs = this.elapsedMs;
+      this.state.reportSpinnerPass(this.spinnerPos.x, this.spinnerPos.y, this.elapsedMs);
 
       const dir = ballBody.velocity.y <= 0 ? 1 : -1;
       const isFirstPass = !this.spinnerFirstPassUsed;

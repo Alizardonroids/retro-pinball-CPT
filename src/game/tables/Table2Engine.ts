@@ -5784,6 +5784,7 @@ export class Table2Engine {
           this.audio.playSkywayLaunch();
         } else if (lbl === 'heat-spinner' && this.simTimeMs - this.lastSpinnerContactMs > 140) {
           this.lastSpinnerContactMs = this.simTimeMs;
+          this.state.reportSpinnerPass(this.heatSpinner.x, this.heatSpinner.y, this.simTimeMs);
           const speed = Math.hypot(ballBody.velocity.x, ballBody.velocity.y);
           const isFirst = !this.firstSpinnerPassUsedThisBall;
           if (isFirst) {

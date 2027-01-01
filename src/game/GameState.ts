@@ -101,6 +101,7 @@ export class GameState {
   ballColorIndex = 0;
   ballColorMultiplier = 1;
   spinnerCharge = 0; // 0..100 electric/hydro energy for P & E kickbacks
+  private lastSpinnerMissionClockMs = -1000;
 
   itemShopOpen = false;
   upgradeModeQueued = false;
@@ -812,6 +813,7 @@ export class GameState {
     this.highScore = this.getHighScoreForTable(this.activeTableId, this.easyMode);
     this.ballSaverRemainingMs = this.getEffectiveBallSaverDurationMs();
     this.spinnerCharge = this.getEffectiveStartingSpinnerCharge();
+    this.lastSpinnerMissionClockMs = -1000;
   }
 
   private loadEasyModePreference(): boolean {
@@ -974,6 +976,7 @@ export class GameState {
     this.ballColorIndex = 0;
     this.ballColorMultiplier = 1;
     this.spinnerCharge = this.getEffectiveStartingSpinnerCharge();
+    this.lastSpinnerMissionClockMs = -1000;
     this.itemShopOpen = false;
     this.upgradeModeQueued = false;
     this.upgradeModeActive = false;
@@ -1344,15 +1347,28 @@ export class GameState {
     return theme;
   }
 
+  reportSpinnerPass(x: number, y: number, clockMs?: number): boolean {
+    if (this.isTilted || this.phase === 'GAME_OVER' || this.phase === 'BONUS_TALLY') {
+      return false;
+    }
+    if (this.mission.getState().phase === 'COMPLETE') return false;
+    if (typeof clockMs === 'number') {
+      if (
+        clockMs >= this.lastSpinnerMissionClockMs &&
+        clockMs - this.lastSpinnerMissionClockMs < 600
+      ) {
+        return false;
+      }
+      this.lastSpinnerMissionClockMs = clockMs;
+    }
+    this.reportMissionEvent('spinner_orbit', x, y);
+    return true;
+  }
+
   addSpinnerCharge(amount: number): boolean {
     if (this.isTilted) return false;
     const wasFull = this.spinnerCharge >= 100;
-    const prevBucket = Math.floor(this.spinnerCharge / 25);
     this.spinnerCharge = Math.min(100, this.spinnerCharge + amount);
-    const nextBucket = Math.floor(this.spinnerCharge / 25);
-    if (nextBucket > prevBucket && amount >= 1) {
-      this.reportMissionEvent('spinner_orbit', 48, 280);
-    }
     if (!wasFull && this.spinnerCharge >= 100) {
       const t = TABLE_THEMES[this.theme];
       if (this.theme === 'table1') {
@@ -2253,6 +2269,7 @@ export class GameState {
     this.ballColorIndex = Math.max(0, this.ballColorIndex - 1);
     this.ballColorMultiplier = this.ballColorIndex + 1;
     this.spinnerCharge = 0;
+    this.lastSpinnerMissionClockMs = -1000;
     this.powerBoostActive = false;
     this.creditBoostActive = false;
     this.captureModeQueued = false;
@@ -2308,6 +2325,7 @@ export class GameState {
     this.ballNumber += 1;
     this.ballSaverRemainingMs = this.getEffectiveBallSaverDurationMs();
     this.spinnerCharge = this.getEffectiveStartingSpinnerCharge();
+    this.lastSpinnerMissionClockMs = -1000;
     this.phase = 'READY';
     return 'NEXT_BALL';
   }

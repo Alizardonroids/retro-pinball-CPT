@@ -2054,6 +2054,7 @@ export class Table1Engine {
     const now = this.simTimeMs;
     if (now - this.lastSpinnerContactMs < 140) return;
     this.lastSpinnerContactMs = now;
+    this.state.reportSpinnerPass(this.spinner.x, this.spinner.y, now);
 
     // Use raw physics velocity (per-step units matching BALL_CONFIG.maxSpeed),
     // not Matter.Body.getVelocity which doubles values at 120Hz!

@@ -2258,6 +2258,7 @@ export class Table5Engine {
       const speed = Math.hypot(ballBody.velocity.x, ballBody.velocity.y);
       if (speed < 2.2) return;
       this.spinnerCooldownByBallId.set(ballBody.id, 100);
+      this.state.reportSpinnerPass(this.spinnerPos.x, this.spinnerPos.y, this.elapsedMs);
       this.skillShotActive = false;
       const spinDir = ballBody.velocity.y < 0 ? 1 : -1;
       const targetMag = Math.min(72, Math.max(Math.abs(this.spinnerAngVel), speed * 3.8 + 20));

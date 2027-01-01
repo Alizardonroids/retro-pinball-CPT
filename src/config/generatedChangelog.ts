@@ -5,6 +5,16 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.9.3",
+    "date": "2027-01-01",
+    "headline": "Spinner Task Decoupling (No Kickback Drain Required): Decoupled…",
+    "badge": "MODES",
+    "highlights": [
+      "Spinner Task Decoupling (No Kickback Drain Required): Decoupled Travel Prep (prep_travel) and Exec MITRE List (exec_mitre_list) spinner_orbit progress from the 0–100% kickback charge bar in GameState.addSpinnerCharge(). Spinning the spinner twice now always completes both tasks even when kickbacks are already armed at 100% (including Easy Mode and WireGuard Keys) without needing to trigger an outlane kickback, and side kickers/slingshots/frenzy no longer accidentally advance spinner tasks.",
+      "Direct Spinner Pass Detection Across Tables 1, 2, 3, and 5: Added 600ms-debounced GameState.reportSpinnerPass() and wired it directly into all 4 active table spinner handlers (Table1Engine, Table2Engine, Table3Engine, Table5Engine), also fixing Tables 3 and 5 where spinning the Disk/Bus Spinner previously never emitted spinner_orbit events."
+    ]
+  },
+  {
     "version": "1.9.2",
     "date": "2027-01-01",
     "headline": "New Game Table Economy Reset: Selecting NEW GAME on Mission Select…",

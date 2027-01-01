@@ -349,10 +349,11 @@ describe('CPT Retro Pinball systems', () => {
     }
   });
 
-  it('syncs v1.9.2 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
-    expect(APP_VERSION).toBe('1.9.2');
-    expect(RELEASE_NOTES[0]?.version).toBe('1.9.2');
+  it('syncs v1.9.3 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
+    expect(APP_VERSION).toBe('1.9.3');
+    expect(RELEASE_NOTES[0]?.version).toBe('1.9.3');
     expect(RELEASE_NOTES.map((r) => r.version)).toEqual([
+      '1.9.3',
       '1.9.2',
       '1.9.1',
       '1.9.0',
@@ -951,5 +952,64 @@ describe('CPT Retro Pinball systems', () => {
       expect(step).toBeDefined();
       expect(step?.shortLabel).toBe('RECOMMENDATIONS');
     }
+  });
+
+  it('completes prep_travel and exec_mitre_list via debounced spinner passes even when kickbacks are armed at 100%', () => {
+    const state = new GameState();
+    state.setActiveTable('table1');
+    state.resetGame();
+    state.phase = 'PLAYING';
+
+    // Advance from prep_kit (0) to prep_travel (1)
+    state.reportMissionEvent('drop_targets', 180, 300);
+    state.reportMissionEvent('drop_targets', 180, 300);
+    expect(state.mission.getCurrentObjective()?.id).toBe('prep_travel');
+
+    // Simulate pre-armed kickbacks at 100% (e.g., Easy Mode or after first-pass surge)
+    state.spinnerCharge = 100;
+    state.addSpinnerCharge(50);
+    expect(state.mission.getCurrentObjective()?.id).toBe('prep_travel');
+    expect(state.mission.getState().objectiveProgress).toBe(0);
+
+    // First spinner pass advances 1/2
+    expect(state.reportSpinnerPass(48, 280, 1000)).toBe(true);
+    expect(state.mission.getCurrentObjective()?.id).toBe('prep_travel');
+    expect(state.mission.getState().objectiveProgress).toBe(1);
+    expect(state.spinnerCharge).toBe(100);
+
+    // Duplicate pass within < 600ms is debounced
+    expect(state.reportSpinnerPass(48, 280, 1350)).toBe(false);
+    expect(state.mission.getCurrentObjective()?.id).toBe('prep_travel');
+    expect(state.mission.getState().objectiveProgress).toBe(1);
+
+    // Second distinct pass >= 600ms completes prep_travel without hitting kickbacks
+    expect(state.reportSpinnerPass(48, 280, 1650)).toBe(true);
+    expect(state.mission.getCurrentObjective()?.id).toBe('prep_intro_call');
+    expect(state.spinnerCharge).toBe(100);
+
+    // Resetting the game clears the spinner debounce clock so clockMs = 100 counts immediately
+    state.setActiveTable('table3');
+    state.resetGame();
+    state.phase = 'PLAYING';
+    state.reportMissionEvent('drop_targets', 180, 300);
+    state.reportMissionEvent('drop_targets', 180, 300);
+    expect(state.mission.getCurrentObjective()?.id).toBe('prep_travel');
+    expect(state.reportSpinnerPass(48, 280, 100)).toBe(true);
+    expect(state.mission.getState().objectiveProgress).toBe(1);
+
+    // Advance table3 to exec_mitre_list (step index 9) and verify 2 passes complete it at 100% charge
+    while (state.mission.getCurrentObjective()?.id !== 'exec_mitre_list') {
+      const cur = state.mission.getCurrentObjective();
+      expect(cur).not.toBeNull();
+      state.reportMissionEvent(cur!.primaryTarget, 180, 300);
+    }
+    state.spinnerCharge = 100;
+    state.addSpinnerCharge(50);
+    expect(state.mission.getState().objectiveProgress).toBe(0);
+    expect(state.reportSpinnerPass(48, 280, 2000)).toBe(true);
+    expect(state.mission.getState().objectiveProgress).toBe(1);
+    expect(state.reportSpinnerPass(48, 280, 2650)).toBe(true);
+    expect(state.mission.getCurrentObjective()?.id).toBe('exec_task_complete');
+    expect(state.spinnerCharge).toBe(100);
   });
 });
