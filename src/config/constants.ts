@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '1.9.0';
 
 export const CANVAS_WIDTH = 360;
 export const CANVAS_HEIGHT = 640;
@@ -167,6 +167,7 @@ export const GAME_RULES = {
   CPT_TOOLSET_STORAGE_KEY: 'cpt-pinball:toolset:v1',
   CPT_MITRE_ACHIEVEMENTS_STORAGE_KEY: 'cpt-pinball:mitre-achievements:v1',
   CPT_THREAT_INTEL_STORAGE_KEY: 'cpt-pinball:threat-intel:v1',
+  CPT_KNOWLEDGE_STORAGE_KEY: 'retro-pinball-cpt:knowledge:v1',
 } as const;
 
 export const CREDIT_REWARDS = {

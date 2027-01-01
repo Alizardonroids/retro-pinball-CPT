@@ -843,6 +843,34 @@ export class BossArenaEngine {
     this.bonusDamage = Math.max(0, Math.floor(bonus));
   }
 
+  applyIntelBreachBuff(): void {
+    this.boss.guardActive = false;
+    this.boss.exposedMs = Math.max(this.boss.exposedMs, 6000);
+    this.timeRemainingMs += 8000;
+    this.floatingPops.push({
+      x: this.boss.x,
+      y: this.boss.y - 40,
+      text: 'BREACH EXPOSED! +8S',
+      color: '#6CE69A',
+      lifeMs: 1400,
+      maxLifeMs: 1400,
+    });
+  }
+
+  applyIntelBreachPenalty(): void {
+    this.hp += 2;
+    this.maxHp += 2;
+    this.timeRemainingMs = Math.max(25_000, this.timeRemainingMs - 5000);
+    this.floatingPops.push({
+      x: this.boss.x,
+      y: this.boss.y - 40,
+      text: 'FIREWALL +2 HP · -5S',
+      color: '#FF8A75',
+      lifeMs: 1400,
+      maxLifeMs: 1400,
+    });
+  }
+
   step(
     fixedDtMs: number,
     shotScale = 1.0,

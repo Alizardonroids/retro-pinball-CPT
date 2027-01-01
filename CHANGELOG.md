@@ -2,6 +2,14 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [1.9.0] - 2027-01-01
+
+### Added
+- <!-- badge: NEW --> **Cybersecurity Knowledge Base (80 Questions):** Added curated, offline TypeScript question bank (`knowledgeCatalog.ts`) spanning **Threat Hunting** (`16`), **Pentesting** (`16`), **Incident Response** (`16`), **OT / ICS** (`16`), and **Core CPT & APTs** (`16`), evenly balanced across **MITRE TTP**, **APT / Malware**, **Tool & CLI**, and **Triage Log** pillars and **Analyst / Senior / Lead** difficulty tiers with monospace CLI/log/SCADA snippets and 1-line Intel Briefs.
+- <!-- badge: NEW --> **In-Run Tactical Intel Checks (15s):** Added `IntelCheckModal` with shuffled choices, `[1]`–`[4]` keyboard shortcuts, final-5s audio ticks, non-skippable timed check protection, and mandatory **1-line Intel Brief** reveal across three natural pause beats: **Mission Phase Transitions** (`PREP -> EXEC` and `EXEC -> POST_MISSION`), optional **Armory Intel Bounty** (1/visit, `+120 CR` / floor-safe `-40 CR`), and **Boss Pre-Breach Check** (centralized edge trigger across all 4 active tables granting `+2` Boss DMG, 6s exposed window, `+8s` timer, and `+100 CR` on pass or `+2` HP / `-5s` on miss).
+- <!-- badge: MODES --> **Standalone Intel Drill & Spaced-Repetition Mastery:** Added `IntelDrillModal` accessible from the Title Screen, Pause Menu, and Mission Log (`INTEL` 5th tab) with Operator Cert Ranks (`TRAINEE` to `CPT MASTER`), domain/difficulty filters, **5-Q Timed Drill** (`+150 CR` 1×/day Daily Drill Bonus + streak tracker), **Untimed Study**, **Drill Missed** review, **In-Run Checks ON/OFF** toggle, and non-farmable **First-Time Mastery CR** (`+35 / +50 / +75 CR`).
+- <!-- badge: AUDIO --> **Intel Check Audio Cues & Tests:** Added `playIntelCheckOpen`, `playIntelAnswerCorrect`, and `playIntelAnswerWrong` synth cues plus `KnowledgeCatalog`, `KnowledgeStore`, and `IntelCheckIntegration` unit test suites.
+
 ## [1.8.0] - 2027-01-01
 
 ### Changed

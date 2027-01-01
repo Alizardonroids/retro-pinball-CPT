@@ -26,6 +26,7 @@ export class TitleScreenModal {
   private readonly onBackToTitle?: () => void;
   private readonly onOpenChangelog?: () => void;
   private readonly onOpenToolset?: (tableId: TableSlotId) => void;
+  private readonly onOpenIntelDrill?: (tableId: TableSlotId) => void;
 
   private isOpen = false;
   private selectedIndex = 0;
@@ -58,6 +59,7 @@ export class TitleScreenModal {
     onBackToTitle?: () => void,
     onOpenChangelog?: () => void,
     onOpenToolset?: (tableId: TableSlotId) => void,
+    onOpenIntelDrill?: (tableId: TableSlotId) => void,
   ) {
     this.root = root;
     this.state = state;
@@ -71,6 +73,7 @@ export class TitleScreenModal {
     this.onBackToTitle = onBackToTitle;
     this.onOpenChangelog = onOpenChangelog;
     this.onOpenToolset = onOpenToolset;
+    this.onOpenIntelDrill = onOpenIntelDrill;
 
     this.root.addEventListener('pointerdown', this.onRootPointerDown);
     this.root.addEventListener('pointerup', this.onRootPointerUp);
@@ -114,7 +117,7 @@ export class TitleScreenModal {
     // Let overlay modals opened from the Title Screen (Compendium / Sound Mixer / Tutorial / Changelog / Splash) handle their own keys
     if (
       document.querySelector(
-        '#splash-root:not(.hidden), #tutorial-root:not(.hidden), #changelog-root:not(.hidden), #pause-root:not(.hidden), #compendium-root:not(.hidden), #achievements-root:not(.hidden)',
+        '#splash-root:not(.hidden), #tutorial-root:not(.hidden), #changelog-root:not(.hidden), #pause-root:not(.hidden), #compendium-root:not(.hidden), #achievements-root:not(.hidden), #intel-drill-root:not(.hidden), #intel-check-root:not(.hidden)',
       )
     ) {
       return;
@@ -558,6 +561,20 @@ export class TitleScreenModal {
         this.onOpenAchievements?.(spec.id);
       });
       subRow.appendChild(achBtn);
+    }
+
+    if (this.onOpenIntelDrill) {
+      const kSum = this.state.knowledgeStore.getSummary();
+      const intelBtn = document.createElement('button');
+      intelBtn.type = 'button';
+      intelBtn.className = 'title-sec-btn title-grid-span-full title-intel-btn';
+      intelBtn.textContent = `🎓 INTEL DRILL (${kSum.certRank} · ${kSum.percent}%)`;
+      intelBtn.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.playMenuTick?.();
+        this.onOpenIntelDrill?.(spec.id);
+      });
+      subRow.appendChild(intelBtn);
     }
 
     actions.appendChild(playBtn);

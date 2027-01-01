@@ -32,9 +32,14 @@ export class PauseModal {
   private readonly onOpenAchievements?: () => void;
   private readonly onOpenTutorial?: () => void;
   private onOpenToolset?: () => void;
+  private onOpenIntelDrill?: () => void;
 
   setOnOpenToolset(cb: () => void): void {
     this.onOpenToolset = cb;
+  }
+
+  setOnOpenIntelDrill(cb: () => void): void {
+    this.onOpenIntelDrill = cb;
   }
 
   private isOpen = false;
@@ -455,6 +460,44 @@ export class PauseModal {
     diffRow.appendChild(diffLbl);
     diffRow.appendChild(diffBtn);
     settingsWrap.appendChild(diffRow);
+
+    // In-Run Tactical Intel Checks toggle row
+    const intelRow = document.createElement('div');
+    intelRow.className = 'pause-setting-row';
+    const intelLbl = document.createElement('span');
+    intelLbl.className = 'pause-setting-label';
+    intelLbl.textContent = 'INTEL CHECKS';
+    const intelBtn = document.createElement('button');
+    intelBtn.type = 'button';
+    const intelOn = this.state.knowledgeStore.isInRunChecksEnabled();
+    intelBtn.className = `pause-toggle-btn${intelOn ? ' active' : ''}`;
+    intelBtn.textContent = intelOn ? 'ON' : 'OFF';
+    intelBtn.addEventListener('click', () => {
+      haptics.triggerGesture('light');
+      this.state.knowledgeStore.setInRunChecksEnabled(!intelOn);
+      this.render();
+    });
+    intelRow.append(intelLbl, intelBtn);
+    settingsWrap.appendChild(intelRow);
+
+    if (this.onOpenIntelDrill) {
+      const drillRow = document.createElement('div');
+      drillRow.className = 'pause-setting-row';
+      const drillLbl = document.createElement('span');
+      drillLbl.className = 'pause-setting-label';
+      drillLbl.textContent = 'INTEL DRILL';
+      const drillBtn = document.createElement('button');
+      drillBtn.type = 'button';
+      drillBtn.className = 'pause-toggle-btn active';
+      drillBtn.textContent = 'PRACTICE ▸';
+      drillBtn.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.playMenuTick?.();
+        this.onOpenIntelDrill?.();
+      });
+      drillRow.append(drillLbl, drillBtn);
+      settingsWrap.appendChild(drillRow);
+    }
 
     // Consolidated Sound & Music submenu trigger row (all mute + volume + jukebox controls live here)
     const soundRow = document.createElement('div');

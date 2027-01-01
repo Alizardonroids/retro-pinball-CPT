@@ -30,7 +30,9 @@ import {
   type DailyGoalKind,
 } from './DailyChallenge';
 import { CONSUMABLE_CATALOG, ItemShopStore } from './ItemShopStore';
+import { KnowledgeStore } from './KnowledgeStore';
 import { MissionLogStore } from './MissionLogStore';
+import type { KnowledgeQuestionSpec } from '../config/knowledgeCatalog';
 import { Table3CompendiumStore } from './Table3CompendiumData';
 import { ToolsetRackStore } from './ToolsetRackStore';
 import { getUnupgradedCandidates } from './UpgradeSystem';
@@ -136,6 +138,7 @@ export class GameState {
   readonly toolsetStore: ToolsetRackStore;
   readonly missionLog: MissionLogStore;
   readonly mission: CptMissionController;
+  readonly knowledgeStore = new KnowledgeStore();
   readonly table1Compendium: CompendiumStore;
   readonly table2Compendium: Table2CompendiumStore;
   readonly table3Compendium: Table3CompendiumStore;
@@ -152,6 +155,7 @@ export class GameState {
   private onRoeLockout: (() => void) | null = null;
   private onRoeWaiverUsed: (() => void) | null = null;
   private onCrewSyncEscalated: ((stageIndex: number) => void) | null = null;
+  private onPhaseIntelCheck: ((phase: 'EXEC' | 'POST_MISSION') => void) | null = null;
 
   skillShotRemainingMs = 0;
   ballSaverRemainingMs: number = GAME_RULES.BALL_SAVER_DURATION_MS;
@@ -214,6 +218,111 @@ export class GameState {
 
   setOnCrewSyncEscalated(cb: ((stageIndex: number) => void) | null): void {
     this.onCrewSyncEscalated = cb;
+  }
+
+  setOnPhaseIntelCheck(cb: ((phase: 'EXEC' | 'POST_MISSION') => void) | null): void {
+    this.onPhaseIntelCheck = cb;
+  }
+
+  applyPhaseIntelOutcome(
+    phase: 'EXEC' | 'POST_MISSION',
+    question: KnowledgeQuestionSpec,
+    isCorrect: boolean,
+  ): { masteryCredits: number; firstTimeMastered: boolean; effectText: string } {
+    const rec = this.knowledgeStore.recordAnswer(question.id, isCorrect);
+    if (rec.masteryCredits > 0) {
+      this.toolsetStore.addCredits(rec.masteryCredits, true, this.activeTableId);
+    }
+
+    let effectText: string;
+    if (isCorrect) {
+      this.toolsetStore.addCredits(120, true, this.activeTableId);
+      this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 12_000);
+      const stepRes = this.mission.advanceActiveObjectiveByConsumable(1, 'INTEL');
+      this.handleMissionStepResult(stepRes, 180, 320, 'INTEL');
+      this.mission.addPositiveOutcome(
+        `Cleared ${phase === 'EXEC' ? 'EXEC' : 'POST-MISSION'} Intel Check (${question.id.toUpperCase()})`,
+      );
+      effectText = '+120 CR · 12S BALL SAVER · +1 TASK PIP';
+    } else {
+      if (this.isRoeEnforced()) {
+        this.tiltMeter = Math.min(2, this.tiltMeter + 1);
+        effectText = '+1 ROE HEAT (NON-FATAL)';
+      } else if (this.ballSaverRemainingMs > 0) {
+        this.ballSaverRemainingMs = Math.max(0, this.ballSaverRemainingMs - 5_000);
+        effectText = '-5S BALL SAVER';
+      } else {
+        this.score = Math.max(0, this.score - 300);
+        effectText = '-300 SCORE PENALTY';
+      }
+      this.mission.addImprovement(
+        `Review ${question.tags?.[0] ?? question.pillar.toUpperCase()}: ${question.intelBrief}`,
+      );
+    }
+
+    return {
+      masteryCredits: rec.masteryCredits,
+      firstTimeMastered: rec.firstTimeMastered,
+      effectText,
+    };
+  }
+
+  applyBossBreachOutcome(
+    question: KnowledgeQuestionSpec,
+    isCorrect: boolean,
+  ): { masteryCredits: number; firstTimeMastered: boolean; effectText: string } {
+    const rec = this.knowledgeStore.recordAnswer(question.id, isCorrect);
+    if (rec.masteryCredits > 0) {
+      this.toolsetStore.addCredits(rec.masteryCredits, true, this.activeTableId);
+    }
+
+    let effectText: string;
+    if (isCorrect) {
+      this.tempBossBonusDamage = Math.min(6, this.tempBossBonusDamage + 2);
+      this.toolsetStore.addCredits(100, true, this.activeTableId);
+      this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 12_000);
+      this.mission.addPositiveOutcome(
+        `Boss Pre-Breach Intel verified (${question.id.toUpperCase()})`,
+      );
+      effectText = '+2 BOSS DMG · EXPOSED 6S · +8S · +100 CR';
+    } else {
+      this.mission.addImprovement(
+        `Boss Pre-Breach miss — review ${question.tags?.[0] ?? question.pillar.toUpperCase()}`,
+      );
+      effectText = 'BOSS +2 HP · -5S ARENA TIMER';
+    }
+
+    return {
+      masteryCredits: rec.masteryCredits,
+      firstTimeMastered: rec.firstTimeMastered,
+      effectText,
+    };
+  }
+
+  applyArmoryBountyOutcome(
+    question: KnowledgeQuestionSpec,
+    isCorrect: boolean,
+    tableId: TableSlotId = this.activeTableId,
+  ): { masteryCredits: number; firstTimeMastered: boolean; effectText: string } {
+    const rec = this.knowledgeStore.recordAnswer(question.id, isCorrect);
+    if (rec.masteryCredits > 0) {
+      this.toolsetStore.addCredits(rec.masteryCredits, true, tableId);
+    }
+
+    let effectText: string;
+    if (isCorrect) {
+      this.toolsetStore.addCredits(120, true, tableId);
+      effectText = '+120 CR ARMORY BOUNTY EARNED!';
+    } else {
+      const deducted = this.toolsetStore.deductCreditsFloor(40, tableId);
+      effectText = deducted > 0 ? `-${deducted} CR INTEL BOUNTY FEE` : '0 CR FEE (FLOORED)';
+    }
+
+    return {
+      masteryCredits: rec.masteryCredits,
+      firstTimeMastered: rec.firstTimeMastered,
+      effectText,
+    };
   }
 
   isRoeEnforced(): boolean {
@@ -298,6 +407,14 @@ export class GameState {
       res.phaseChangedTo ?? res.completedStep.phase,
       Boolean(res.phaseChangedTo),
     );
+
+    if (
+      !res.missionFinished &&
+      (res.phaseChangedTo === 'EXEC' || res.phaseChangedTo === 'POST_MISSION') &&
+      this.knowledgeStore.isInRunChecksEnabled()
+    ) {
+      this.onPhaseIntelCheck?.(res.phaseChangedTo);
+    }
 
     if (res.missionFinished) {
       this.completeMissionNow();

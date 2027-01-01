@@ -349,10 +349,11 @@ describe('CPT Retro Pinball systems', () => {
     }
   });
 
-  it('syncs v1.8.0 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
-    expect(APP_VERSION).toBe('1.8.0');
-    expect(RELEASE_NOTES[0]?.version).toBe('1.8.0');
+  it('syncs v1.9.0 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
+    expect(APP_VERSION).toBe('1.9.0');
+    expect(RELEASE_NOTES[0]?.version).toBe('1.9.0');
     expect(RELEASE_NOTES.map((r) => r.version)).toEqual([
+      '1.9.0',
       '1.8.0',
       '1.7.3',
       '1.7.2',

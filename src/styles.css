@@ -4997,3 +4997,482 @@ html[data-theme='table5'] .pause-challenge-row.done {
   font-size: 10px;
   color: #A8B9CC;
 }
+
+/* Mission Log 5-tab strip */
+.mlog-tabs-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+.mlog-tabs-5 .ach-tab {
+  font-size: 6.7px;
+  padding: 5px 1px;
+  letter-spacing: 0.01em;
+}
+.mlog-drill-launch-btn {
+  margin: 6px 0 4px;
+}
+
+/* Title & Armory Intel buttons */
+.title-intel-btn {
+  border-color: rgba(62, 196, 212, 0.72) !important;
+  color: #8AF0FF !important;
+}
+.armory-bounty-btn {
+  appearance: none;
+  width: calc(100% - 16px);
+  margin: 4px 8px 2px;
+  padding: 6px 8px;
+  background: linear-gradient(180deg, #1E3A54 0%, #122436 100%);
+  border: 1px solid #3EC4D4;
+  border-radius: 5px;
+  color: #E8FBFF;
+  font-family: inherit;
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  text-align: center;
+}
+.armory-bounty-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #275073 0%, #18324B 100%);
+}
+.armory-bounty-btn.claimed,
+.armory-bounty-btn:disabled {
+  background: #14222D;
+  border-color: rgba(140, 230, 168, 0.45);
+  color: #8CE6A8;
+  cursor: default;
+  opacity: 0.9;
+}
+
+/* Tactical Intel Check & Intel Drill Modals (360x640 portrait-first) */
+#intel-check-root,
+#intel-drill-root {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+}
+.intel-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  background: rgba(5, 10, 18, 0.88);
+  backdrop-filter: blur(2px);
+}
+.intel-card {
+  width: 100%;
+  max-width: 344px;
+  max-height: 92vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  background: #0D1624;
+  border: 2px solid #3EC4D4;
+  border-radius: 8px;
+  box-shadow: 0 0 24px rgba(62, 196, 212, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: #F4F1E8;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(62, 196, 212, 0.5) rgba(10, 18, 30, 0.4);
+}
+.intel-card.kind-boss {
+  border-color: #FF6B5B;
+  box-shadow: 0 0 24px rgba(255, 107, 91, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.intel-card.kind-post {
+  border-color: #F2C94C;
+  box-shadow: 0 0 24px rgba(242, 201, 76, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.intel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.intel-drill-title {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #7EE0F0;
+}
+.intel-kind-badge {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #173E52;
+  color: #A8ECFA;
+  border: 1px solid #3EC4D4;
+}
+.intel-kind-badge.kind-post {
+  background: #47360A;
+  color: #FFF0B3;
+  border-color: #F2C94C;
+}
+.intel-kind-badge.kind-boss {
+  background: #4F1A18;
+  color: #FFD0C9;
+  border-color: #FF6B5B;
+}
+.intel-kind-badge.kind-bounty {
+  background: #163B2A;
+  color: #C8FFE0;
+  border-color: #6CE69A;
+}
+.intel-timer-text {
+  font-size: 10px;
+  font-weight: 900;
+  color: #7EE0F0;
+  font-variant-numeric: tabular-nums;
+}
+.intel-timer-text.urgent {
+  color: #FF8A75;
+}
+.intel-timer-track {
+  width: 100%;
+  height: 5px;
+  background: #182334;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.intel-timer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3EC4D4, #6CE69A);
+  transition: width 0.09s linear;
+}
+.intel-timer-fill.urgent {
+  background: linear-gradient(90deg, #FF4D4D, #FFAE42);
+}
+.intel-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.intel-meta-chip {
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #1A2638;
+  color: #B9CBE0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.intel-meta-chip.tier-analyst { color: #8CE6A8; border-color: rgba(108, 230, 154, 0.45); }
+.intel-meta-chip.tier-senior { color: #FFE066; border-color: rgba(255, 224, 102, 0.45); }
+.intel-meta-chip.tier-lead { color: #E2A8FF; border-color: rgba(226, 168, 255, 0.5); }
+.intel-stakes-bar {
+  font-size: 7.4px;
+  font-weight: 800;
+  color: #DCEAF5;
+  background: #142234;
+  border: 1px dashed rgba(62, 196, 212, 0.45);
+  border-radius: 4px;
+  padding: 4px 6px;
+  text-align: center;
+  line-height: 1.25;
+}
+.intel-prompt {
+  font-size: 10.2px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #FFFFFF;
+}
+.intel-snippet {
+  margin: 0;
+  padding: 6px 7px;
+  background: #070C14;
+  border: 1px solid rgba(126, 224, 240, 0.35);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 8.5px;
+  line-height: 1.35;
+  color: #8CF5B2;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.intel-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.intel-choice-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px;
+  background: #162235;
+  border: 1px solid rgba(185, 203, 224, 0.28);
+  border-radius: 5px;
+  color: #F4F1E8;
+  font-family: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.intel-choice-btn:hover:not(:disabled) {
+  background: #1F324D;
+  border-color: #7EE0F0;
+}
+.intel-choice-btn.correct {
+  background: #143D28;
+  border-color: #6CE69A;
+  color: #E6FFF0;
+}
+.intel-choice-btn.wrong {
+  background: #471A1A;
+  border-color: #FF6B5B;
+  color: #FFDCD8;
+}
+.intel-choice-btn.dimmed {
+  opacity: 0.55;
+}
+.intel-keycap {
+  flex: 0 0 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: #0D1624;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 8px;
+  font-weight: 900;
+  color: #7EE0F0;
+}
+.intel-choice-text {
+  min-width: 0;
+  flex: 1;
+}
+.intel-brief-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #122030;
+  border: 1px solid rgba(126, 224, 240, 0.45);
+}
+.intel-brief-box.pass {
+  background: #102A1E;
+  border-color: #6CE69A;
+}
+.intel-brief-box.miss {
+  background: #2C1717;
+  border-color: #FF6B5B;
+}
+.intel-outcome-head {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #FFFFFF;
+}
+.intel-rewards-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.intel-effect-pill {
+  font-size: 7.4px;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #1E3247;
+  color: #DCEAF5;
+}
+.intel-effect-pill.pass {
+  background: #184D33;
+  color: #B8FFD2;
+}
+.intel-effect-pill.miss {
+  background: #542020;
+  color: #FFD0C9;
+}
+.intel-mastery-pill {
+  font-size: 7.4px;
+  font-weight: 900;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #4F3A08;
+  border: 1px solid #FFE066;
+  color: #FFF4B8;
+}
+.intel-brief-text {
+  font-size: 8.6px;
+  line-height: 1.32;
+  color: #DCE6F2;
+}
+.intel-continue-btn {
+  appearance: none;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 5px;
+  border: 1px solid #FFFFFF;
+  background: linear-gradient(180deg, #3EC4D4 0%, #1F7A94 100%);
+  color: #06131E;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+}
+.intel-continue-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* Intel Drill Lobby & Debrief */
+.drill-summary-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  background: #131E30;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+}
+.drill-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.drill-rank-badge {
+  font-size: 8px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #1C2E45;
+  color: #A8ECFA;
+  border: 1px solid #3EC4D4;
+}
+.drill-rank-badge.rank-cpt-master {
+  background: #4F3A08;
+  color: #FFF4B8;
+  border-color: #FFE066;
+}
+.drill-rank-badge.rank-lead {
+  background: #3B1F5C;
+  color: #EBD0FF;
+  border-color: #C77DFF;
+}
+.drill-mastery-stat {
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #F4F1E8;
+}
+.drill-sub-stats {
+  font-size: 7.5px;
+  color: #9EB4CA;
+}
+.drill-daily-bar {
+  font-size: 8px;
+  font-weight: 900;
+  text-align: center;
+  padding: 5px 6px;
+  border-radius: 4px;
+  background: #3D2E0A;
+  border: 1px solid #FFE066;
+  color: #FFF4B8;
+}
+.drill-daily-bar.done {
+  background: #122E21;
+  border-color: rgba(108, 230, 154, 0.5);
+  color: #8CE6A8;
+}
+.drill-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  background: #131E30;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+}
+.drill-toggle-label {
+  font-size: 8.2px;
+  font-weight: 800;
+  color: #DCE6F2;
+}
+.drill-filter-lbl {
+  font-size: 7.2px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #9BB0C9;
+  margin-top: 2px;
+}
+.drill-chip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+.drill-chip-grid.tier-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.drill-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 2px;
+}
+.drill-primary-btn {
+  padding: 9px 10px;
+}
+.drill-sec-btn {
+  width: 100%;
+  padding: 7px 8px;
+}
+.drill-missed-btn {
+  width: 100%;
+  padding: 7px 8px;
+  border-color: rgba(255, 138, 117, 0.7) !important;
+  color: #FFC6BC !important;
+}
+.drill-payout-note {
+  font-size: 7px;
+  text-align: center;
+  color: #8CA1B8;
+}
+.drill-q-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.drill-debrief-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+.drill-stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 6px;
+  background: #131E30;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+}
+.drill-stat-box.accent {
+  background: #2C220A;
+  border-color: #FFE066;
+}
+.drill-stat-lbl {
+  font-size: 7px;
+  font-weight: 800;
+  color: #9BB0C9;
+}
+.drill-stat-val {
+  font-size: 11px;
+  font-weight: 900;
+  color: #FFFFFF;
+}

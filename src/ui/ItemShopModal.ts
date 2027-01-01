@@ -36,9 +36,19 @@ export class ItemShopModal {
   private selectedIndex = 0;
   private feedback: { headline: string; detail: string; tone?: 'ok' | 'warn' } | null = null;
   private onUpgradeCoreSelected: (() => void) | null = null;
+  private onIntelBounty: (() => void) | null = null;
+  private bountyUsedThisVisit = false;
 
   setOnUpgradeCoreSelected(cb: () => void): void {
     this.onUpgradeCoreSelected = cb;
+  }
+
+  setOnIntelBounty(cb: (() => void) | null): void {
+    this.onIntelBounty = cb;
+  }
+
+  markIntelBountyUsed(): void {
+    this.bountyUsedThisVisit = true;
   }
 
   private readonly onRootPointerDown = (e: Event): void => {
@@ -118,6 +128,7 @@ export class ItemShopModal {
     this.standaloneOnClose = null;
     this.allowPurchase = true;
     this.activeTab = 'equippables';
+    this.bountyUsedThisVisit = false;
     if (!this.isOpen) {
       window.addEventListener('keydown', this.onKeyDown);
     }
@@ -470,6 +481,24 @@ export class ItemShopModal {
     }
     slotBar.append(slotLbl, slotChips);
     card.appendChild(slotBar);
+
+    // Optional Armory Intel Bounty (on-table Armory ONLY, 1 per visit)
+    if (this.allowPurchase && this.onIntelBounty) {
+      const bountyBtn = document.createElement('button');
+      bountyBtn.type = 'button';
+      bountyBtn.className = `armory-bounty-btn${this.bountyUsedThisVisit ? ' claimed' : ''}`;
+      bountyBtn.disabled = this.bountyUsedThisVisit;
+      bountyBtn.textContent = this.bountyUsedThisVisit
+        ? '✓ INTEL BOUNTY CLAIMED THIS VISIT'
+        : '⚡ INTEL BOUNTY · PASS +120 CR / MISS -40 CR (15S)';
+      bountyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.bountyUsedThisVisit) return;
+        haptics.triggerGesture('light');
+        this.onIntelBounty?.();
+      });
+      card.appendChild(bountyBtn);
+    }
 
     // Feedback strip
     if (this.feedback) {

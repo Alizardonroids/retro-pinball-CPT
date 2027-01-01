@@ -9,6 +9,7 @@ import {
   PLAYFIELD_VIEW_HEIGHT,
 } from './config/constants';
 import { syncDocumentTheme, type ThemeId } from './config/palette';
+import type { KnowledgeDomain } from './config/knowledgeCatalog';
 import type { TableSlotId } from './config/tables';
 import { Camera } from './game/Camera';
 import { UpgradeModeController, getUpgradableCandidates, getUnupgradedCandidates } from './game/UpgradeSystem';
@@ -38,6 +39,8 @@ import { Table3Renderer } from './render/tables/Table3Renderer';
 import { AchievementsModal } from './ui/AchievementsModal';
 import { AchievementToast } from './ui/AchievementToast';
 import { ChangelogModal } from './ui/ChangelogModal';
+import { IntelCheckModal } from './ui/IntelCheckModal';
+import { IntelDrillModal } from './ui/IntelDrillModal';
 import { UpgradePickerModal } from './ui/UpgradePickerModal';
 import { GameOverModal } from './ui/GameOverModal';
 import { PauseModal } from './ui/PauseModal';
@@ -162,6 +165,10 @@ function bootstrap(): void {
   }
 
   let activeTable: TableSlotId = 'table1';
+  const askedInRunIds = new Set<string>();
+  let wasBossArenaActive = false;
+  const getActiveKnowledgeDomain = (): KnowledgeDomain =>
+    activeTable === 'table4' ? 'shared' : activeTable;
   const getActiveBundle = () => tableRegistry.get(activeTable);
   const engine = new Proxy(waterEngine, {
     get(_target, prop) {
@@ -179,6 +186,7 @@ function bootstrap(): void {
   const switchToTable = (tableId: TableSlotId): void => {
     const bundle = tableRegistry.get(tableId);
     activeTable = bundle.id;
+    askedInRunIds.clear();
     state.setActiveTable(bundle.id);
     state.theme = bundle.theme;
     settings.theme = bundle.theme;
@@ -186,6 +194,7 @@ function bootstrap(): void {
     audio.setTheme(bundle.theme);
     syncAudioJukeboxForTable(bundle.id);
     bundle.engine.syncHardwareMods();
+    wasBossArenaActive = bundle.engine.isBossArenaActive();
   };
   const hudRenderer = new HudRenderer();
   const input = new InputManager(canvas, engine, state, camera, audio, settings);
@@ -214,6 +223,22 @@ function bootstrap(): void {
   changelogRoot.setAttribute('aria-modal', 'true');
   changelogRoot.setAttribute('aria-label', "What's New Changelog");
   document.body.appendChild(changelogRoot);
+  const intelCheckRoot = document.createElement('div');
+  intelCheckRoot.id = 'intel-check-root';
+  intelCheckRoot.className = 'hidden';
+  intelCheckRoot.setAttribute('role', 'dialog');
+  intelCheckRoot.setAttribute('aria-modal', 'true');
+  intelCheckRoot.setAttribute('aria-label', 'Tactical Intel Check');
+  document.body.appendChild(intelCheckRoot);
+  const intelDrillRoot = document.createElement('div');
+  intelDrillRoot.id = 'intel-drill-root';
+  intelDrillRoot.className = 'hidden';
+  intelDrillRoot.setAttribute('role', 'dialog');
+  intelDrillRoot.setAttribute('aria-modal', 'true');
+  intelDrillRoot.setAttribute('aria-label', 'Intel Drill');
+  document.body.appendChild(intelDrillRoot);
+  const intelCheckModal = new IntelCheckModal(intelCheckRoot, audio);
+  const intelDrillModal = new IntelDrillModal(intelDrillRoot, state, audio);
   state.setOnAchievementUnlocked((spec) => {
     audio.playAchievementUnlock(spec.tier);
     achievementToast.enqueue(spec);
@@ -244,6 +269,40 @@ function bootstrap(): void {
   });
   state.setOnCrewSyncEscalated((stageIndex) => {
     audio.playCrewSyncEscalation(stageIndex);
+  });
+  state.setOnPhaseIntelCheck((phase) => {
+    if (
+      intelCheckModal.getIsOpen() ||
+      intelDrillModal.getIsOpen() ||
+      state.phase !== 'PLAYING'
+    ) {
+      return;
+    }
+    if (!state.pauseGame()) return;
+    engine.releaseAllFlippers();
+    audio.setCatchMusicPaused(true);
+    const question = state.knowledgeStore.selectQuestion({
+      domain: getActiveKnowledgeDomain(),
+      includeSharedFallback: true,
+      tier: state.knowledgeStore.getPreferredTier(),
+      adaptiveContext: phase === 'EXEC' ? 'phase_exec' : 'phase_post',
+      excludeIds: askedInRunIds,
+    });
+    askedInRunIds.add(question.id);
+    const stakesSummary = state.isRoeEnforced()
+      ? 'PASS: +120 CR · 12S SAVER · +1 PIP  |  MISS: +1 HEAT'
+      : 'PASS: +120 CR · 12S SAVER · +1 PIP  |  MISS: -5S SAVER';
+    intelCheckModal.open({
+      kind: phase === 'EXEC' ? 'phase_exec' : 'phase_post',
+      question,
+      stakesSummary,
+      onEvaluate: (isCorrect) => state.applyPhaseIntelOutcome(phase, question, isCorrect),
+      onContinue: () => {
+        engine.syncHardwareMods();
+        audio.setCatchMusicPaused(false);
+        state.resumeGame();
+      },
+    });
   });
   // Retroactively credit any pre-existing Compendium catches/variants & high scores silently on boot
   state.checkAchievements(true);
@@ -293,15 +352,19 @@ function bootstrap(): void {
     (tableId) => tableRegistry.get(tableId).engine.getSavedRunSummary(tableId),
     (tableId) => {
       switchToTable(tableId);
+      askedInRunIds.clear();
       audio.stopTitleMusic();
       engine.loadSavedRunState(tableId);
+      wasBossArenaActive = engine.isBossArenaActive();
       audio.setCatchMusicPaused(false);
       audio.startAmbientMusic();
     },
     (tableId) => {
       switchToTable(tableId);
+      askedInRunIds.clear();
       audio.stopTitleMusic();
       engine.restartGame();
+      wasBossArenaActive = engine.isBossArenaActive();
       audio.setCatchMusicPaused(false);
       audio.startAmbientMusic();
     },
@@ -320,13 +383,20 @@ function bootstrap(): void {
         titleScreen.refreshIfOpen();
       });
     },
+    (tableId) => {
+      intelDrillModal.open(tableId, () => {
+        titleScreen.refreshIfOpen();
+      });
+    },
   );
   const gameOverModal = new GameOverModal(
     gameOverRoot,
     state,
     audio,
     () => {
+      askedInRunIds.clear();
       engine.restartGame();
+      wasBossArenaActive = engine.isBossArenaActive();
       audio.setCatchMusicPaused(false);
       audio.startAmbientMusic();
     },
@@ -346,6 +416,17 @@ function bootstrap(): void {
   );
   pauseModal.setOnOpenToolset(() => {
     martModal.openStandalone(activeTable, () => {
+      pauseModal.refreshIfOpen();
+    });
+  });
+  pauseModal.setOnOpenIntelDrill(() => {
+    intelDrillModal.open(activeTable, () => {
+      pauseModal.refreshIfOpen();
+    });
+  });
+  compendiumModal.setOnOpenIntelDrill(() => {
+    intelDrillModal.open(activeTable, () => {
+      titleScreen.refreshIfOpen();
       pauseModal.refreshIfOpen();
     });
   });
@@ -385,6 +466,13 @@ function bootstrap(): void {
   splashTitle.open();
 
   input.setOnTogglePause(() => {
+    if (intelCheckModal.getIsOpen()) {
+      return;
+    }
+    if (intelDrillModal.getIsOpen()) {
+      intelDrillModal.close();
+      return;
+    }
     if (martModal.getIsOpen()) {
       martModal.closeAndEject();
       return;
@@ -421,6 +509,7 @@ function bootstrap(): void {
     titleScreen.close();
     tutorialModal.close();
     changelogModal.close();
+    intelDrillModal.forceClose();
     audio.stopTitleMusic();
     pauseModal.forceClose();
     compendiumModal.forceClose();
@@ -432,6 +521,7 @@ function bootstrap(): void {
     titleScreen.close();
     tutorialModal.close();
     changelogModal.close();
+    intelDrillModal.forceClose();
     audio.stopTitleMusic();
     martModal.forceClose();
     pauseModal.forceClose();
@@ -467,8 +557,42 @@ function bootstrap(): void {
       gameOverModal.getIsOpen() ||
       tutorialModal.getIsOpen() ||
       changelogModal.getIsOpen() ||
-      achievementsModal.getIsOpen(),
+      achievementsModal.getIsOpen() ||
+      intelCheckModal.getIsOpen() ||
+      intelDrillModal.getIsOpen(),
   );
+
+  martModal.setOnIntelBounty(() => {
+    if (intelCheckModal.getIsOpen()) return;
+    martModal.suspendForSubModal();
+    const question = state.knowledgeStore.selectQuestion({
+      domain: getActiveKnowledgeDomain(),
+      includeSharedFallback: true,
+      tier: state.knowledgeStore.getPreferredTier(),
+      adaptiveContext: 'armory_bounty',
+      excludeIds: askedInRunIds,
+    });
+    askedInRunIds.add(question.id);
+    intelCheckModal.open({
+      kind: 'armory_bounty',
+      question,
+      stakesSummary: 'PASS: +120 CR  |  MISS: -40 CR (FLOOR 0)',
+      onEvaluate: (isCorrect) => state.applyArmoryBountyOutcome(question, isCorrect, activeTable),
+      onContinue: (isCorrect, timedOut) => {
+        martModal.markIntelBountyUsed();
+        martModal.resumeFromSubModal({
+          headline: isCorrect
+            ? 'INTEL BOUNTY VERIFIED!'
+            : timedOut
+              ? 'BOUNTY TIMED OUT'
+              : 'INTEL BOUNTY MISSED',
+          detail: isCorrect
+            ? '+120 CR credited to Armory balance.'
+            : 'Intel review logged — keep sharpening your TTPs!',
+        });
+      },
+    });
+  });
 
   martModal.setOnUpgradeCoreSelected(() => {
     const candidates = getUnupgradedCandidates(state, activeTable);
@@ -512,6 +636,8 @@ function bootstrap(): void {
       martModal,
       pauseModal,
       compendiumModal,
+      intelCheckModal,
+      intelDrillModal,
       evoMode,
     };
   }
@@ -619,7 +745,51 @@ function bootstrap(): void {
         }
       }
       state.upgradeModeActive = evoMode.isActive();
+
+      // Boss Pre-Breach Check edge trigger (false -> true on any active table)
+      const bossNowActive = engine.isBossArenaActive();
+      if (
+        !wasBossArenaActive &&
+        bossNowActive &&
+        state.phase === 'PLAYING' &&
+        state.knowledgeStore.isInRunChecksEnabled() &&
+        !intelCheckModal.getIsOpen() &&
+        !intelDrillModal.getIsOpen() &&
+        !isTitleOverlayOpen()
+      ) {
+        if (state.pauseGame()) {
+          engine.releaseAllFlippers();
+          audio.setCatchMusicPaused(true);
+          const question = state.knowledgeStore.selectQuestion({
+            domain: getActiveKnowledgeDomain(),
+            includeSharedFallback: true,
+            tier: state.knowledgeStore.getPreferredTier(),
+            adaptiveContext: 'boss_breach',
+            preferredPillars: ['apt_malware', 'mitre_ttp'],
+            excludeIds: askedInRunIds,
+          });
+          askedInRunIds.add(question.id);
+          intelCheckModal.open({
+            kind: 'boss_breach',
+            question,
+            stakesSummary: 'PASS: +2 DMG · EXPOSED 6S · +8S  |  MISS: +2 HP · -5S',
+            onEvaluate: (isCorrect) => state.applyBossBreachOutcome(question, isCorrect),
+            onContinue: (isCorrect) => {
+              engine.syncHardwareMods();
+              if (isCorrect) {
+                engine.bossArena.applyIntelBreachBuff();
+              } else {
+                engine.bossArena.applyIntelBreachPenalty();
+              }
+              audio.setCatchMusicPaused(false);
+              state.resumeGame();
+            },
+          });
+        }
+      }
+      wasBossArenaActive = bossNowActive;
     } else {
+      wasBossArenaActive = engine.isBossArenaActive();
       accumulatorMs = 0;
       if (
         isTitleOverlayOpen() ||
@@ -680,7 +850,9 @@ function bootstrap(): void {
       gameOverModal.getIsOpen() ||
       tutorialModal.getIsOpen() ||
       changelogModal.getIsOpen() ||
-      achievementsModal.getIsOpen();
+      achievementsModal.getIsOpen() ||
+      intelCheckModal.getIsOpen() ||
+      intelDrillModal.getIsOpen();
     haptics.syncProxyOverlay(state.phase === 'PLAYING' && !anyModalOpen);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

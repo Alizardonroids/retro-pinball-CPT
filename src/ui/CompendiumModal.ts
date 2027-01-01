@@ -1,4 +1,10 @@
 import { getOtIcsSiteSpec, OT_ICS_SITES } from '../config/cptConfig';
+import {
+  KNOWLEDGE_DOMAIN_LABELS,
+  KNOWLEDGE_PILLAR_LABELS,
+  type KnowledgeDomain,
+  type KnowledgePillar,
+} from '../config/knowledgeCatalog';
 import { MITRE_TTP_CATALOG } from '../config/mitreCatalog';
 import { TABLE_CATALOG, type TableSlotId } from '../config/tables';
 import {
@@ -9,7 +15,7 @@ import {
 import type { GameState } from '../game/GameState';
 import type { Table1Engine } from '../game/tables/Table1Engine';
 
-type LogTab = 'achievements' | 'grades' | 'aars' | 'mitre';
+type LogTab = 'achievements' | 'grades' | 'aars' | 'mitre' | 'intel';
 type AchievementFilter = 'all' | AchievementCategory;
 
 /**
@@ -28,6 +34,11 @@ export class CompendiumModal {
   private activeTab: LogTab = 'achievements';
   private activeAchFilter: AchievementFilter = 'all';
   private pausedByUs = false;
+  private onOpenIntelDrill?: () => void;
+
+  setOnOpenIntelDrill(cb: () => void): void {
+    this.onOpenIntelDrill = cb;
+  }
 
   private readonly onRootPointerDown = (e: Event): void => {
     e.stopPropagation();
@@ -120,12 +131,13 @@ export class CompendiumModal {
     card.appendChild(header);
 
     const tabs = document.createElement('div');
-    tabs.className = 'ach-tabs mlog-tabs-4';
+    tabs.className = 'ach-tabs mlog-tabs-5';
     const tabDefs: { id: LogTab; label: string }[] = [
-      { id: 'achievements', label: 'ACHIEVEMENTS' },
+      { id: 'achievements', label: 'ACHIEV' },
       { id: 'grades', label: 'GRADES' },
       { id: 'aars', label: 'AAR' },
-      { id: 'mitre', label: 'MITRE TTPs' },
+      { id: 'mitre', label: 'MITRE' },
+      { id: 'intel', label: 'INTEL' },
     ];
     for (const td of tabDefs) {
       const btn = document.createElement('button');
@@ -332,7 +344,7 @@ export class CompendiumModal {
           body.appendChild(row);
         }
       }
-    } else {
+    } else if (this.activeTab === 'mitre') {
       const log = this.state.missionLog;
       for (const spec of MITRE_TTP_CATALOG) {
         const unlocked = log.isMitreUnlocked(spec.code);
@@ -352,6 +364,95 @@ export class CompendiumModal {
         meta.textContent = `${spec.tactic} · ${spec.description}`;
         info.append(nm, meta);
         row.append(codeBadge, info);
+        body.appendChild(row);
+      }
+    } else {
+      const kSum = this.state.knowledgeStore.getSummary();
+      const summaryEl = document.createElement('div');
+      summaryEl.className = 'ach-summary mlog-ach-summary';
+      const topRow = document.createElement('div');
+      topRow.className = 'ach-summary-top';
+      const leftTxt = document.createElement('span');
+      leftTxt.textContent = `RANK: ${kSum.certRank} (${kSum.masteredCount}/${kSum.totalCount})`;
+      const rightTxt = document.createElement('span');
+      rightTxt.textContent = `${kSum.percent}% · ACC ${kSum.totalAttempts > 0 ? `${kSum.accuracyPercent}%` : '--'}`;
+      topRow.append(leftTxt, rightTxt);
+      const barTrack = document.createElement('div');
+      barTrack.className = 'ach-bar-track';
+      const barFill = document.createElement('div');
+      barFill.className = 'ach-bar-fill';
+      barFill.style.width = `${kSum.percent}%`;
+      barTrack.appendChild(barFill);
+      const missedNote = document.createElement('div');
+      missedNote.className = 'mlog-meta';
+      missedNote.style.marginTop = '3px';
+      missedNote.textContent = `MISSED TO REVIEW: ${kSum.missedCount} · DAILY STREAK: ${this.state.knowledgeStore.getDailyDrillStreak()}D`;
+      summaryEl.append(topRow, barTrack, missedNote);
+      body.appendChild(summaryEl);
+
+      if (this.onOpenIntelDrill) {
+        const launchBtn = document.createElement('button');
+        launchBtn.type = 'button';
+        launchBtn.className = 'intel-continue-btn mlog-drill-launch-btn';
+        launchBtn.textContent = '🎓 LAUNCH INTEL DRILL';
+        launchBtn.addEventListener('click', () => {
+          this.close();
+          this.onOpenIntelDrill?.();
+        });
+        body.appendChild(launchBtn);
+      }
+
+      const domHdr = document.createElement('div');
+      domHdr.className = 'mlog-section-lbl';
+      domHdr.textContent = 'MASTERY BY DOMAIN';
+      body.appendChild(domHdr);
+
+      const domains: readonly KnowledgeDomain[] = ['table1', 'table2', 'table3', 'table5', 'shared'];
+      for (const dom of domains) {
+        const stat = kSum.byDomain[dom];
+        const pct = stat.total > 0 ? Math.round((stat.mastered / stat.total) * 100) : 0;
+        const row = document.createElement('div');
+        row.className = `mlog-row compact${pct >= 100 ? ' unlocked' : ''}`;
+        const badge = document.createElement('div');
+        badge.className = `mlog-code${pct >= 100 ? ' on' : ''}`;
+        badge.textContent = `${pct}%`;
+        const info = document.createElement('div');
+        info.className = 'mlog-info';
+        const nm = document.createElement('div');
+        nm.className = 'mlog-name';
+        nm.textContent = KNOWLEDGE_DOMAIN_LABELS[dom];
+        const meta = document.createElement('div');
+        meta.className = 'mlog-meta';
+        meta.textContent = `${stat.mastered}/${stat.total} MASTERED`;
+        info.append(nm, meta);
+        row.append(badge, info);
+        body.appendChild(row);
+      }
+
+      const pilHdr = document.createElement('div');
+      pilHdr.className = 'mlog-section-lbl';
+      pilHdr.textContent = 'MASTERY BY PILLAR';
+      body.appendChild(pilHdr);
+
+      const pillars: readonly KnowledgePillar[] = ['mitre_ttp', 'apt_malware', 'tool_cli', 'triage_log'];
+      for (const pil of pillars) {
+        const stat = kSum.byPillar[pil];
+        const pct = stat.total > 0 ? Math.round((stat.mastered / stat.total) * 100) : 0;
+        const row = document.createElement('div');
+        row.className = `mlog-row compact${pct >= 100 ? ' unlocked' : ''}`;
+        const badge = document.createElement('div');
+        badge.className = `mlog-code${pct >= 100 ? ' on' : ''}`;
+        badge.textContent = `${stat.mastered}/${stat.total}`;
+        const info = document.createElement('div');
+        info.className = 'mlog-info';
+        const nm = document.createElement('div');
+        nm.className = 'mlog-name';
+        nm.textContent = KNOWLEDGE_PILLAR_LABELS[pil];
+        const meta = document.createElement('div');
+        meta.className = 'mlog-meta';
+        meta.textContent = `${pct}% MASTERED`;
+        info.append(nm, meta);
+        row.append(badge, info);
         body.appendChild(row);
       }
     }

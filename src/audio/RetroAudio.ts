@@ -5169,4 +5169,40 @@ export class RetroAudio {
       });
     }
   }
+
+  playIntelCheckOpen(): void {
+    this.emitTelemetryBurst([587.33, 880.0], 0.06, {
+      type: 'triangle',
+      noteDurationSec: 0.09,
+      peakGain: 0.18,
+      category: 'special',
+      spaceSendGain: 0.24,
+    });
+  }
+
+  playIntelAnswerCorrect(): void {
+    this.emitTelemetryBurst([523.25, 659.25, 1046.5], 0.052, {
+      type: 'triangle',
+      noteDurationSec: 0.11,
+      peakGain: 0.2,
+      category: 'special',
+      spaceSendGain: 0.28,
+    });
+  }
+
+  playIntelAnswerWrong(): void {
+    this.emitAnalogSweep({
+      type: 'sawtooth',
+      startFreq: 320,
+      endFreq: 150,
+      durationSec: 0.22,
+      peakGain: 0.18,
+      category: 'special',
+      detuneCents: 10,
+      filterType: 'lowpass',
+      filterStartHz: 1200,
+      filterEndHz: 360,
+      spaceSendGain: 0.2,
+    });
+  }
 }

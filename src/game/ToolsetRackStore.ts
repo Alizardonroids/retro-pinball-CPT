@@ -161,20 +161,38 @@ export class ToolsetRackStore {
     return this.activeData.credits;
   }
 
-  addCredits(amount: number, skipMultiplier = false): number {
+  addCredits(
+    amount: number,
+    skipMultiplier = false,
+    tableId: TableSlotId = this.activeTableId,
+  ): number {
     if (!Number.isFinite(amount) || amount <= 0) return 0;
+    const data = this.tables[tableId];
+    if (!data) return 0;
     const mult = skipMultiplier
       ? 1
-      : this.getCreditMultiplier() * this.temporaryCreditMultiplier;
+      : this.getCreditMultiplier(tableId) *
+        (tableId === this.activeTableId ? this.temporaryCreditMultiplier : 1);
     const rawGained = Math.round(amount * mult);
     if (!Number.isFinite(rawGained) || rawGained <= 0) return 0;
-    const prev = this.activeData.credits;
+    const prev = data.credits;
     const next = Math.min(MAX_CREDITS, prev + rawGained);
     const gained = Math.max(0, next - prev);
     if (gained <= 0) return 0;
-    this.activeData.credits = next;
-    this.saveTable(this.activeTableId);
+    data.credits = next;
+    this.saveTable(tableId);
     return gained;
+  }
+
+  deductCreditsFloor(amount: number, tableId: TableSlotId = this.activeTableId): number {
+    if (!Number.isFinite(amount) || amount <= 0) return 0;
+    const data = this.tables[tableId];
+    if (!data) return 0;
+    const deduct = Math.min(data.credits, Math.round(amount));
+    if (deduct <= 0) return 0;
+    data.credits -= deduct;
+    this.saveTable(tableId);
+    return deduct;
   }
 
   spendCredits(amount: number, tableId: TableSlotId = this.activeTableId): boolean {
