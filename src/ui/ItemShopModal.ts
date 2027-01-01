@@ -347,11 +347,18 @@ export class ItemShopModal {
     const res = this.state.purchaseFieldConsumable(spec.id);
     if (!res.ok) {
       this.audio.playUiDenied?.();
-      this.feedback = {
-        headline: res.reason ?? 'UNAVAILABLE',
-        detail: spec.description,
-        tone: 'warn',
-      };
+      this.feedback =
+        res.reason === 'LOCKED IN POST-MISSION'
+          ? {
+              headline: 'LOCKED IN POST-MISSION',
+              detail: 'Task-advancing consumables cannot be purchased during Post-Mission finale tasks.',
+              tone: 'warn',
+            }
+          : {
+              headline: res.reason ?? 'UNAVAILABLE',
+              detail: spec.description,
+              tone: 'warn',
+            };
       this.render();
       return;
     }
@@ -519,6 +526,14 @@ export class ItemShopModal {
       const items = getConsumablesForTable(tid);
       const uniqueItems = items.filter((c) => c.scope !== 'shared');
       const sharedItems = items.filter((c) => c.scope === 'shared');
+      const postTaskLocked = this.state.isPostMissionTaskLockActive();
+
+      if (postTaskLocked) {
+        const banner = document.createElement('div');
+        banner.className = 'consumable-post-banner';
+        banner.textContent = '⚠ POST-MISSION FINALE — +1 TASK consumables locked; complete final tasks on-table.';
+        list.appendChild(banner);
+      }
 
       const renderConsumableSection = (labelText: string, group: FieldConsumableSpec[], isUnique: boolean) => {
         if (group.length === 0) return;
@@ -531,8 +546,9 @@ export class ItemShopModal {
           const canAfford = balance >= spec.cost;
           const pocketFull =
             spec.trigger === 'pocket' && this.state.pocketConsumables.length >= MAX_POCKET_CONSUMABLES;
+          const isTaskLocked = Boolean(spec.advancesMissionTask && postTaskLocked);
           const row = document.createElement('div');
-          row.className = `toolset-row consumable-row${isUnique ? ' unique' : ''}`;
+          row.className = `toolset-row consumable-row${isUnique ? ' unique' : ''}${isTaskLocked ? ' post-locked' : ''}`;
           row.addEventListener('click', () => this.handleConsumableAction(spec));
 
           const left = document.createElement('div');
@@ -553,8 +569,12 @@ export class ItemShopModal {
 
           const buyBtn = document.createElement('button');
           buyBtn.type = 'button';
-          buyBtn.className = `toolset-act-btn buy${canAfford && !pocketFull ? '' : ' disabled'}`;
-          buyBtn.textContent = pocketFull ? 'FULL' : formatCredits(spec.cost);
+          buyBtn.className = `toolset-act-btn buy${canAfford && !pocketFull && !isTaskLocked ? '' : ' disabled'}`;
+          buyBtn.textContent = isTaskLocked
+            ? 'POST LOCK'
+            : pocketFull
+              ? 'FULL'
+              : formatCredits(spec.cost);
           buyBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             this.handleConsumableAction(spec);

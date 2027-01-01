@@ -349,10 +349,11 @@ describe('CPT Retro Pinball systems', () => {
     }
   });
 
-  it('syncs v1.9.1 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
-    expect(APP_VERSION).toBe('1.9.1');
-    expect(RELEASE_NOTES[0]?.version).toBe('1.9.1');
+  it('syncs v1.9.2 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
+    expect(APP_VERSION).toBe('1.9.2');
+    expect(RELEASE_NOTES[0]?.version).toBe('1.9.2');
     expect(RELEASE_NOTES.map((r) => r.version)).toEqual([
+      '1.9.2',
       '1.9.1',
       '1.9.0',
       '1.8.0',
@@ -809,5 +810,146 @@ describe('CPT Retro Pinball systems', () => {
     expect(() => renderer.render(mockCtx, morphBase as never, camera, false)).not.toThrow();
     expect(() => renderer.render(mockCtx, morphPost as never, camera, false)).not.toThrow();
     expect(drawnTexts.every((t) => !/\b(EXP|XP|EVOLVING|UPGRADED!)\b/i.test(t))).toBe(true);
+  });
+
+  it('resets only the selected table economy on resetTableEconomy while preserving music & other tables', () => {
+    const state = new GameState();
+    const store = state.toolsetStore;
+
+    expect(store.hasTableEconomyProgress('table1')).toBe(false);
+    expect(store.hasTableEconomyProgress('table2')).toBe(false);
+
+    // Populate table1 with credits, unlocked perk, extra slot, and custom music track
+    store.setActiveTable('table1');
+    store.addCredits(5000, true, 'table1');
+    expect(store.purchaseEquipSlot('table1').ok).toBe(true);
+    expect(store.unlockPerk('fly_away_kit', 'table1').ok).toBe(true);
+    expect(store.setSelectedMusicTrackForTable('table1', 't1Track3')).toBe(true);
+    store.setTemporaryCreditMultiplier(2);
+
+    // Populate table2 as well — must NOT be affected
+    store.addCredits(4200, true, 'table2');
+    expect(store.purchaseEquipSlot('table2').ok).toBe(true);
+    expect(store.unlockPerk('kali', 'table2').ok).toBe(true);
+
+    // Also record a Mission Log entry — must NOT be affected
+    state.missionLog.recordMitreCode('T1071');
+
+    expect(store.hasTableEconomyProgress('table1')).toBe(true);
+    expect(store.hasTableEconomyProgress('table2')).toBe(true);
+
+    store.resetTableEconomy('table1');
+
+    expect(store.hasTableEconomyProgress('table1')).toBe(false);
+    expect(store.getBalanceForTable('table1')).toBe(0);
+    expect(store.getExtraSlots('table1')).toBe(0);
+    expect(store.getMaxEquippedPerks('table1')).toBe(BASE_EQUIPPED_PERKS);
+    expect(store.getEquippedPerks('table1')).toEqual([]);
+    expect(store.isUnlocked('fly_away_kit', 'table1')).toBe(false);
+    expect(store.getSelectedMusicTrackForTable('table1')).toBe('t1Track3');
+
+    // Table 2 & Mission Log remain untouched
+    expect(store.hasTableEconomyProgress('table2')).toBe(true);
+    expect(store.getBalanceForTable('table2')).toBe(4200 - 2000 - (getPerkSpec('kali')?.cost ?? 0));
+    expect(store.getExtraSlots('table2')).toBe(1);
+    expect(store.isUnlocked('kali', 'table2')).toBe(true);
+    expect(state.missionLog.isMitreUnlocked('T1071')).toBe(true);
+  });
+
+  it('locks all 10 task-advancing consumables during POST_MISSION while allowing secondary buffs from pocket', () => {
+    const taskIds = FIELD_CONSUMABLE_CATALOG.filter((c) => c.advancesMissionTask).map((c) => c.id);
+    expect(taskIds.sort()).toEqual([
+      'ir_disk_cloner',
+      'ir_host_isolation',
+      'ir_ram_dump',
+      'ot_golden_plc',
+      'ot_network_tap',
+      'pt_cli_macro',
+      'pt_exploit_payload',
+      'th_ioc_pack',
+      'th_pcap_dump',
+      'th_yara_sweep',
+    ]);
+
+    const enterPostMission = (state: GameState) => {
+      let guard = 0;
+      while (state.mission.getState().phase !== 'POST_MISSION' && guard < 40) {
+        guard += 1;
+        state.mission.advanceActiveObjectiveByConsumable(99, 'TEST');
+      }
+      expect(state.mission.getState().phase).toBe('POST_MISSION');
+    };
+
+    for (const tableId of ACTIVE_CPT_TABLES) {
+      const state = new GameState();
+      state.setActiveTable(tableId);
+      state.resetGame();
+      state.phase = 'PLAYING';
+      state.toolsetStore.addCredits(10_000, true, tableId);
+
+      // Before POST_MISSION, lock is inactive
+      expect(state.isPostMissionTaskLockActive()).toBe(false);
+
+      // Stow a pocket +1 TASK consumable before entering POST_MISSION
+      const tableTaskPocket = getConsumablesForTable(tableId).find(
+        (c) => c.advancesMissionTask && c.trigger === 'pocket',
+      );
+      expect(tableTaskPocket).toBeDefined();
+      if (tableTaskPocket) {
+        expect(state.purchaseFieldConsumable(tableTaskPocket.id).ok).toBe(true);
+        expect(state.pocketConsumables).toEqual([tableTaskPocket.id]);
+      }
+
+      enterPostMission(state);
+      expect(state.isPostMissionTaskLockActive()).toBe(true);
+
+      const balBefore = state.toolsetStore.getBalanceForTable(tableId);
+      for (const spec of getConsumablesForTable(tableId)) {
+        if (spec.advancesMissionTask) {
+          const blocked = state.purchaseFieldConsumable(spec.id);
+          expect(blocked).toEqual({ ok: false, reason: 'LOCKED IN POST-MISSION' });
+          expect(state.toolsetStore.getBalanceForTable(tableId)).toBe(balBefore);
+        }
+      }
+
+      // Non-task consumables remain purchasable during POST_MISSION
+      const nonTask = getConsumablesForTable(tableId).find((c) => !c.advancesMissionTask);
+      expect(nonTask).toBeDefined();
+      if (nonTask) {
+        const bought = state.purchaseFieldConsumable(nonTask.id);
+        expect(bought.ok).toBe(true);
+      }
+
+      // Deploying a previously stowed pocket +1 TASK consumable applies secondary buff WITHOUT advancing finale
+      const idxBefore = state.mission.getState().objectiveIndex;
+      const progBefore = state.mission.getState().objectiveProgress;
+      const scoreBefore = state.score;
+      const saverBefore = state.ballSaverRemainingMs;
+      const capBefore = state.activeCaptureBoostTimerMs;
+      const dmgBefore = state.tempBossBonusDamage;
+      const deployed = state.deployPocketConsumable(0);
+      expect(deployed.ok).toBe(true);
+      expect(deployed.detail).toContain('TASK LOCKED');
+      expect(state.mission.getState().objectiveIndex).toBe(idxBefore);
+      expect(state.mission.getState().objectiveProgress).toBe(progBefore);
+      expect(state.mission.getState().phase).toBe('POST_MISSION');
+
+      const gotSecondaryBuff =
+        state.score > scoreBefore ||
+        state.ballSaverRemainingMs > saverBefore ||
+        state.activeCaptureBoostTimerMs > capBefore ||
+        state.tempBossBonusDamage > dmgBefore ||
+        state.ballSaverRemainingMs >= 15_000;
+      expect(gotSecondaryBuff).toBe(true);
+    }
+  });
+
+  it('labels post_recommendations as RECOMMENDATIONS across all active CPT tables', () => {
+    for (const tableId of ACTIVE_CPT_TABLES) {
+      const queue = buildMissionQueue(tableId);
+      const step = queue.find((s) => s.id === 'post_recommendations');
+      expect(step).toBeDefined();
+      expect(step?.shortLabel).toBe('RECOMMENDATIONS');
+    }
   });
 });

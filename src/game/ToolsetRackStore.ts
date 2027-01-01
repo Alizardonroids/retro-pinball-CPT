@@ -418,6 +418,32 @@ export class ToolsetRackStore {
     return this.isEquipped('metasploit', tableId) ? 1 : 0;
   }
 
+  hasTableEconomyProgress(tableId: TableSlotId = this.activeTableId): boolean {
+    const data = this.tables[tableId];
+    if (!data) return false;
+    if (data.credits > 0 || data.extraSlots > 0) return true;
+    for (const spec of TOOLSET_PERK_CATALOG) {
+      if (data.unlocked[spec.id]) return true;
+    }
+    return false;
+  }
+
+  resetTableEconomy(tableId: TableSlotId = this.activeTableId): void {
+    const prev = this.tables[tableId];
+    const selectedMusicTrack: MusicTrackId = prev?.selectedMusicTrack ?? 't1Track1';
+    this.tables[tableId] = {
+      credits: 0,
+      unlocked: createDefaultUnlocked(),
+      equipped: [],
+      extraSlots: 0,
+      selectedMusicTrack,
+    };
+    if (tableId === this.activeTableId) {
+      this.temporaryCreditMultiplier = 1;
+    }
+    this.saveTable(tableId);
+  }
+
   resetTable(tableId: TableSlotId = this.activeTableId): void {
     this.tables[tableId] = createDefaultSave();
     this.saveTable(tableId);

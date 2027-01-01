@@ -466,7 +466,20 @@ export class GameState {
     }
   }
 
+  isPostMissionTaskLockActive(): boolean {
+    const p = this.mission.getState().phase;
+    return p === 'POST_MISSION' || p === 'COMPLETE';
+  }
+
   private applyFieldConsumableEffect(spec: FieldConsumableSpec, source: 'purchase' | 'deploy'): string {
+    const taskLocked = this.isPostMissionTaskLockActive();
+    const tryAdvanceTask = (): boolean => {
+      if (taskLocked) return false;
+      const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
+      this.handleMissionStepResult(res, 180, 320, spec.hudTag);
+      return true;
+    };
+
     switch (spec.id) {
       case 'field_battery':
         this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 15_000);
@@ -489,68 +502,62 @@ export class GameState {
         return '+1 EXTRA BALL!';
       case 'th_ioc_pack': {
         this.activeCaptureBoostTimerMs = Math.max(this.activeCaptureBoostTimerMs, 25_000);
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'IOC +1 TASK · CATCH+';
+        const advanced = tryAdvanceTask();
+        return advanced ? 'IOC +1 TASK · CATCH+' : 'IOC CATCH+ · TASK LOCKED';
       }
       case 'th_yara_sweep': {
         this.addScore(2500, true, 180, 320, '#6CE6FF');
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'YARA SWEEP +2.5K!';
+        const advanced = tryAdvanceTask();
+        return advanced ? 'YARA SWEEP +2.5K!' : 'YARA +2.5K · TASK LOCKED';
       }
       case 'th_pcap_dump': {
         this.toolsetStore.addCredits(60, true);
         this.addScore(1500, true, 180, 320, '#48C2E6');
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'PCAP +1 TASK +60 CR';
+        const advanced = tryAdvanceTask();
+        return advanced ? 'PCAP +1 TASK +60 CR' : 'PCAP +60 CR · TASK LOCKED';
       }
       case 'pt_cli_macro': {
         this.addScore(2500, true, 180, 320, '#FF8C2E');
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'CLI MACRO +2.5K!';
+        const advanced = tryAdvanceTask();
+        return advanced ? 'CLI MACRO +2.5K!' : 'CLI +2.5K · TASK LOCKED';
       }
       case 'pt_exploit_payload': {
         this.tempBossBonusDamage = Math.min(6, this.tempBossBonusDamage + 2);
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return `+2 BOSS DMG (${this.tempBossBonusDamage})!`;
+        const advanced = tryAdvanceTask();
+        return advanced
+          ? `+2 BOSS DMG (${this.tempBossBonusDamage})!`
+          : `+2 BOSS DMG · TASK LOCKED`;
       }
       case 'pt_roe_waiver':
         this.roeWaiverCharges += 1;
         return `ROE WAIVER READY (${this.roeWaiverCharges})`;
       case 'ir_disk_cloner': {
         this.addScore(3000, true, 180, 320, '#F2C94C');
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'DISK CLONE +3K!';
+        const advanced = tryAdvanceTask();
+        return advanced ? 'DISK CLONE +3K!' : 'CLONE +3K · TASK LOCKED';
       }
       case 'ir_host_isolation': {
         this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 15_000);
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return '15S ISOLATION +1!';
+        const advanced = tryAdvanceTask();
+        return advanced ? '15S ISOLATION +1!' : '15S ISOL · TASK LOCKED';
       }
       case 'ir_ram_dump': {
         this.multiplier = Math.min(GAME_RULES.MAX_MULTIPLIER, this.multiplier + 1);
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return `RAM DUMP +1X (${this.multiplier}X)`;
+        const advanced = tryAdvanceTask();
+        return advanced
+          ? `RAM DUMP +1X (${this.multiplier}X)`
+          : `RAM +1X · TASK LOCKED`;
       }
       case 'ot_network_tap': {
         this.addScore(2500, true, 180, 320, '#72D9E6');
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'OT TAP +1 TASK!';
+        const advanced = tryAdvanceTask();
+        return advanced ? 'OT TAP +1 TASK!' : 'OT TAP +2.5K · TASK LOCKED';
       }
       case 'ot_golden_plc': {
         this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 15_000);
         this.tiltMeter = 0;
-        const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
-        this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'PLC SAFE +15S +1!';
+        const advanced = tryAdvanceTask();
+        return advanced ? 'PLC SAFE +15S +1!' : 'PLC SAFE +15S · TASK LOCKED';
       }
       case 'ot_maint_window':
         this.roeWaiverCharges += 1;
@@ -567,6 +574,9 @@ export class GameState {
     if (!spec) return { ok: false, reason: 'UNKNOWN ITEM' };
     if (spec.scope !== 'shared' && spec.scope !== this.activeTableId) {
       return { ok: false, reason: 'WRONG TABLE' };
+    }
+    if (spec.advancesMissionTask && this.isPostMissionTaskLockActive()) {
+      return { ok: false, reason: 'LOCKED IN POST-MISSION' };
     }
     if (spec.id === 'extra_ball_req' && this.extraBallsPurchasedThisRun >= MAX_EXTRA_BALLS_PURCHASED) {
       return { ok: false, reason: 'LIMIT REACHED (2/2)' };

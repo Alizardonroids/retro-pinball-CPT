@@ -19,7 +19,7 @@ export class TitleScreenModal {
   private readonly audio: RetroAudio;
   private readonly getSavedRun: (tableId: TableSlotId) => SavedRunPreview | null;
   private readonly onResumeTable: (tableId: TableSlotId) => void;
-  private readonly onPlayNewTable: (tableId: TableSlotId) => void;
+  private readonly onPlayNewTable: (tableId: TableSlotId, resetEconomy?: boolean) => void;
   private readonly onOpenCompendium: (tableId: TableSlotId) => void;
   private readonly onOpenSound: (tableId: TableSlotId) => void;
   private readonly onOpenAchievements?: (tableId: TableSlotId) => void;
@@ -30,14 +30,20 @@ export class TitleScreenModal {
 
   private isOpen = false;
   private selectedIndex = 0;
+  private pendingNewGameTableId: TableSlotId | null = null;
   private swipeStartX: number | null = null;
 
   private readonly onRootPointerDown = (e: PointerEvent): void => {
     e.stopPropagation();
+    if (this.pendingNewGameTableId !== null) return;
     this.swipeStartX = e.clientX;
   };
 
   private readonly onRootPointerUp = (e: PointerEvent): void => {
+    if (this.pendingNewGameTableId !== null) {
+      this.swipeStartX = null;
+      return;
+    }
     if (this.swipeStartX === null) return;
     const dx = e.clientX - this.swipeStartX;
     this.swipeStartX = null;
@@ -52,7 +58,7 @@ export class TitleScreenModal {
     audio: RetroAudio,
     getSavedRun: (tableId: TableSlotId) => SavedRunPreview | null,
     onResumeTable: (tableId: TableSlotId) => void,
-    onPlayNewTable: (tableId: TableSlotId) => void,
+    onPlayNewTable: (tableId: TableSlotId, resetEconomy?: boolean) => void,
     onOpenCompendium: (tableId: TableSlotId) => void,
     onOpenSound: (tableId: TableSlotId) => void,
     onOpenAchievements?: (tableId: TableSlotId) => void,
@@ -95,6 +101,7 @@ export class TitleScreenModal {
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.pendingNewGameTableId = null;
     window.removeEventListener('keydown', this.onKeyDown);
     this.root.classList.add('hidden');
     this.root.replaceChildren();
@@ -120,6 +127,17 @@ export class TitleScreenModal {
         '#splash-root:not(.hidden), #tutorial-root:not(.hidden), #changelog-root:not(.hidden), #pause-root:not(.hidden), #compendium-root:not(.hidden), #achievements-root:not(.hidden), #intel-drill-root:not(.hidden), #intel-check-root:not(.hidden)',
       )
     ) {
+      return;
+    }
+
+    if (this.pendingNewGameTableId !== null) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        this.pendingNewGameTableId = null;
+        this.audio.unlock();
+        this.audio.playMenuTick?.();
+        this.render();
+      }
       return;
     }
 
@@ -151,6 +169,28 @@ export class TitleScreenModal {
     this.render();
   }
 
+  private requestNewGame(tableId: TableSlotId): void {
+    this.pendingNewGameTableId = tableId;
+    this.audio.unlock();
+    this.audio.playMenuTick?.();
+    this.render();
+  }
+
+  private confirmNewGame(): void {
+    const tid = this.pendingNewGameTableId;
+    if (!tid) return;
+    this.pendingNewGameTableId = null;
+    const idx = TABLE_CATALOG.findIndex((t) => t.id === tid);
+    if (idx >= 0) {
+      this.selectedIndex = idx;
+    }
+    this.audio.stopTitleMusic();
+    this.audio.unlock();
+    this.audio.playGameStart?.();
+    this.close();
+    this.onPlayNewTable(tid, true);
+  }
+
   private launchSelected(forceNew = false): void {
     const spec = TABLE_CATALOG[this.selectedIndex];
     if (!spec || spec.status !== 'playable') return;
@@ -162,7 +202,7 @@ export class TitleScreenModal {
     if (!forceNew && saved) {
       this.onResumeTable(spec.id);
     } else {
-      this.onPlayNewTable(spec.id);
+      this.onPlayNewTable(spec.id, forceNew);
     }
   }
 
@@ -498,15 +538,18 @@ export class TitleScreenModal {
     }
     playBtn.addEventListener('click', () => this.launchSelected(false));
 
+    const showNewGame =
+      isPlayable &&
+      (Boolean(savedRun) || this.state.toolsetStore.hasTableEconomyProgress(spec.id));
     const subRow = document.createElement('div');
-    subRow.className = `title-sub-actions${savedRun ? ' three-col' : ''}`;
+    subRow.className = `title-sub-actions${showNewGame ? ' three-col' : ''}`;
 
-    if (savedRun) {
+    if (showNewGame) {
       const newGameBtn = document.createElement('button');
       newGameBtn.type = 'button';
       newGameBtn.className = 'title-sec-btn';
       newGameBtn.textContent = 'NEW GAME';
-      newGameBtn.addEventListener('click', () => this.launchSelected(true));
+      newGameBtn.addEventListener('click', () => this.requestNewGame(spec.id));
       subRow.appendChild(newGameBtn);
     }
 
@@ -524,7 +567,7 @@ export class TitleScreenModal {
     const soundBtn = document.createElement('button');
     soundBtn.type = 'button';
     soundBtn.className = 'title-sec-btn';
-    soundBtn.textContent = savedRun ? 'SOUND' : 'SOUND MIXER';
+    soundBtn.textContent = showNewGame ? 'SOUND' : 'SOUND MIXER';
     soundBtn.addEventListener('click', () => {
       this.audio.unlock();
       this.audio.playMenuTick?.();
@@ -587,5 +630,64 @@ export class TitleScreenModal {
     shell.appendChild(foot);
 
     this.root.appendChild(shell);
+
+    if (this.pendingNewGameTableId !== null) {
+      const confirmSpec =
+        TABLE_CATALOG.find((t) => t.id === this.pendingNewGameTableId) ?? spec;
+      const backdrop = document.createElement('div');
+      backdrop.className = 'title-confirm-backdrop';
+      backdrop.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        if (e.target === backdrop) {
+          this.pendingNewGameTableId = null;
+          this.audio.unlock();
+          this.audio.playMenuTick?.();
+          this.render();
+        }
+      });
+
+      const dialog = document.createElement('div');
+      dialog.className = 'title-confirm-card';
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('aria-label', 'Start New Game Confirmation');
+
+      const cTitle = document.createElement('div');
+      cTitle.className = 'title-confirm-title';
+      cTitle.textContent = 'START NEW GAME?';
+
+      const cTable = document.createElement('div');
+      cTable.className = 'title-confirm-table';
+      cTable.textContent = confirmSpec.title;
+
+      const cCopy = document.createElement('div');
+      cCopy.className = 'title-confirm-copy';
+      cCopy.textContent = `Resets ${confirmSpec.title} credits to 0 CR, locks unlocked Pelican Case perks, and resets extra equip slots to 4. Mission Log grades, Threat Intel, and other tables are preserved.`;
+
+      const cActions = document.createElement('div');
+      cActions.className = 'title-confirm-actions';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'title-confirm-cancel-btn';
+      cancelBtn.textContent = 'CANCEL';
+      cancelBtn.addEventListener('click', () => {
+        this.pendingNewGameTableId = null;
+        this.audio.unlock();
+        this.audio.playMenuTick?.();
+        this.render();
+      });
+
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'title-confirm-ok-btn';
+      okBtn.textContent = 'RESET & START';
+      okBtn.addEventListener('click', () => this.confirmNewGame());
+
+      cActions.append(cancelBtn, okBtn);
+      dialog.append(cTitle, cTable, cCopy, cActions);
+      backdrop.appendChild(dialog);
+      this.root.appendChild(backdrop);
+    }
   }
 }

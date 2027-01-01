@@ -1878,6 +1878,16 @@ html[data-theme='table5'] .pause-challenge-row.done {
   letter-spacing: 0.04em;
 }
 
+.pause-footer-row .pause-secondary-btn {
+  padding: 7px 6px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .pause-grid-span-full,
 .title-grid-span-full {
   grid-column: 1 / -1;
@@ -2229,6 +2239,82 @@ html[data-theme='table5'] .pause-challenge-row.done {
 
 .title-sub-actions.three-col {
   grid-template-columns: 1fr 1fr 1fr;
+}
+
+.title-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(4, 10, 18, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.title-confirm-card {
+  width: min(320px, 100%);
+  background: linear-gradient(180deg, #162234 0%, #0d1522 100%);
+  border: 2px solid #f06060;
+  border-radius: 10px;
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.title-confirm-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffe066;
+}
+
+.title-confirm-table {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--title-accent, #3ec4d4);
+}
+
+.title-confirm-copy {
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #d6e4f2;
+}
+
+.title-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.title-confirm-cancel-btn,
+.title-confirm-ok-btn {
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.title-confirm-cancel-btn {
+  background: #1b2838;
+  color: #e6f2fa;
+  border: 1.5px solid #5f7a96;
+}
+
+.title-confirm-ok-btn {
+  background: #b8292f;
+  color: #fff8f0;
+  border: 1.5px solid #ff7878;
 }
 
 .title-sec-btn {
@@ -4590,6 +4676,24 @@ html[data-theme='table5'] .pause-challenge-row.done {
   opacity: 0.68;
   background: #101622;
   border-style: dashed;
+}
+.toolset-row.post-locked {
+  opacity: 0.62;
+  background: #1a1216;
+  border-color: rgba(240, 120, 96, 0.55);
+  border-style: dashed;
+}
+.consumable-post-banner {
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  background: rgba(120, 32, 24, 0.45);
+  border: 1px solid rgba(255, 148, 112, 0.7);
+  border-radius: 6px;
+  color: #ffd8c2;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
 }
 .toolset-row-info {
   display: flex;

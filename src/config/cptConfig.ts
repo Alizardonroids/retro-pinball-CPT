@@ -111,6 +111,7 @@ export interface FieldConsumableSpec {
   readonly shortEffect: string;
   readonly description: string;
   readonly accentColor: string;
+  readonly advancesMissionTask?: boolean;
 }
 
 export const MAX_POCKET_CONSUMABLES = 2;
@@ -178,6 +179,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+1 TASK · CATCH+',
     description: 'Pocket [C]: Advances active task +1 pip & boosts Capture window/score.',
     accentColor: '#38D4EC',
+    advancesMissionTask: true,
   },
   {
     id: 'th_yara_sweep',
@@ -190,6 +192,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+1 TASK · +2.5K',
     description: 'Pocket [C]: Advances active task +1 pip & scores a YARA Threat Sweep.',
     accentColor: '#6CE6FF',
+    advancesMissionTask: true,
   },
   {
     id: 'th_pcap_dump',
@@ -202,6 +205,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+1 TASK · +60 CR',
     description: 'Instant: Advances active task +1 pip, logs telemetry & rebates +60 CR.',
     accentColor: '#48C2E6',
+    advancesMissionTask: true,
   },
   // Table 2 Pentesting (3)
   {
@@ -215,6 +219,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+1 TASK · +2.5K',
     description: 'Pocket [C]: Chains automated CLI recon to advance active task +1 pip.',
     accentColor: '#FF8C2E',
+    advancesMissionTask: true,
   },
   {
     id: 'pt_exploit_payload',
@@ -227,6 +232,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+2 BOSS DMG · +1',
     description: 'Pocket [C]: Grants +2 Boss Arena bonus damage & advances active task +1 pip.',
     accentColor: '#F2643B',
+    advancesMissionTask: true,
   },
   {
     id: 'pt_roe_waiver',
@@ -252,6 +258,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+1 TASK · +3K',
     description: 'Pocket [C]: Clones target disk to advance active task +1 pip & +3K pts.',
     accentColor: '#F2C94C',
+    advancesMissionTask: true,
   },
   {
     id: 'ir_host_isolation',
@@ -264,6 +271,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '15S SAVE · +1',
     description: 'Pocket [C]: Triggers 15s Containment Saver & advances active task +1 pip.',
     accentColor: '#5CE1E6',
+    advancesMissionTask: true,
   },
   {
     id: 'ir_ram_dump',
@@ -276,6 +284,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+1 TASK · +1X',
     description: 'Instant: Advances active task +1 pip & grants +1x table score multiplier.',
     accentColor: '#FFE066',
+    advancesMissionTask: true,
   },
   // Table 5 OT / ICS (3)
   {
@@ -289,6 +298,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '+1 TASK · +2.5K',
     description: 'Pocket [C]: Taps SCADA bus to advance active task +1 pip & score bonus.',
     accentColor: '#72D9E6',
+    advancesMissionTask: true,
   },
   {
     id: 'ot_golden_plc',
@@ -301,6 +311,7 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     shortEffect: '15S SAVE · CLR',
     description: 'Pocket [C]: 15s Interlock Saver, clears nudge heat & +1 task pip.',
     accentColor: '#9BB0C9',
+    advancesMissionTask: true,
   },
   {
     id: 'ot_maint_window',
@@ -1037,7 +1048,7 @@ export function buildMissionQueue(
         phase: 'POST_MISSION',
         index: 14,
         label: 'Make Recommendations',
-        shortLabel: 'RECOMMEND',
+        shortLabel: 'RECOMMENDATIONS',
         primaryTarget: 'ramp',
         requiredHits: 1,
         timeLimitMs: 26_000,

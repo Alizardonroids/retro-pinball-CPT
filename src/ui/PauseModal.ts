@@ -43,7 +43,8 @@ export class PauseModal {
   }
 
   private isOpen = false;
-  private activeView: 'main' | 'sound' = 'main';
+  private activeView: 'main' | 'options' | 'sound' = 'main';
+  private soundReturnView: 'main' | 'options' = 'main';
   private standaloneSoundBack: (() => void) | null = null;
   private soundPreviewTableId: TableSlotId | null = null;
 
@@ -111,6 +112,7 @@ export class PauseModal {
     this.audio.setCatchMusicPaused(true);
     this.isOpen = true;
     this.activeView = 'main';
+    this.soundReturnView = 'main';
     this.standaloneSoundBack = null;
     this.soundPreviewTableId = null;
     this.root.classList.remove('hidden');
@@ -120,6 +122,8 @@ export class PauseModal {
   resume(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.activeView = 'main';
+    this.soundReturnView = 'main';
     this.standaloneSoundBack = null;
     this.soundPreviewTableId = null;
     this.audio.setCatchMusicPaused(false);
@@ -156,6 +160,8 @@ export class PauseModal {
   forceClose(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.activeView = 'main';
+    this.soundReturnView = 'main';
     this.standaloneSoundBack = null;
     this.soundPreviewTableId = null;
     this.audio.setCatchMusicPaused(false);
@@ -175,6 +181,11 @@ export class PauseModal {
 
   private render(): void {
     if (!this.isOpen) return;
+
+    if (this.activeView === 'options') {
+      this.renderOptionsSubmenu();
+      return;
+    }
 
     if (this.activeView === 'sound') {
       this.renderSoundSubmenu();
@@ -344,7 +355,155 @@ export class PauseModal {
 
     body.appendChild(chBox);
 
-    // Settings list
+    // Hint text + live build version emblem
+    const hint = document.createElement('div');
+    hint.className = 'pause-hint';
+    hint.textContent = `TAP MENU OR ESC / P TO RESUME · v${APP_VERSION}`;
+    body.appendChild(hint);
+
+    card.appendChild(body);
+
+    // Action buttons (pinned at bottom)
+    const footer = document.createElement('div');
+    footer.className = 'pause-footer';
+
+    const resumeBtn = document.createElement('button');
+    resumeBtn.type = 'button';
+    resumeBtn.className = 'pause-primary-btn';
+    resumeBtn.textContent = 'RESUME GAME';
+    resumeBtn.addEventListener('click', () => {
+      haptics.triggerGesture('light');
+      this.resume();
+    });
+
+    const achSummary = this.state.achievementStore.getSummary();
+    const dexBtn = document.createElement('button');
+    dexBtn.type = 'button';
+    dexBtn.className = 'pause-dex-btn';
+    dexBtn.textContent = `MISSION LOG (${achSummary.unlockedCount}/${achSummary.totalCount})`;
+    dexBtn.addEventListener('click', () => {
+      this.resume();
+      this.onOpenCompendium?.();
+    });
+
+    const cap = getThreatIntelCaptureSummary(this.state);
+    const achBtn = document.createElement('button');
+    achBtn.type = 'button';
+    achBtn.className = 'pause-dex-btn';
+    achBtn.textContent = `★ THREAT INTEL (${cap.caught}/${cap.total})`;
+    achBtn.addEventListener('click', () => {
+      this.onOpenAchievements?.();
+    });
+
+    const quickRow = document.createElement('div');
+    quickRow.className = 'pause-footer-row';
+    quickRow.appendChild(dexBtn);
+    if (this.onOpenAchievements) {
+      quickRow.appendChild(achBtn);
+    } else {
+      dexBtn.classList.add('pause-grid-span-full');
+    }
+
+    const utilityRow = document.createElement('div');
+    utilityRow.className = 'pause-footer-row';
+
+    const optionsBtn = document.createElement('button');
+    optionsBtn.type = 'button';
+    optionsBtn.className = 'pause-secondary-btn';
+    optionsBtn.textContent = '⚙ OPTIONS ▸';
+    optionsBtn.addEventListener('click', () => {
+      haptics.triggerGesture('light');
+      this.activeView = 'options';
+      this.render();
+    });
+    utilityRow.appendChild(optionsBtn);
+
+    if (this.onOpenToolset) {
+      const rackBtn = document.createElement('button');
+      rackBtn.type = 'button';
+      rackBtn.className = 'pause-secondary-btn';
+      rackBtn.textContent = `⚙ TOOLSET (${this.state.toolsetStore.getEquippedCount()}/${this.state.toolsetStore.getMaxEquippedPerks()})`;
+      rackBtn.addEventListener('click', () => {
+        this.onOpenToolset?.();
+      });
+      utilityRow.appendChild(rackBtn);
+    } else {
+      optionsBtn.classList.add('pause-grid-span-full');
+    }
+
+    const restartBtn = document.createElement('button');
+    restartBtn.type = 'button';
+    restartBtn.className = 'pause-secondary-btn';
+    restartBtn.textContent = 'RESTART MISSION';
+    restartBtn.addEventListener('click', () => this.handleRestart());
+
+    footer.appendChild(resumeBtn);
+    footer.appendChild(quickRow);
+    footer.appendChild(utilityRow);
+    footer.appendChild(restartBtn);
+
+    if (this.onReturnToTitle) {
+      const titleBtn = document.createElement('button');
+      titleBtn.type = 'button';
+      titleBtn.className = 'pause-secondary-btn pause-title-return-btn';
+      titleBtn.textContent = '◂ RETURN TO TITLE';
+      titleBtn.addEventListener('click', () => {
+        this.resume();
+        this.onReturnToTitle?.();
+      });
+      footer.appendChild(titleBtn);
+    }
+
+    card.appendChild(footer);
+
+    this.root.appendChild(card);
+  }
+
+  private renderOptionsSubmenu(): void {
+    const ballTheme = this.state.getBallColorTheme();
+    const tableSpec =
+      TABLE_CATALOG.find((t) => t.id === this.state.activeTableId) ?? TABLE_CATALOG[0];
+
+    this.root.replaceChildren();
+
+    const card = document.createElement('div');
+    card.className = 'pause-card';
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'pause-header';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'pause-title-wrap';
+    const ballIcon = document.createElement('img');
+    ballIcon.className = 'pause-pinball-icon';
+    ballIcon.src = CREW_SYNC_SPRITE_URLS[normalizeCrewSyncTierId(ballTheme.id)];
+    ballIcon.alt = '';
+    ballIcon.setAttribute('aria-hidden', 'true');
+    const optionsTitle = document.createElement('span');
+    optionsTitle.className = 'pause-title';
+    optionsTitle.textContent = 'OPTIONS';
+    titleWrap.append(ballIcon, optionsTitle);
+
+    const backToMain = (): void => {
+      haptics.triggerGesture('light');
+      this.activeView = 'main';
+      this.render();
+    };
+
+    const backPill = document.createElement('button');
+    backPill.type = 'button';
+    backPill.className = 'pause-toggle-btn';
+    backPill.textContent = '◂ BACK';
+    backPill.addEventListener('click', backToMain);
+
+    header.appendChild(titleWrap);
+    header.appendChild(backPill);
+    card.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'pause-body';
+
     const settingsWrap = document.createElement('div');
     settingsWrap.className = 'pause-settings';
 
@@ -499,7 +658,7 @@ export class PauseModal {
       settingsWrap.appendChild(drillRow);
     }
 
-    // Consolidated Sound & Music submenu trigger row (all mute + volume + jukebox controls live here)
+    // Consolidated Sound & Music submenu trigger row
     const soundRow = document.createElement('div');
     soundRow.className = 'pause-setting-row';
     const soundLbl = document.createElement('span');
@@ -511,6 +670,7 @@ export class PauseModal {
     soundBtn.textContent = this.settings.muted ? 'MUTED ▸' : 'SFX ▸';
     soundBtn.addEventListener('click', () => {
       haptics.triggerGesture('light');
+      this.soundReturnView = 'options';
       this.activeView = 'sound';
       this.render();
     });
@@ -539,89 +699,28 @@ export class PauseModal {
     }
 
     body.appendChild(settingsWrap);
-
-    // Hint text + live build version emblem
-    const hint = document.createElement('div');
-    hint.className = 'pause-hint';
-    hint.textContent = `TAP MENU OR ESC / P TO RESUME · v${APP_VERSION}`;
-    body.appendChild(hint);
-
     card.appendChild(body);
 
-    // Action buttons (pinned at bottom)
     const footer = document.createElement('div');
     footer.className = 'pause-footer';
 
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'pause-primary-btn';
+    backBtn.textContent = '◂ BACK TO MENU';
+    backBtn.addEventListener('click', backToMain);
+
     const resumeBtn = document.createElement('button');
     resumeBtn.type = 'button';
-    resumeBtn.className = 'pause-primary-btn';
+    resumeBtn.className = 'pause-secondary-btn';
     resumeBtn.textContent = 'RESUME GAME';
     resumeBtn.addEventListener('click', () => {
       haptics.triggerGesture('light');
       this.resume();
     });
 
-    const achSummary = this.state.achievementStore.getSummary();
-    const dexBtn = document.createElement('button');
-    dexBtn.type = 'button';
-    dexBtn.className = 'pause-dex-btn';
-    dexBtn.textContent = `MISSION LOG (${achSummary.unlockedCount}/${achSummary.totalCount})`;
-    dexBtn.addEventListener('click', () => {
-      this.resume();
-      this.onOpenCompendium?.();
-    });
-
-    const cap = getThreatIntelCaptureSummary(this.state);
-    const achBtn = document.createElement('button');
-    achBtn.type = 'button';
-    achBtn.className = 'pause-dex-btn';
-    achBtn.textContent = `★ THREAT INTEL (${cap.caught}/${cap.total})`;
-    achBtn.addEventListener('click', () => {
-      this.onOpenAchievements?.();
-    });
-
-    const quickRow = document.createElement('div');
-    quickRow.className = 'pause-footer-row';
-    quickRow.appendChild(dexBtn);
-    if (this.onOpenAchievements) {
-      quickRow.appendChild(achBtn);
-    } else {
-      dexBtn.classList.add('pause-grid-span-full');
-    }
-
-    if (this.onOpenToolset) {
-      const rackBtn = document.createElement('button');
-      rackBtn.type = 'button';
-      rackBtn.className = 'pause-secondary-btn';
-      rackBtn.textContent = `⚙ PELICAN CASE TOOLSET (${this.state.toolsetStore.getEquippedCount()}/${this.state.toolsetStore.getMaxEquippedPerks()})`;
-      rackBtn.addEventListener('click', () => {
-        this.onOpenToolset?.();
-      });
-      footer.appendChild(rackBtn);
-    }
-
-    const restartBtn = document.createElement('button');
-    restartBtn.type = 'button';
-    restartBtn.className = 'pause-secondary-btn';
-    restartBtn.textContent = 'RESTART MISSION';
-    restartBtn.addEventListener('click', () => this.handleRestart());
-
+    footer.appendChild(backBtn);
     footer.appendChild(resumeBtn);
-    footer.appendChild(quickRow);
-    footer.appendChild(restartBtn);
-
-    if (this.onReturnToTitle) {
-      const titleBtn = document.createElement('button');
-      titleBtn.type = 'button';
-      titleBtn.className = 'pause-secondary-btn pause-title-return-btn';
-      titleBtn.textContent = '◂ RETURN TO TITLE';
-      titleBtn.addEventListener('click', () => {
-        this.resume();
-        this.onReturnToTitle?.();
-      });
-      footer.appendChild(titleBtn);
-    }
-
     card.appendChild(footer);
 
     this.root.appendChild(card);
@@ -651,7 +750,7 @@ export class PauseModal {
 
     const closeSoundView = (): void => {
       if (this.closeStandaloneSound()) return;
-      this.activeView = 'main';
+      this.activeView = this.soundReturnView;
       this.render();
     };
 
@@ -1023,7 +1122,11 @@ export class PauseModal {
     const doneBtn = document.createElement('button');
     doneBtn.type = 'button';
     doneBtn.className = 'pause-primary-btn';
-    doneBtn.textContent = this.standaloneSoundBack ? '◂ BACK TO TITLE' : '◂ BACK TO MENU';
+    doneBtn.textContent = this.standaloneSoundBack
+      ? '◂ BACK TO TITLE'
+      : this.soundReturnView === 'options'
+        ? '◂ BACK TO OPTIONS'
+        : '◂ BACK TO MENU';
     doneBtn.addEventListener('click', closeSoundView);
 
     footer.appendChild(doneBtn);

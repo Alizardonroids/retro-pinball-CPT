@@ -2,6 +2,14 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [1.9.2] - 2027-01-01
+
+### Changed
+- <!-- badge: NEW --> **New Game Table Economy Reset:** Selecting `NEW GAME` on Mission Select now opens a touch-friendly confirmation modal (`START NEW GAME?` → `CANCEL` / `RESET & START`) and wipes only the selected table's credits (`0 CR`), unlocked Pelican Case perks, equipped loadout, and extra equip slots (back to `4`). `NEW GAME` appears whenever a table has a saved run or earned economy progress while preserving `selectedMusicTrack`, other tables, Mission Log grades, Threat Intel, Achievements, and Knowledge Mastery. Normal `PLAY`, `RESUME`, Pause `RESTART MISSION`, and Game Over `REPLAY` keep earned credits and gear.
+- <!-- badge: MODES --> **Post-Mission Task Consumable Lock:** Marked all 10 `+1 TASK` consumables with `advancesMissionTask: true` (`th_ioc_pack`, `th_yara_sweep`, `th_pcap_dump`, `pt_cli_macro`, `pt_exploit_payload`, `ir_disk_cloner`, `ir_host_isolation`, `ir_ram_dump`, `ot_network_tap`, `ot_golden_plc`). Purchasing them is now locked throughout `POST_MISSION` and `COMPLETE` (with a clear warning banner and `POST LOCK` state in the Armory), and deploying a previously stowed pocket `+1 TASK` consumable during `POST_MISSION` applies only its secondary buff without advancing finale tasks or completing the mission.
+- <!-- badge: UI --> **Post-Mission Label Update:** Renamed the `post_recommendations` mission checklist label from `RECOMMEND` to `RECOMMENDATIONS` across all 4 active CPT tables.
+- <!-- badge: UI --> **Pause Menu Options Submenu:** Moved all 8 `<TABLE> OPTIONS` controls (`CRT SCANLINES`, `SHAKE NUDGE`, `HAPTICS` + `TEST`, `DIFFICULTY`, `INTEL CHECKS`, `INTEL DRILL`, `SOUND & MUSIC`, `HOW TO PLAY`) into a dedicated `OPTIONS` submenu reachable immediately from a pinned 2-column footer button pair (`⚙ OPTIONS ▸` / `⚙ TOOLSET (X/Y)`), with `SOUND & MUSIC` returning back to `OPTIONS` when opened from there.
+
 ## [1.9.1] - 2027-01-01
 
 ### Fixed

@@ -359,7 +359,10 @@ function bootstrap(): void {
       audio.setCatchMusicPaused(false);
       audio.startAmbientMusic();
     },
-    (tableId) => {
+    (tableId, resetEconomy = false) => {
+      if (resetEconomy) {
+        state.toolsetStore.resetTableEconomy(tableId);
+      }
       switchToTable(tableId);
       askedInRunIds.clear();
       audio.stopTitleMusic();
