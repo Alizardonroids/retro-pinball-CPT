@@ -303,7 +303,8 @@ export class HudRenderer {
       drawPixelText(ctx, `SKILL ${skillClock}`, 162, 45, t.accentSecondary, 1, 'right');
     } else {
       const equippedCount = state.toolsetStore.getEquippedCount();
-      drawPixelText(ctx, `CASE:${equippedCount}/4`, 162, 45, t.muted, 1, 'right');
+      const maxSlots = state.toolsetStore.getMaxEquippedPerks();
+      drawPixelText(ctx, `CASE:${equippedCount}/${maxSlots}`, 162, 45, t.muted, 1, 'right');
     }
 
     // MIDDLE SECTION: Redesigned Left-to-Right Ball Slots + Multiplier Emblem

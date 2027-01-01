@@ -3,7 +3,6 @@ import {
   getConsumablesForTable,
   getFieldConsumableSpec,
   getPerksForTable,
-  MAX_EQUIPPED_PERKS,
   MAX_POCKET_CONSUMABLES,
   type FieldConsumableSpec,
   type ToolsetPerkSpec,
@@ -203,9 +202,63 @@ export class ItemShopModal {
     this.root.removeEventListener('pointerdown', this.onRootPointerDown);
   }
 
+  private handleSlotExpansionAction(): void {
+    const tid = this.getTargetTableId();
+    const store = this.state.toolsetStore;
+    haptics.triggerGesture('light');
+
+    const nextCost = store.getNextSlotUpgradeCost(tid);
+    const maxCap = store.getMaxPossibleSlots(tid);
+    if (nextCost === null) {
+      this.audio.playUiDenied?.();
+      this.feedback = {
+        headline: `MAX CAPACITY (${maxCap}/${maxCap})`,
+        detail: 'All Pelican Case slots for this table are already unlocked.',
+        tone: 'ok',
+      };
+      this.render();
+      return;
+    }
+
+    if (!this.allowPurchase) {
+      this.audio.playUiDenied?.();
+      this.feedback = {
+        headline: 'ARMORY REQUIRED',
+        detail: 'Visit the on-table Armory to purchase a Pelican Foam Insert (+1 Slot).',
+        tone: 'warn',
+      };
+      this.render();
+      return;
+    }
+
+    const res = store.purchaseEquipSlot(tid);
+    if (!res.ok) {
+      this.audio.playUiDenied?.();
+      this.feedback = {
+        headline: res.reason === 'maxed' ? `MAX CAPACITY (${maxCap}/${maxCap})` : 'INSUFFICIENT CREDITS',
+        detail:
+          res.reason === 'maxed'
+            ? 'All Pelican Case slots for this table are already unlocked.'
+            : `Need ${formatCredits(res.cost)} to install a +1 Slot Foam Insert.`,
+        tone: 'warn',
+      };
+      this.render();
+      return;
+    }
+
+    this.audio.playItemShopBuy();
+    this.feedback = {
+      headline: `SLOT EXPANDED (${res.newMaxSlots}/${maxCap})`,
+      detail: `Pelican Case now holds up to ${res.newMaxSlots} active perks on this table!`,
+      tone: 'ok',
+    };
+    this.render();
+  }
+
   private handlePerkAction(spec: ToolsetPerkSpec): void {
     const tid = this.getTargetTableId();
     const store = this.state.toolsetStore;
+    const maxSlots = store.getMaxEquippedPerks(tid);
     haptics.triggerGesture('light');
 
     if (!store.isUnlocked(spec.id, tid)) {
@@ -238,7 +291,7 @@ export class ItemShopModal {
         headline: `UNLOCKED: ${spec.name}`,
         detail: res.autoEquipped
           ? 'Locked into an active Pelican Case slot!'
-          : `Loadout full (${MAX_EQUIPPED_PERKS}/${MAX_EQUIPPED_PERKS}). Unlock a slot to equip.`,
+          : `Loadout full (${maxSlots}/${maxSlots}). Unlock a slot to equip.`,
         tone: 'ok',
       };
       this.render();
@@ -249,8 +302,8 @@ export class ItemShopModal {
     if (!res.ok && res.reason === 'SLOTS_FULL') {
       this.audio.playUiDenied?.();
       this.feedback = {
-        headline: `CASE FULL (${MAX_EQUIPPED_PERKS}/${MAX_EQUIPPED_PERKS})`,
-        detail: 'Unequip an active perk first to lock this modifier.',
+        headline: `CASE FULL (${maxSlots}/${maxSlots})`,
+        detail: 'Unequip an active perk or buy a +1 Slot Insert.',
         tone: 'warn',
       };
       this.render();
@@ -308,6 +361,9 @@ export class ItemShopModal {
     const store = this.state.toolsetStore;
     const perks = this.getOrderedPerks(tid);
     const equipped = store.getEquippedPerks(tid);
+    const maxSlots = store.getMaxEquippedPerks(tid);
+    const maxPossibleSlots = store.getMaxPossibleSlots(tid);
+    const nextSlotCost = store.getNextSlotUpgradeCost(tid);
     const balance = store.getBalanceForTable(tid);
     const showTabs = this.allowPurchase;
     const showingConsumables = showTabs && this.activeTab === 'consumables';
@@ -350,7 +406,7 @@ export class ItemShopModal {
       const eqTab = document.createElement('button');
       eqTab.type = 'button';
       eqTab.className = `armory-tab${!showingConsumables ? ' active' : ''}`;
-      eqTab.textContent = `PELICAN CASE (${equipped.length}/${MAX_EQUIPPED_PERKS})`;
+      eqTab.textContent = `PELICAN CASE (${equipped.length}/${maxSlots})`;
       eqTab.addEventListener('click', () => {
         if (this.activeTab === 'equippables') return;
         this.activeTab = 'equippables';
@@ -402,8 +458,8 @@ export class ItemShopModal {
         slotChips.appendChild(wChip);
       }
     } else {
-      slotLbl.textContent = `ACTIVE SLOTS ${equipped.length}/${MAX_EQUIPPED_PERKS}`;
-      for (let i = 0; i < MAX_EQUIPPED_PERKS; i++) {
+      slotLbl.textContent = `ACTIVE SLOTS ${equipped.length}/${maxSlots}`;
+      for (let i = 0; i < maxSlots; i++) {
         const id = equipped[i];
         const spec = id ? perks.find((p) => p.id === id) : undefined;
         const chip = document.createElement('span');
@@ -483,6 +539,54 @@ export class ItemShopModal {
       renderConsumableSection(`★ ${tableSpec.title} UNIQUE GEAR`, uniqueItems, true);
       renderConsumableSection('SHARED FIELD CONSUMABLES', sharedItems, false);
     } else {
+      // Dedicated Pelican Case Slot Expansion row at top of equippables list
+      const isMaxed = nextSlotCost === null;
+      const canAffordSlot = nextSlotCost !== null && balance >= nextSlotCost;
+      const armorySlotLocked = !isMaxed && !this.allowPurchase;
+      const slotRow = document.createElement('div');
+      slotRow.className = `toolset-row slot-upgrade${armorySlotLocked ? ' armory-locked' : ''}`;
+      slotRow.addEventListener('click', () => this.handleSlotExpansionAction());
+
+      const slotLeft = document.createElement('div');
+      slotLeft.className = 'toolset-row-info';
+      const slotTop = document.createElement('div');
+      slotTop.className = 'toolset-row-top';
+      const slotName = document.createElement('span');
+      slotName.className = 'toolset-row-name';
+      slotName.textContent = 'PELICAN FOAM INSERT (+1 SLOT)';
+      const slotCat = document.createElement('span');
+      slotCat.className = 'toolset-cat cat-upgrade';
+      slotCat.textContent = 'CASE MOD';
+      slotTop.append(slotName, slotCat);
+      const slotDesc = document.createElement('div');
+      slotDesc.className = 'toolset-row-desc';
+      slotDesc.textContent = isMaxed
+        ? `SLOTS: ${maxSlots} / ${maxPossibleSlots} · Table capacity maxed!`
+        : `SLOTS: ${maxSlots} / ${maxPossibleSlots} · Permanently adds +1 active equip slot on this table.`;
+      slotLeft.append(slotTop, slotDesc);
+
+      const slotBtn = document.createElement('button');
+      slotBtn.type = 'button';
+      if (isMaxed) {
+        slotBtn.className = 'toolset-act-btn maxed';
+        slotBtn.disabled = true;
+        slotBtn.textContent = `MAXED (${maxPossibleSlots}/${maxPossibleSlots})`;
+      } else if (armorySlotLocked) {
+        slotBtn.className = 'toolset-act-btn armory-only';
+        slotBtn.disabled = true;
+        slotBtn.textContent = `ARMORY · ${formatCredits(nextSlotCost)}`;
+      } else {
+        slotBtn.className = `toolset-act-btn buy${canAffordSlot ? '' : ' disabled'}`;
+        slotBtn.disabled = !canAffordSlot;
+        slotBtn.textContent = `BUY · ${formatCredits(nextSlotCost)}`;
+      }
+      slotBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.handleSlotExpansionAction();
+      });
+      slotRow.append(slotLeft, slotBtn);
+      list.appendChild(slotRow);
+
       perks.forEach((spec, idx) => {
         const unlocked = store.isUnlocked(spec.id, tid);
         const isEq = store.isEquipped(spec.id, tid);

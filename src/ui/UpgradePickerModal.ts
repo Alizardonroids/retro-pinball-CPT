@@ -93,13 +93,13 @@ export class UpgradePickerModal {
     titleSpan.textContent = '★ UPGRADE MODE';
     const huntTag = document.createElement('span');
     huntTag.className = 'upgrade-picker-hunt-tag';
-    huntTag.textContent = '30S EXP HUNT';
+    huntTag.textContent = '30S TTP HUNT';
     header.append(titleSpan, huntTag);
     card.appendChild(header);
 
     const sub = document.createElement('div');
     sub.className = 'upgrade-picker-sub';
-    sub.textContent = 'Pick a caught Specimen to upgrade! Collect 3 glowing EXP Orbs on the playfield to trigger its Upgrade Morph.';
+    sub.textContent = 'Pick a caught Threat to escalate! Collect 3 glowing TTP Orbs on the playfield to trigger its Threat Escalation.';
     card.appendChild(sub);
 
     const list = document.createElement('div');

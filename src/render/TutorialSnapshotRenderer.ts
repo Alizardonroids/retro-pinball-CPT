@@ -12,6 +12,7 @@ import { BOSS_ARENA_CONFIGS } from '../game/BossArenaConfig';
 import { Camera } from '../game/Camera';
 import { UpgradeModeController } from '../game/UpgradeSystem';
 import { BALL_COLOR_THEMES, GameState } from '../game/GameState';
+import { TABLE1_SPECIMEN_BY_ID } from '../game/Table1CompendiumData';
 import { Table1Engine } from '../game/tables/Table1Engine';
 import type { TutorialSnapshotProvider } from '../ui/TutorialModal';
 import { drawPinball } from './BallRenderer';
@@ -575,7 +576,7 @@ export class TutorialSnapshotRenderer implements TutorialSnapshotProvider {
     }
   }
 
-  // Page 4: Wild Catch & EXP Upgrades
+  // Page 4: Wild Catch & TTP Escalation
   private renderCatchEvoPage(
     ctx: CanvasRenderingContext2D,
     sb: Sandbox,
@@ -610,7 +611,7 @@ export class TutorialSnapshotRenderer implements TutorialSnapshotProvider {
       sb.engine.catchMode.isVariant ? '#FFE066' : '#7EE8F2',
     );
 
-    // Right panel: EXP Orb Hunt & Silhouette Upgrade Morph
+    // Right panel: TTP Orb Hunt & Silhouette Escalation Morph
     this.resetSandboxState(sb);
     const rX = pw + gap;
     if (loopT < 0.55) {
@@ -619,9 +620,9 @@ export class TutorialSnapshotRenderer implements TutorialSnapshotProvider {
       sb.evoController.candidate = {
         tableId: 'table1',
         fromId: 't1_01',
-        fromName: 'SHELLA',
+        fromName: TABLE1_SPECIMEN_BY_ID.t1_01.name,
         toId: 't1_02',
-        toName: 'SHELLB',
+        toName: TABLE1_SPECIMEN_BY_ID.t1_02.name,
         isVariant: false,
         isNewUpgrade: true,
       };
@@ -668,7 +669,7 @@ export class TutorialSnapshotRenderer implements TutorialSnapshotProvider {
         offCtx.restore();
       });
     }
-    this.drawPill(ctx, 'EXP ORBS → UPGRADE!', rX + pw * 0.5, 16, '#8CE6A8');
+    this.drawPill(ctx, 'TTP ORBS → ESCALATE!', rX + pw * 0.5, 16, '#8CE6A8');
   }
 
   // Page 5: Table Bosses & Cave Boss Arenas

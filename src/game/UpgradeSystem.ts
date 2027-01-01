@@ -396,7 +396,7 @@ export class UpgradeModeController {
     const secs = Math.round(this.durationMs / 1000);
     this.state.showBanner(
       `UPGRADE: ${candidate.fromName}!`,
-      `COLLECT 3 XP IN ${secs}S!`,
+      `COLLECT 3 TTP IN ${secs}S!`,
       '#FFE066',
       '#162A4A',
       2000,
@@ -423,7 +423,7 @@ export class UpgradeModeController {
       if (this.timeRemainingMs <= 0) {
         this.state.showBanner(
           'UPGRADE TIME UP!',
-          `${this.candidate.fromName} NEEDS MORE XP`,
+          `${this.candidate.fromName} NEEDS MORE TTP`,
           PALETTE.WHITE,
           PALETTE.MUTED,
           1700,
@@ -480,14 +480,14 @@ export class UpgradeModeController {
         registerUpgradedCatch(this.state, upgraded.tableId, upgraded.toId, upgraded.isVariant);
         this.state.recordUpgradeComplete();
         this.state.addScore(10_000, false, 180, 420, '#FFE066');
-        this.state.shopStore.addCredits(400);
+        this.state.shopStore.addCredits(200);
         this.state.ballSaverRemainingMs = Math.max(
           this.state.ballSaverRemainingMs,
           GAME_RULES.EASY_MODE_EXIT_SAVER_MS,
         );
         this.state.showBanner(
-          `UPGRADED! ${upgraded.isVariant ? '* ' : ''}${upgraded.toName}!`,
-          '+10,000 PTS  +400 CR  INDEX UP!',
+          `ESCALATED! ${upgraded.isVariant ? '* ' : ''}${upgraded.toName}!`,
+          '+10,000 PTS  +200 CR  INDEX UP!',
           PALETTE.WHITE,
           '#1E6E43',
           2600,

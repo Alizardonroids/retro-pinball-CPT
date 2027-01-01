@@ -55,60 +55,52 @@ function drawTableSpeciesSprite(
   ctx.restore();
 }
 
-function traceExpLetterPaths(ctx: CanvasRenderingContext2D): void {
-  // Bold chunky block letters "EXP" centered at (0, 0): total width 38px (-19..+19), height 16px (-8..+8)
+function traceTtpLetterPaths(ctx: CanvasRenderingContext2D): void {
+  // Bold chunky block letters "TTP" centered at (0, 0): total width 38px (-19..+19), height 16px (-8..+8)
   ctx.beginPath();
 
-  // Letter 'E' (x: -19..-9, y: -8..+8)
+  // First letter 'T' (x: -19..-7.5, y: -8..+8, stem: -15.2..-11.3)
   ctx.moveTo(-19, -8);
-  ctx.lineTo(-9, -8);
-  ctx.lineTo(-9, -4.4);
-  ctx.lineTo(-14.6, -4.4);
-  ctx.lineTo(-14.6, -1.7);
-  ctx.lineTo(-10, -1.7);
-  ctx.lineTo(-10, 1.7);
-  ctx.lineTo(-14.6, 1.7);
-  ctx.lineTo(-14.6, 4.4);
-  ctx.lineTo(-9, 4.4);
-  ctx.lineTo(-9, 8);
-  ctx.lineTo(-19, 8);
+  ctx.lineTo(-7.5, -8);
+  ctx.lineTo(-7.5, -4.6);
+  ctx.lineTo(-11.3, -4.6);
+  ctx.lineTo(-11.3, 8);
+  ctx.lineTo(-15.2, 8);
+  ctx.lineTo(-15.2, -4.6);
+  ctx.lineTo(-19, -4.6);
   ctx.closePath();
 
-  // Letter 'X' (x: -6..+6, y: -8..+8)
-  ctx.moveTo(-6, -8);
-  ctx.lineTo(-1.5, -8);
-  ctx.lineTo(0, -3.4);
-  ctx.lineTo(1.5, -8);
+  // Second letter 'T' (x: -5.5..+6, y: -8..+8, stem: -1.7..+2.2)
+  ctx.moveTo(-5.5, -8);
   ctx.lineTo(6, -8);
-  ctx.lineTo(2.4, 0);
-  ctx.lineTo(6, 8);
-  ctx.lineTo(1.5, 8);
-  ctx.lineTo(0, 3.4);
-  ctx.lineTo(-1.5, 8);
-  ctx.lineTo(-6, 8);
-  ctx.lineTo(-2.4, 0);
+  ctx.lineTo(6, -4.6);
+  ctx.lineTo(2.2, -4.6);
+  ctx.lineTo(2.2, 8);
+  ctx.lineTo(-1.7, 8);
+  ctx.lineTo(-1.7, -4.6);
+  ctx.lineTo(-5.5, -4.6);
   ctx.closePath();
 
-  // Letter 'P' outer (x: +9..+19, y: -8..+8)
-  ctx.moveTo(9, -8);
-  ctx.lineTo(16.6, -8);
+  // Letter 'P' outer (x: +8.5..+19, y: -8..+8) with beveled bowl corners
+  ctx.moveTo(8.5, -8);
+  ctx.lineTo(16.4, -8);
   ctx.lineTo(19, -5.6);
   ctx.lineTo(19, 0.2);
-  ctx.lineTo(16.6, 2.6);
-  ctx.lineTo(13.2, 2.6);
-  ctx.lineTo(13.2, 8);
-  ctx.lineTo(9, 8);
+  ctx.lineTo(16.4, 2.4);
+  ctx.lineTo(12.8, 2.4);
+  ctx.lineTo(12.8, 8);
+  ctx.lineTo(8.5, 8);
   ctx.closePath();
 
-  // Letter 'P' inner counter cutout (opposite winding for evenodd fill)
-  ctx.moveTo(13.2, -4.6);
-  ctx.lineTo(15.2, -4.6);
-  ctx.lineTo(15.2, -0.9);
-  ctx.lineTo(13.2, -0.9);
+  // Letter 'P' inner counter cutout (evenodd fill)
+  ctx.moveTo(12.8, -4.6);
+  ctx.lineTo(15.0, -4.6);
+  ctx.lineTo(15.0, -0.9);
+  ctx.lineTo(12.8, -0.9);
   ctx.closePath();
 }
 
-function draw3DExpLetters(
+function draw3DTtpLetters(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -148,7 +140,7 @@ function draw3DExpLetters(
     ctx.save();
     ctx.translate(sinSpin * layer.depth * baseScale, layer.depth * 0.45 * baseScale);
     ctx.scale(baseScale * flipX, baseScale);
-    traceExpLetterPaths(ctx);
+    traceTtpLetterPaths(ctx);
     ctx.fillStyle = layer.fill;
     ctx.fill('evenodd');
     if (layer.stroke && layer.lw) {
@@ -173,13 +165,13 @@ function draw3DExpLetters(
     faceGrad.addColorStop(1, '#E6881A');
   }
 
-  traceExpLetterPaths(ctx);
+  traceTtpLetterPaths(ctx);
   ctx.fillStyle = faceGrad;
   ctx.fill('evenodd');
 
-  // Animated diagonal white specular glint clipped strictly inside the "EXP" letters
+  // Animated diagonal white specular glint clipped strictly inside the "TTP" letters
   ctx.save();
-  traceExpLetterPaths(ctx);
+  traceTtpLetterPaths(ctx);
   ctx.clip('evenodd');
   const glintCycle = ((tSec * 0.95 + phaseOffset * 0.25) % 1 + 1) % 1;
   const glintX = -32 + glintCycle * 64;
@@ -200,12 +192,12 @@ function draw3DExpLetters(
   ctx.strokeStyle = 'rgba(255, 254, 232, 0.8)';
   ctx.lineWidth = 1.6;
   ctx.translate(0, 0.9);
-  traceExpLetterPaths(ctx);
+  traceTtpLetterPaths(ctx);
   ctx.stroke();
   ctx.restore();
 
   // Crisp outer contour around the front face (kept readable at compact ~16px size)
-  traceExpLetterPaths(ctx);
+  traceTtpLetterPaths(ctx);
   ctx.strokeStyle = isEdgeOn ? '#FFFCE0' : '#070B14';
   ctx.lineWidth = 2.6;
   ctx.stroke();
@@ -213,7 +205,7 @@ function draw3DExpLetters(
   ctx.restore();
 }
 
-function drawExpBubbleToken(
+function drawTtpBubbleToken(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -267,12 +259,12 @@ function drawExpBubbleToken(
   ctx.arc(0, bobY, pulseR, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Layers 3–5: Gently breathing clear glass bubble encapsulating the 3D spinning "EXP"
+  // Layers 3–5: Gently breathing clear glass bubble encapsulating the 3D spinning "TTP"
   ctx.save();
   ctx.translate(0, bobY);
   ctx.scale(rx / r, ry / r);
 
-  // Layer 3: Subtle dark-tinted interior gradient so spinning gold "EXP" pops over any table palette
+  // Layer 3: Subtle dark-tinted interior gradient so spinning gold "TTP" pops over any table palette
   const backGrad = ctx.createRadialGradient(-r * 0.22, -r * 0.25, r * 0.1, 0, 0, r);
   backGrad.addColorStop(0, 'rgba(12, 24, 46, 0.36)');
   backGrad.addColorStop(0.58, 'rgba(18, 38, 66, 0.24)');
@@ -283,8 +275,8 @@ function drawExpBubbleToken(
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Layer 4: 3D spinning gold "EXP" letters inside the bubble
-  draw3DExpLetters(ctx, 0, 0, tSec, phaseOffset, scale, 1, true);
+  // Layer 4: 3D spinning gold "TTP" letters inside the bubble
+  draw3DTtpLetters(ctx, 0, 0, tSec, phaseOffset, scale, 1, true);
 
   // Layer 5: Foreground glass sheen, contrast hairline, iridescent rim arcs & specular highlights
   const sheenGrad = ctx.createRadialGradient(-r * 0.35, -r * 0.38, 1, -r * 0.25, -r * 0.28, r * 0.78);
@@ -360,7 +352,7 @@ function drawExpBubbleToken(
   ctx.restore();
 }
 
-function drawExpBubblePop(
+function drawTtpBubblePop(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -412,8 +404,8 @@ function drawExpBubblePop(
   }
   ctx.restore();
 
-  // Freed 3D "EXP" rising, scaling up, and fading out cleanly
-  draw3DExpLetters(ctx, x, y - prog * 16, tSec, phaseOffset, 1 + prog * 0.5, alpha, false);
+  // Freed 3D "TTP" rising, scaling up, and fading out cleanly
+  draw3DTtpLetters(ctx, x, y - prog * 16, tSec, phaseOffset, 1 + prog * 0.5, alpha, false);
 }
 
 export class UpgradeModeRenderer {
@@ -426,7 +418,7 @@ export class UpgradeModeRenderer {
     if (!evo.isActive() || !evo.candidate) return;
     const tSec = evo.elapsedMs / 1000;
 
-    // 1. World-space glowing EXP Orb during HUNTING (1 active orb at a time)
+    // 1. World-space glowing TTP Orb during HUNTING (1 active orb at a time)
     if (evo.phase === 'HUNTING') {
       ctx.save();
       ctx.beginPath();
@@ -440,14 +432,14 @@ export class UpgradeModeRenderer {
         const oy = orb.y;
 
         if (orb.collected) {
-          // Bubble-pop burst ring + droplets as the freed 3D "EXP" rises and fades out
+          // Bubble-pop burst ring + droplets as the freed 3D "TTP" rises and fades out
           const prog = 1 - orb.collectFlashMs / 450;
-          drawExpBubblePop(ctx, ox, oy, prog, tSec, orb.phaseOffset);
+          drawTtpBubblePop(ctx, ox, oy, prog, tSec, orb.phaseOffset);
           continue;
         }
 
-        // Iridescent clear glass bubble encapsulating the spinning 3D gold "EXP" letters
-        drawExpBubbleToken(ctx, ox, oy, tSec, orb.phaseOffset, 1, 1);
+        // Iridescent clear glass bubble encapsulating the spinning 3D gold "TTP" letters
+        drawTtpBubbleToken(ctx, ox, oy, tSec, orb.phaseOffset, 1, 1);
       }
       ctx.restore();
 
@@ -563,7 +555,7 @@ export class UpgradeModeRenderer {
 
       drawPixelText(
         ctx,
-        isRevealed ? 'UPGRADED!' : 'EVOLVING...',
+        isRevealed ? 'ESCALATED!' : 'ESCALATING...',
         cx,
         cy - 70,
         isRevealed ? '#8CE6A8' : '#FFE066',

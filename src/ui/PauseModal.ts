@@ -550,7 +550,7 @@ export class PauseModal {
       const rackBtn = document.createElement('button');
       rackBtn.type = 'button';
       rackBtn.className = 'pause-secondary-btn';
-      rackBtn.textContent = `⚙ PELICAN CASE TOOLSET (${this.state.toolsetStore.getEquippedCount()}/4)`;
+      rackBtn.textContent = `⚙ PELICAN CASE TOOLSET (${this.state.toolsetStore.getEquippedCount()}/${this.state.toolsetStore.getMaxEquippedPerks()})`;
       rackBtn.addEventListener('click', () => {
         this.onOpenToolset?.();
       });

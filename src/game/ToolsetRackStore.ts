@@ -1,8 +1,10 @@
 import { GAME_RULES } from '../config/constants';
 import {
+  BASE_EQUIPPED_PERKS,
+  EQUIP_SLOT_UPGRADE_COSTS,
+  getMaxPossibleEquipSlots,
   getPerksForTable,
   getPerkSpec,
-  MAX_EQUIPPED_PERKS,
   TOOLSET_PERK_CATALOG,
   type ToolsetPerkId,
 } from '../config/cptConfig';
@@ -17,6 +19,7 @@ export interface ToolsetTableSaveData {
   credits: number;
   unlocked: Record<ToolsetPerkId, boolean>;
   equipped: ToolsetPerkId[];
+  extraSlots: number;
   selectedMusicTrack: MusicTrackId;
 }
 
@@ -42,6 +45,7 @@ function createDefaultSave(): ToolsetTableSaveData {
     credits: 0,
     unlocked: createDefaultUnlocked(),
     equipped: [],
+    extraSlots: 0,
     selectedMusicTrack: 't1Track1',
   };
 }
@@ -85,6 +89,11 @@ export class ToolsetRackStore {
         }
       }
 
+      const maxPossible = getMaxPossibleEquipSlots(tableId);
+      const maxExtra = Math.max(0, maxPossible - BASE_EQUIPPED_PERKS);
+      const extraSlots = safeInt(parsed.extraSlots, 0, maxExtra, 0);
+      const maxSlots = Math.min(maxPossible, BASE_EQUIPPED_PERKS + extraSlots);
+
       const allowedIds = new Set(getPerksForTable(tableId).map((p) => p.id));
       const equipped: ToolsetPerkId[] = [];
       if (Array.isArray(parsed.equipped)) {
@@ -94,7 +103,7 @@ export class ToolsetRackStore {
             allowedIds.has(id as ToolsetPerkId) &&
             unlocked[id as ToolsetPerkId] &&
             !equipped.includes(id as ToolsetPerkId) &&
-            equipped.length < MAX_EQUIPPED_PERKS
+            equipped.length < maxSlots
           ) {
             equipped.push(id as ToolsetPerkId);
           }
@@ -111,6 +120,7 @@ export class ToolsetRackStore {
         credits: safeInt(parsed.credits, 0, MAX_CREDITS, 0),
         unlocked,
         equipped,
+        extraSlots,
         selectedMusicTrack,
       };
     } catch {
@@ -197,6 +207,57 @@ export class ToolsetRackStore {
     return this.tables[tableId]?.equipped.length ?? 0;
   }
 
+  getExtraSlots(tableId: TableSlotId = this.activeTableId): number {
+    const maxExtra = Math.max(0, getMaxPossibleEquipSlots(tableId) - BASE_EQUIPPED_PERKS);
+    return Math.min(maxExtra, Math.max(0, this.tables[tableId]?.extraSlots ?? 0));
+  }
+
+  getMaxPossibleSlots(tableId: TableSlotId = this.activeTableId): number {
+    return getMaxPossibleEquipSlots(tableId);
+  }
+
+  getMaxEquippedPerks(tableId: TableSlotId = this.activeTableId): number {
+    return Math.min(
+      getMaxPossibleEquipSlots(tableId),
+      BASE_EQUIPPED_PERKS + this.getExtraSlots(tableId),
+    );
+  }
+
+  getNextSlotUpgradeCost(tableId: TableSlotId = this.activeTableId): number | null {
+    const extra = this.getExtraSlots(tableId);
+    const currentMax = this.getMaxEquippedPerks(tableId);
+    const tableCap = this.getMaxPossibleSlots(tableId);
+    if (currentMax >= tableCap || extra >= EQUIP_SLOT_UPGRADE_COSTS.length) {
+      return null;
+    }
+    return EQUIP_SLOT_UPGRADE_COSTS[extra];
+  }
+
+  purchaseEquipSlot(tableId: TableSlotId = this.activeTableId): {
+    ok: boolean;
+    reason?: 'maxed' | 'insufficient_credits';
+    newMaxSlots: number;
+    cost: number;
+  } {
+    const data = this.tables[tableId];
+    const currentMax = this.getMaxEquippedPerks(tableId);
+    const cost = this.getNextSlotUpgradeCost(tableId);
+    if (!data || cost === null) {
+      return { ok: false, reason: 'maxed', newMaxSlots: currentMax, cost: 0 };
+    }
+    if (data.credits < cost) {
+      return { ok: false, reason: 'insufficient_credits', newMaxSlots: currentMax, cost };
+    }
+    data.credits -= cost;
+    data.extraSlots = this.getExtraSlots(tableId) + 1;
+    this.saveTable(tableId);
+    return {
+      ok: true,
+      newMaxSlots: this.getMaxEquippedPerks(tableId),
+      cost,
+    };
+  }
+
   unlockPerk(perkId: ToolsetPerkId, tableId: TableSlotId = this.activeTableId): {
     ok: boolean;
     reason?: 'NOT_ALLOWED' | 'ALREADY_UNLOCKED' | 'INSUFFICIENT_CREDITS';
@@ -216,7 +277,7 @@ export class ToolsetRackStore {
     data.credits -= spec.cost;
     data.unlocked[perkId] = true;
     let autoEquipped = false;
-    if (data.equipped.length < MAX_EQUIPPED_PERKS && !data.equipped.includes(perkId)) {
+    if (data.equipped.length < this.getMaxEquippedPerks(tableId) && !data.equipped.includes(perkId)) {
       data.equipped.push(perkId);
       autoEquipped = true;
     }
@@ -242,7 +303,7 @@ export class ToolsetRackStore {
       this.saveTable(tableId);
       return { ok: true, equipped: false };
     }
-    if (data.equipped.length >= MAX_EQUIPPED_PERKS) {
+    if (data.equipped.length >= this.getMaxEquippedPerks(tableId)) {
       return { ok: false, equipped: false, reason: 'SLOTS_FULL' };
     }
     data.equipped.push(perkId);

@@ -531,11 +531,12 @@ export class TitleScreenModal {
 
     if (this.onOpenToolset && isPlayable) {
       const eqCount = this.state.toolsetStore.getEquippedCount(spec.id);
+      const maxSlots = this.state.toolsetStore.getMaxEquippedPerks(spec.id);
       const rackBtn = document.createElement('button');
       rackBtn.type = 'button';
       rackBtn.className = 'title-sec-btn';
       rackBtn.classList.add('title-grid-span-full');
-      rackBtn.textContent = `⚙ PELICAN CASE TOOLSET (${eqCount}/4 LOCKED)`;
+      rackBtn.textContent = `⚙ PELICAN CASE TOOLSET (${eqCount}/${maxSlots} LOCKED)`;
       rackBtn.addEventListener('click', () => {
         this.audio.unlock();
         this.audio.playMenuTick?.();

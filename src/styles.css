@@ -4505,7 +4505,8 @@ html[data-theme='table5'] .pause-challenge-row.done {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   padding: 6px 8px;
   background: #0D141F;
   border: 1px solid rgba(255, 255, 255, 0.18);
@@ -4522,6 +4523,7 @@ html[data-theme='table5'] .pause-challenge-row.done {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .toolset-slot-chip {
   font-size: 8px;
@@ -4580,6 +4582,10 @@ html[data-theme='table5'] .pause-challenge-row.done {
   background: #122E22;
   border-color: #5CE68A;
 }
+.toolset-row.slot-upgrade {
+  background: linear-gradient(90deg, rgba(46, 36, 12, 0.85), rgba(20, 29, 43, 0.92));
+  border-color: rgba(255, 224, 102, 0.55);
+}
 .toolset-row.armory-locked {
   opacity: 0.68;
   background: #101622;
@@ -4618,6 +4624,7 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .toolset-cat.cat-offensive { background: #6E281C; color: #FFD8CC; }
 .toolset-cat.cat-defensive { background: #1D5748; color: #C9FFE9; }
 .toolset-cat.cat-forensic { background: #4F2D6E; color: #EFDBFF; }
+.toolset-cat.cat-upgrade { background: #6B500C; color: #FFF3B0; }
 .toolset-act-btn {
   appearance: none;
   flex-shrink: 0;
@@ -4639,6 +4646,13 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 .toolset-act-btn.equip { background: #265E9E; color: #FFFFFF; }
 .toolset-act-btn.locked { background: #1F7A47; color: #FFFFFF; border-color: #8CF5B2; }
+.toolset-act-btn.maxed {
+  background: #182E26;
+  color: #8CE6A8;
+  border-color: rgba(140, 230, 168, 0.5);
+  cursor: default;
+  font-size: 8px;
+}
 
 /* AAR & Log Grade Modal */
 .aar-card {

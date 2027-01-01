@@ -56,7 +56,7 @@ export const DAILY_CHALLENGE_POOL: readonly DailyChallengeSpec[] = [
   { id: 'tier3_ball_stage', title: 'TIER 3 UPGRADE', description: 'Upgrade your pinball to Tier 3 (3x) or higher', kind: 'ballStage', target: 2 },
   { id: 'kickback_2', title: 'OUTLANE GUARD', description: 'Trigger 2 Outlane Kickback saves today', kind: 'kickback', target: 2 },
   { id: 'boss_win_1', title: 'BOSS DUEL', description: 'Defeat any Table Boss in a Boss Arena today', kind: 'bossWin', target: 1 },
-  { id: 'upgrade_1', title: 'DAILY UPGRADE', description: 'Complete 1 XP Upgrade Mode session today', kind: 'upgrade', target: 1 },
+  { id: 'upgrade_1', title: 'DAILY UPGRADE', description: 'Complete 1 TTP Upgrade Mode session today', kind: 'upgrade', target: 1 },
   { id: 'roulette_2', title: 'ROULETTE SPIN', description: 'Spin Table 1 Center Roulette 2 times today', kind: 'roulette', target: 2, tableId: 'table1' },
   { id: 'full_emblem_1', title: 'EMBLEM SWEEP', description: 'Clear all 3 Run Challenges in a single game', kind: 'fullEmblem', target: 3 },
   { id: 'shop_buy_2', title: 'ARMORY RUN', description: 'Unlock 2 perks in the table Armory today', kind: 'shopBuy', target: 2 },
@@ -158,7 +158,7 @@ export class DailyChallengeStore {
   }
 
   private computeReward(streak: number): number {
-    return Math.min(1000, 500 + Math.max(0, streak) * 100);
+    return Math.min(500, 250 + Math.max(0, streak) * 50);
   }
 
   getStatus(): DailyChallengeStatus {

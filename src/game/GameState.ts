@@ -267,7 +267,7 @@ export class GameState {
       return;
     }
 
-    this.shopStore.addCredits(120);
+    this.shopStore.addCredits(60);
     this.addScore(1500, true, px, py - 24, PALETTE.YELLOW);
 
     const nextHint = res.nextStep ? `NEXT: ${res.nextStep.actionInstruction}` : 'OBJECTIVE CLEARED';
@@ -357,10 +357,10 @@ export class GameState {
       case 'evo_accelerator':
         if (!this.upgradeModeQueued && getUnupgradedCandidates(this, this.activeTableId).length > 0) {
           this.upgradeModeQueued = true;
-          return 'UPGRADE MODE QUEUED!';
+          return 'TTP HUNT QUEUED!';
         }
         this.addScore(3000, false, 180, 320, '#FFE066');
-        return '+3,000 EVO BONUS!';
+        return '+3,000 TTP BONUS!';
       case 'crew_sync_boost':
         this.multiplier = Math.min(GAME_RULES.MAX_MULTIPLIER, this.multiplier + 1);
         this.addScore(1500, true, 180, 320, '#3EC4D4');
@@ -383,11 +383,11 @@ export class GameState {
         return 'YARA SWEEP +2.5K!';
       }
       case 'th_pcap_dump': {
-        this.toolsetStore.addCredits(80, true);
+        this.toolsetStore.addCredits(60, true);
         this.addScore(1500, true, 180, 320, '#48C2E6');
         const res = this.mission.advanceActiveObjectiveByConsumable(1, spec.hudTag);
         this.handleMissionStepResult(res, 180, 320, spec.hudTag);
-        return 'PCAP +1 TASK +80 CR';
+        return 'PCAP +1 TASK +60 CR';
       }
       case 'pt_cli_macro': {
         this.addScore(2500, true, 180, 320, '#FF8C2E');
@@ -495,7 +495,7 @@ export class GameState {
     const report = this.mission.finalizeRunForAar(true);
     this.lastAarReport = report;
     const converted = Math.floor(this.score / CREDIT_REWARDS.SCORE_DIVISOR_ON_GAME_OVER);
-    this.lastRunCreditsEarned = this.shopStore.addCredits(converted + 400);
+    this.lastRunCreditsEarned = this.shopStore.addCredits(converted + 200);
     this.missionLog.recordRunResult({
       tableId: report.tableId,
       otSiteId: report.tableId === 'table5' ? report.otSiteId : undefined,
@@ -1882,7 +1882,7 @@ export class GameState {
 
     // Hits 1 & 2 of 3: award bonus points & Credits while Cyber Worm stays coiled for the 3rd finishing hit!
     if (hitCount < 3) {
-      this.shopStore.addCredits(50);
+      this.shopStore.addCredits(25);
       const pts = this.addScore(1000, true, x, y - 12, PALETTE.BLUE);
       this.registerMajorShot(x, y);
       this.showBanner(

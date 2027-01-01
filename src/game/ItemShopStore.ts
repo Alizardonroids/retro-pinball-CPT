@@ -144,7 +144,7 @@ export const CONSUMABLE_CATALOG: readonly ConsumableItemSpec[] = [
     id: 'upgradeCore',
     name: 'UPGRADE CORE',
     cost: 1500,
-    description: 'Launches 30s XP Upgrade Mode on exit!',
+    description: 'Launches 30s TTP Upgrade Mode on exit!',
   },
   {
     id: 'ballTierUp',

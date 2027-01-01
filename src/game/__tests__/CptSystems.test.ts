@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { APP_VERSION } from '../../config/constants';
+import { APP_VERSION, CREDIT_REWARDS } from '../../config/constants';
 import {
   ACTIVE_CPT_TABLES,
+  BASE_EQUIPPED_PERKS,
   buildMissionQueue,
   CREW_ROLE_LABELS,
   CREW_SYNC_STAGES,
+  EQUIP_SLOT_UPGRADE_COSTS,
   FIELD_CONSUMABLE_CATALOG,
   getConsumablesForTable,
+  getFieldConsumableSpec,
+  getMaxPossibleEquipSlots,
   getPerkSpec,
   getPerksForTable,
   isRoeEnforcedTable,
@@ -19,10 +23,12 @@ import {
 import { MITRE_TTP_CATALOG } from '../../config/mitreCatalog';
 import { RELEASE_NOTES } from '../../config/releaseNotes';
 import { TABLE_CATALOG } from '../../config/tables';
+import { UpgradeModeRenderer } from '../../render/UpgradeModeRenderer';
 import { getThreatIntelCaptureSummary } from '../../ui/AchievementsModal';
 import { ItemShopModal } from '../../ui/ItemShopModal';
 import { ACHIEVEMENT_CATALOG } from '../AchievementData';
 import { BOSS_ARENA_CONFIGS } from '../BossArenaConfig';
+import { DailyChallengeStore } from '../DailyChallenge';
 import { BALL_COLOR_THEMES, GameState } from '../GameState';
 import { TABLE1_SPECIMEN_ROSTER } from '../Table1CompendiumData';
 import { TABLE2_SPECIMEN_ROSTER } from '../Table2CompendiumData';
@@ -176,7 +182,7 @@ describe('CPT Retro Pinball systems', () => {
     expect(state.toolsetStore.unlockPerk('laptops', 'table2').autoEquipped).toBe(true);
     expect(state.toolsetStore.unlockPerk('kali', 'table2').autoEquipped).toBe(true);
     expect(state.toolsetStore.unlockPerk('nmap', 'table2').autoEquipped).toBe(false);
-    expect(state.toolsetStore.getEquippedCount('table2')).toBe(MAX_EQUIPPED_PERKS);
+    expect(state.toolsetStore.getEquippedCount('table2')).toBe(BASE_EQUIPPED_PERKS);
     expect(state.toolsetStore.toggleLockPerk('nmap', 'table2').reason).toBe('SLOTS_FULL');
 
     // Unequip one and lock nmap in
@@ -343,10 +349,11 @@ describe('CPT Retro Pinball systems', () => {
     }
   });
 
-  it('syncs v1.7.3 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
-    expect(APP_VERSION).toBe('1.7.3');
-    expect(RELEASE_NOTES[0]?.version).toBe('1.7.3');
+  it('syncs v1.8.0 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
+    expect(APP_VERSION).toBe('1.8.0');
+    expect(RELEASE_NOTES[0]?.version).toBe('1.8.0');
     expect(RELEASE_NOTES.map((r) => r.version)).toEqual([
+      '1.8.0',
       '1.7.3',
       '1.7.2',
       '1.7.1',
@@ -359,6 +366,86 @@ describe('CPT Retro Pinball systems', () => {
       '1.1.0',
       '1.0.0',
     ]);
+  });
+
+  it('rebalances credits economy, supports Pelican Case slot expansion (4->8 clamped), and uses TTP copy', () => {
+    expect(BASE_EQUIPPED_PERKS).toBe(4);
+    expect(MAX_EQUIPPED_PERKS).toBe(8);
+    expect(EQUIP_SLOT_UPGRADE_COSTS).toEqual([2000, 3500, 5000, 7000]);
+    expect(getMaxPossibleEquipSlots('table1')).toBe(6);
+    expect(getMaxPossibleEquipSlots('table2')).toBe(8);
+    expect(getMaxPossibleEquipSlots('table3')).toBe(8);
+    expect(getMaxPossibleEquipSlots('table5')).toBe(8);
+
+    // Economy rebalance sanity checks
+    expect(CREDIT_REWARDS.POP_BUMPER).toBe(2);
+    expect(CREDIT_REWARDS.TABLE_BOSS_DEFEAT).toBe(550);
+    expect(CREDIT_REWARDS.CAPTURE_SUCCESS).toBe(135);
+    expect(CREDIT_REWARDS.SCORE_DIVISOR_ON_GAME_OVER).toBe(200);
+    expect(getPerkSpec('fly_away_kit')?.cost).toBe(700);
+    expect(getPerkSpec('c2_framework')?.cost).toBe(2650);
+    expect(getFieldConsumableSpec('extra_ball_req')?.cost).toBe(650);
+    expect(getFieldConsumableSpec('th_pcap_dump')?.shortEffect).toContain('+60 CR');
+    expect(getFieldConsumableSpec('evo_accelerator')?.name).toBe('TTP ACCELERATOR');
+    expect(getFieldConsumableSpec('evo_accelerator')?.hudTag).toBe('TTP');
+
+    // Halved achievements & daily challenge payout bounds
+    expect(ACHIEVEMENT_CATALOG.find((a) => a.id === 'sandworm')?.rewardCredits).toBe(500);
+    expect(ACHIEVEMENT_CATALOG.find((a) => a.id === 'beacon_c2')?.rewardCredits).toBe(150);
+
+    // Legacy save missing extraSlots cleanly defaults to 0 (4 slots)
+    window.localStorage.setItem(
+      'cpt-pinball:toolset:v1:table1',
+      JSON.stringify({
+        credits: 6000,
+        unlocked: { fly_away_kit: true, nodes: true, laptops: true, wireguard_keys: true, sensors: true },
+        equipped: ['fly_away_kit', 'nodes', 'laptops', 'wireguard_keys', 'sensors'],
+      }),
+    );
+
+    const state = new GameState();
+    state.setActiveTable('table1');
+    expect(state.toolsetStore.getExtraSlots('table1')).toBe(0);
+    expect(state.toolsetStore.getMaxEquippedPerks('table1')).toBe(4);
+    expect(state.toolsetStore.getEquippedCount('table1')).toBe(4); // clamped to 4 on legacy load
+    expect(state.toolsetStore.getNextSlotUpgradeCost('table1')).toBe(2000);
+
+    // Expand Table 1: 4 -> 5 (2000 CR) -> 6 (3500 CR) -> maxed at 6
+    const p1 = state.toolsetStore.purchaseEquipSlot('table1');
+    expect(p1).toEqual({ ok: true, newMaxSlots: 5, cost: 2000 });
+    expect(state.toolsetStore.getBalanceForTable('table1')).toBe(4000);
+    expect(state.toolsetStore.getNextSlotUpgradeCost('table1')).toBe(3500);
+
+    const p2 = state.toolsetStore.purchaseEquipSlot('table1');
+    expect(p2).toEqual({ ok: true, newMaxSlots: 6, cost: 3500 });
+    expect(state.toolsetStore.getBalanceForTable('table1')).toBe(500);
+    expect(state.toolsetStore.getNextSlotUpgradeCost('table1')).toBeNull();
+
+    const pMax = state.toolsetStore.purchaseEquipSlot('table1');
+    expect(pMax.ok).toBe(false);
+    expect(pMax.reason).toBe('maxed');
+
+    // Persistence round-trip
+    const stateReloaded = new GameState();
+    expect(stateReloaded.toolsetStore.getExtraSlots('table1')).toBe(2);
+    expect(stateReloaded.toolsetStore.getMaxEquippedPerks('table1')).toBe(6);
+
+    // Insufficient credits rejection on Table 2
+    state.setActiveTable('table2');
+    state.shopStore.addCredits(1999, true);
+    const pFail = state.toolsetStore.purchaseEquipSlot('table2');
+    expect(pFail.ok).toBe(false);
+    expect(pFail.reason).toBe('insufficient_credits');
+    expect(state.toolsetStore.getMaxEquippedPerks('table2')).toBe(4);
+
+    // Expand Table 2 all the way to 8 slots
+    state.shopStore.addCredits(16000, true);
+    expect(state.toolsetStore.purchaseEquipSlot('table2').cost).toBe(2000);
+    expect(state.toolsetStore.purchaseEquipSlot('table2').cost).toBe(3500);
+    expect(state.toolsetStore.purchaseEquipSlot('table2').cost).toBe(5000);
+    expect(state.toolsetStore.purchaseEquipSlot('table2').cost).toBe(7000);
+    expect(state.toolsetStore.getMaxEquippedPerks('table2')).toBe(8);
+    expect(state.toolsetStore.getNextSlotUpgradeCost('table2')).toBeNull();
   });
 
   it('uses real specimen names across all active Evo chains (zero SPECIMEN placeholders)', () => {
@@ -570,6 +657,27 @@ describe('CPT Retro Pinball systems', () => {
         getPerksForTable('table1')[0],
       );
       expect(state.toolsetStore.isEquipped('fly_away_kit', 'table1')).toBe(false);
+
+      // Slot expansion is also strictly gated to the on-table Armory
+      state.shopStore.addCredits(2_000, true); // enough for 2000 + 3500 after 700 spent (6300 left)
+      const beforeStandaloneBal = state.toolsetStore.getBalanceForTable('table1');
+      (modal as unknown as { handleSlotExpansionAction: () => void }).handleSlotExpansionAction();
+      expect(state.toolsetStore.getMaxEquippedPerks('table1')).toBe(4);
+      expect(state.toolsetStore.getBalanceForTable('table1')).toBe(beforeStandaloneBal);
+
+      modal.open();
+      (modal as unknown as { handleSlotExpansionAction: () => void }).handleSlotExpansionAction();
+      expect(state.toolsetStore.getMaxEquippedPerks('table1')).toBe(5);
+      expect(state.toolsetStore.getBalanceForTable('table1')).toBe(beforeStandaloneBal - 2_000);
+
+      (modal as unknown as { handleSlotExpansionAction: () => void }).handleSlotExpansionAction();
+      expect(state.toolsetStore.getMaxEquippedPerks('table1')).toBe(6);
+      expect(state.toolsetStore.getBalanceForTable('table1')).toBe(beforeStandaloneBal - 5_500);
+
+      // Table 1 caps at 6 slots
+      (modal as unknown as { handleSlotExpansionAction: () => void }).handleSlotExpansionAction();
+      expect(state.toolsetStore.getMaxEquippedPerks('table1')).toBe(6);
+      expect(state.toolsetStore.getBalanceForTable('table1')).toBe(beforeStandaloneBal - 5_500);
     } finally {
       Object.defineProperty(globalThis, 'window', {
         configurable: true,
@@ -586,5 +694,118 @@ describe('CPT Retro Pinball systems', () => {
         });
       }
     }
+  });
+
+  it('bounds DailyChallengeStore rewards to CR 250-500 and renders TTP orbs/morph cleanly', () => {
+    const today = new Date();
+    const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    const freshStore = new DailyChallengeStore();
+    expect(freshStore.getStatus().rewardCredits).toBe(250);
+
+    window.localStorage.setItem(
+      'retro-pinball-baseline:daily:v1',
+      JSON.stringify({
+        dateKey,
+        progress: 0,
+        completed: false,
+        streak: 10,
+        lastCompletedDate: null,
+      }),
+    );
+    const highStreakStore = new DailyChallengeStore();
+    expect(highStreakStore.getStatus().rewardCredits).toBe(500);
+
+    // Mock 2D context to verify UpgradeModeRenderer TTP glyph, pop, and morph banners execute cleanly
+    const drawnTexts: string[] = [];
+    const noop = () => {};
+    const makeGrad = () => ({ addColorStop: noop });
+    const mockCtx = {
+      save: noop,
+      restore: noop,
+      beginPath: noop,
+      closePath: noop,
+      rect: noop,
+      clip: noop,
+      translate: noop,
+      scale: noop,
+      rotate: noop,
+      moveTo: noop,
+      lineTo: noop,
+      arc: noop,
+      ellipse: noop,
+      fill: noop,
+      stroke: noop,
+      strokeRect: noop,
+      fillRect: (x: number, y: number, w: number, h: number) => {
+        void x;
+        void y;
+        void w;
+        void h;
+      },
+      fillText: (text: string) => {
+        drawnTexts.push(text);
+      },
+      createLinearGradient: makeGrad,
+      createRadialGradient: makeGrad,
+      globalAlpha: 1,
+      lineJoin: 'round',
+      lineCap: 'round',
+      lineWidth: 1,
+      fillStyle: '#000',
+      strokeStyle: '#000',
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'top',
+    } as unknown as CanvasRenderingContext2D;
+
+    const renderer = new UpgradeModeRenderer();
+    const camera = { cameraY: 0, shakeX: 0, shakeY: 0 } as never;
+    const candidate = {
+      tableId: 'table1' as const,
+      fromId: 't1_01',
+      fromName: 'BEACON IMPLANT',
+      toId: 't1_02',
+      toName: 'DNS C2 TUNNEL',
+      isVariant: false,
+      isNewUpgrade: true,
+    };
+
+    // HUNTING with both an active TTP orb and a popped TTP orb flash
+    const huntingEvo = {
+      phase: 'HUNTING',
+      candidate,
+      elapsedMs: 1200,
+      timeRemainingMs: 24_000,
+      collectedCount: 1,
+      morphTimerMs: 0,
+      morphDurationMs: 2400,
+      orbs: [
+        { id: 1, x: 180, y: 360, collected: false, collectFlashMs: 0, phaseOffset: 0 },
+        { id: 2, x: 120, y: 320, collected: true, collectFlashMs: 225, phaseOffset: 1.1 },
+      ],
+      isActive: () => true,
+    } as never;
+    expect(() => renderer.render(mockCtx, huntingEvo, camera, false)).not.toThrow();
+
+    // MORPHING pre-reveal & post-reveal
+    const morphBase = {
+      phase: 'MORPHING',
+      candidate,
+      elapsedMs: 2500,
+      timeRemainingMs: 0,
+      collectedCount: 3,
+      morphTimerMs: 600,
+      morphDurationMs: 2400,
+      orbs: [],
+      isActive: () => true,
+    };
+    const morphPost = {
+      ...morphBase,
+      morphTimerMs: 2000,
+    };
+    expect(() => renderer.render(mockCtx, morphBase as never, camera, false)).not.toThrow();
+    expect(() => renderer.render(mockCtx, morphPost as never, camera, false)).not.toThrow();
+    expect(drawnTexts.every((t) => !/\b(EXP|XP|EVOLVING|UPGRADED!)\b/i.test(t))).toBe(true);
   });
 });

@@ -87,7 +87,7 @@ const TUTORIAL_PAGES: readonly TutorialPage[] = [
     ],
   },
   {
-    title: '5. WILD CATCH & EXP UPGRADES',
+    title: '5. WILD CATCH & TTP ESCALATION',
     tips: [
       {
         head: 'CAPTURE MODE & VARIANTS',
@@ -95,8 +95,8 @@ const TUTORIAL_PAGES: readonly TutorialPage[] = [
         accent: '#3EC4D4',
       },
       {
-        head: 'EXP ORB UPGRADE HUNTS',
-        text: 'Land on Roulette UPG or visit the table Armory, pick a caught target, and sweep 3 glowing XP Orbs before time runs out.',
+        head: 'TTP ORB ESCALATION HUNTS',
+        text: 'Land on Roulette UPG or visit the table Armory, pick a caught target, and sweep 3 glowing TTP Orbs before time runs out.',
         accent: '#8CE6A8',
       },
     ],
@@ -126,7 +126,7 @@ const TUTORIAL_PAGES: readonly TutorialPage[] = [
       },
       {
         head: 'DAILY STREAKS & 30 TROPHIES',
-        text: 'Check the Daily Challenge on the Table Select card for +CR 500 to +CR 1,000 streaks and unlock 30 persistent career Trophies!',
+        text: 'Check the Daily Challenge on the Table Select card for +CR 250 to +CR 500 streaks and unlock 30 persistent career Trophies!',
         accent: '#8CE6A8',
       },
     ],

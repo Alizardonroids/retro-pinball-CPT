@@ -5,6 +5,17 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.8.0",
+    "date": "2027-01-01",
+    "headline": "Credits Economy Rebalance: Reduced credit payouts across playfield…",
+    "badge": "NEW",
+    "highlights": [
+      "Credits Economy Rebalance: Reduced credit payouts across playfield shots, boss fights, missions, escalations, achievements, and daily challenge streaks by ~50% (SCORE_DIVISOR_ON_GAME_OVER: 200, Daily Challenge +CR 250–+CR 500), while scaling Pelican Case perk pricing (~1.75×, CR 700–2,650) and field consumables (~1.45×, CR 240–650; th_pcap_dump rebate +60 CR).",
+      "Purchasable Pelican Case Equip Slot Expansion: Starting capacity remains 4 active slots; added PELICAN FOAM INSERT (+1 SLOT) in the on-table Armory (CR 2,000 / 3,500 / 5,000 / 7,000) to expand up to 8 slots, clamped to each table's perk count (6 max on Table 1, 8 max on Tables 2, 3, and 5). Updated HUD, Pause, Title, and Armory counters to display dynamic X/Y slots with wrapped portrait slot chips and save-safe extraSlots migration.",
+      "TTP Escalation Polish: Replaced the 3D spinning gold EXP orb glyph and all user-facing EXP/XP/EVO copy with TTP (Tactics, Techniques & Procedures), renamed EVO ACCELERATOR → TTP ACCELERATOR (hudTag: 'TTP', keeping internal ID 'evo_accelerator' save-safe), updated 30S TTP HUNT and ESCALATING... / ESCALATED! banners, refreshed Tutorial and Daily Challenge copy, and replaced stale tutorial candidate labels with real Table 1 threat names."
+    ]
+  },
+  {
     "version": "1.7.3",
     "date": "2026-12-31",
     "headline": "Daemon Cove Anti-Stuck Protection: Aligned sweepACoveGuard flush…",
