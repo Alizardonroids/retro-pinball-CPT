@@ -5,6 +5,15 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "1.9.1",
+    "date": "2027-01-01",
+    "headline": "UI Touch & Pointer Registration Fix: Removed the unconditioned…",
+    "badge": "NEW",
+    "highlights": [
+      "UI Touch & Pointer Registration Fix: Removed the unconditioned full-viewport position: fixed; inset: 0; z-index: 65; rule on #intel-check-root and #intel-drill-root that intercepted all touch and click events while closed, added explicit .hidden { display: none; pointer-events: none; } guards, scoped z-index: 68 and safe-area padding onto .intel-backdrop, enabled touch-action: pan-y scrolling on .intel-card, and added ModalCssIntegrity.test.ts regression coverage."
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2027-01-01",
     "headline": "Cybersecurity Knowledge Base (80 Questions): Added curated, offline…",

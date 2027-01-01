@@ -2,6 +2,11 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [1.9.1] - 2027-01-01
+
+### Fixed
+- <!-- badge: UI --> **UI Touch & Pointer Registration Fix:** Removed the unconditioned full-viewport `position: fixed; inset: 0; z-index: 65;` rule on `#intel-check-root` and `#intel-drill-root` that intercepted all touch and click events while closed, added explicit `.hidden { display: none; pointer-events: none; }` guards, scoped `z-index: 68` and safe-area padding onto `.intel-backdrop`, enabled `touch-action: pan-y` scrolling on `.intel-card`, and added `ModalCssIntegrity.test.ts` regression coverage.
+
 ## [1.9.0] - 2027-01-01
 
 ### Added

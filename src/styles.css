@@ -5045,27 +5045,31 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 
 /* Tactical Intel Check & Intel Drill Modals (360x640 portrait-first) */
-#intel-check-root,
-#intel-drill-root {
-  position: fixed;
-  inset: 0;
-  z-index: 65;
+#intel-check-root.hidden,
+#intel-drill-root.hidden {
+  display: none;
+  pointer-events: none;
 }
 .intel-backdrop {
   position: fixed;
   inset: 0;
+  z-index: 68;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  padding: calc(var(--stage-pad-top, 10px) + 4px) 10px calc(var(--stage-pad-bottom, 10px) + 4px);
   background: rgba(5, 10, 18, 0.88);
   backdrop-filter: blur(2px);
+  pointer-events: auto;
+  touch-action: none;
 }
 .intel-card {
   width: 100%;
   max-width: 344px;
-  max-height: 92vh;
+  max-height: 100%;
   overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 7px;
