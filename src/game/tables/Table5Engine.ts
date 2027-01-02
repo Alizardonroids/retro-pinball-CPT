@@ -151,6 +151,32 @@ export interface SteelBallInstance {
   mezzStallMs: number;
 }
 
+export interface SteelPlcCoreLock {
+  lockedBallId: number | null;
+  lockFlashMs: number;
+  releaseCooldownMs: number;
+}
+
+export type SteelServoCranePhase =
+  | 'STOWED'
+  | 'EXTENDING'
+  | 'READY'
+  | 'CHARGING'
+  | 'SLINGING'
+  | 'RETRACTING';
+
+export interface SteelServoCraneState {
+  phase: SteelServoCranePhase;
+  phaseTimerMs: number;
+  readyRemainingMs: number;
+  extension: number;
+  swingAngle: number;
+  clawX: number;
+  clawY: number;
+  grabbedBallId: number | null;
+  flashMs: number;
+}
+
 export interface SteelSparkParticle {
   x: number;
   y: number;
@@ -243,6 +269,7 @@ interface SteelSavedRunState {
   ballSaverRemainingMs?: number;
   runConsumablePurchases?: Partial<Record<string, number>>;
   otFacilityLocked?: boolean;
+  otBusNextExitUp?: boolean;
   cptMission?: unknown;
   fieldGear?: unknown;
 }
@@ -305,6 +332,9 @@ export class Table5Engine {
   readonly magKickerPos = { x: 14, y: 578, radius: 9 };
   readonly rightMagKickerPos = { x: 308, y: 578, radius: 9 };
   readonly centerPinPos = { x: 161, y: 822 };
+  readonly coveRoofBumperPos = { x: 292, y: 356, radius: 12.5 };
+  readonly servoCraneAnchor = { x: 298, y: 406 };
+  readonly skywayDropNozzlePos = { x: 224, y: 38 };
 
   // Ramp, Descent, Skyway & Sub-Floor Conduit Tunnel C1-continuous curves
   readonly forgeRampPoints: Vec2[] = [];
@@ -400,6 +430,26 @@ export class Table5Engine {
   activeTunnelRides: SteelTunnelRide[] = [];
   tunnelEntryFlashMs = 0;
   tunnelExitFlashMs = 0;
+  otBusNextExitUp = true;
+  otBusLastExitDir: 'up' | 'down' = 'down';
+  plcCoreLock: SteelPlcCoreLock = {
+    lockedBallId: null,
+    lockFlashMs: 0,
+    releaseCooldownMs: 0,
+  };
+  coveRoofBumperFlashMs = 0;
+  private coveRoofBumperCooldownMs = 0;
+  servoCrane: SteelServoCraneState = {
+    phase: 'STOWED',
+    phaseTimerMs: 0,
+    readyRemainingMs: 0,
+    extension: 0,
+    swingAngle: 0,
+    clawX: 298,
+    clawY: 406,
+    grabbedBallId: null,
+    flashMs: 0,
+  };
   rampRide = {
     active: false,
     type: 'forge' as 'forge' | 'skyway',
@@ -718,12 +768,12 @@ export class Table5Engine {
       ),
     );
 
-    // 3. Outer-Arch Chrome Girder Skyway: starts (290,218) arching above I-R-O-N around dome (180,180) to (28,304)
+    // 3. #2 OT Busway (Skyway): starts (288,222) and curves up-left to overhead drop nozzle (224,38) above ML/CL/NA/HA
     const cx = 180;
     const cy = 180;
     const entryArcEnd = {
       x: cx + Math.cos(-18 * DEG_TO_RAD) * 148,
-      y: cy + Math.sin(-18 * DEG_TO_RAD) * 152,
+      y: cy + Math.sin(-18 * DEG_TO_RAD) * 146,
     };
     const entryPts = this.sampleCubicBezier(
       { x: 288, y: 222 },
@@ -734,29 +784,19 @@ export class Table5Engine {
     );
     this.skywayPoints.push(...entryPts);
 
-    const arcSteps = 26;
+    const arcSteps = 14;
     for (let i = 1; i <= arcSteps; i++) {
       const t = i / arcSteps;
-      const angle = (-18 - t * 144) * DEG_TO_RAD;
-      const rx = 148 + t * 8;
-      const ry = 152;
+      const angle = (-18 - t * 54) * DEG_TO_RAD; // -18 deg -> -72 deg
       this.skywayPoints.push({
-        x: cx + Math.cos(angle) * rx,
-        y: cy + Math.sin(angle) * ry,
+        x: cx + Math.cos(angle) * 148,
+        y: cy + Math.sin(angle) * 146,
       });
     }
-
-    const exitArcStart = this.skywayPoints[this.skywayPoints.length - 1];
-    const exitPts = this.sampleCubicBezier(
-      exitArcStart,
-      { x: 26, y: 186 },
-      { x: 28, y: 248 },
-      { x: 28, y: 304 },
-      6,
-    );
-    for (let i = 1; i < exitPts.length; i++) {
-      this.skywayPoints.push(exitPts[i]);
-    }
+    this.skywayPoints[this.skywayPoints.length - 1] = {
+      x: this.skywayDropNozzlePos.x,
+      y: this.skywayDropNozzlePos.y,
+    };
 
     // 4. Tier 0 Sub-Floor Steel Conduit Tunnel: (72,554) -> (238,178)
     this.steelTunnelPoints.push(
@@ -1283,7 +1323,8 @@ export class Table5Engine {
       ),
     );
 
-    // 10. 3x DropTarget Iron Drop Bank on Mid-Right: x = 278, y = [378, 406, 434] + zero-stick steel backing at x = 298 (<= 310)
+    // 10. 3x DropTarget DIN Breaker Bank on Mid-Right: x = 278, y = [378, 406, 434]
+    // Top pocket replaced with active SCADA Arc Micro-Bumper + sloped bridge wall to x=310
     const dropBankX = 278;
     const dropYs = [378, 406, 434];
     bodies.push(
@@ -1295,14 +1336,27 @@ export class Table5Engine {
         frictionStatic: 0.002,
         collisionFilter: { category: COLLISION_CATEGORY.PLAYFIELD },
       }),
-      Matter.Bodies.circle(298, 364, 12, {
-        isStatic: true,
-        label: 'drop-bank-bevel-top',
-        restitution: 0.6,
-        friction: 0.002,
-        frictionStatic: 0.002,
-        collisionFilter: { category: COLLISION_CATEGORY.PLAYFIELD },
-      }),
+      Matter.Bodies.circle(
+        this.coveRoofBumperPos.x,
+        this.coveRoofBumperPos.y,
+        this.coveRoofBumperPos.radius,
+        {
+          isStatic: true,
+          label: 'cove-roof-bumper',
+          restitution: 1.0,
+          friction: 0.002,
+          frictionStatic: 0.002,
+          collisionFilter: { category: COLLISION_CATEGORY.PLAYFIELD },
+        },
+      ),
+      this.wallSegment(
+        { x: 294, y: 344 },
+        { x: 311, y: 358 },
+        8,
+        'cove-roof-bridge',
+        0.65,
+        COLLISION_CATEGORY.PLAYFIELD,
+      ),
       Matter.Bodies.circle(298, 448, 12, {
         isStatic: true,
         label: 'drop-bank-bevel-bot',
@@ -1491,6 +1545,38 @@ export class Table5Engine {
     });
   }
 
+  isBallLockedInPlcCore(ballId: number): boolean {
+    return this.plcCoreLock.lockedBallId === ballId;
+  }
+
+  private isBallHeldByServoCrane(ballId: number): boolean {
+    return this.servoCrane.grabbedBallId === ballId;
+  }
+
+  private getPlungerBall(): SteelBallInstance | null {
+    if (this.bossArena.isActive()) return null;
+    const preferred = this.balls.find(
+      (inst) =>
+        inst.body === this.ball &&
+        !this.isBallRidingOrTunneling(inst.body.id) &&
+        !this.isBallLockedInPlcCore(inst.body.id) &&
+        !this.isBallHeldByServoCrane(inst.body.id) &&
+        inst.body.position.x > 316 &&
+        inst.body.position.y > 190,
+    );
+    if (preferred) return preferred;
+    return (
+      this.balls.find(
+        (inst) =>
+          !this.isBallRidingOrTunneling(inst.body.id) &&
+          !this.isBallLockedInPlcCore(inst.body.id) &&
+          !this.isBallHeldByServoCrane(inst.body.id) &&
+          inst.body.position.x > 316 &&
+          inst.body.position.y > 190,
+      ) ?? null
+    );
+  }
+
   private isBallRidingOrTunneling(ballId: number): boolean {
     if (this.activeRampRides.some((r) => r.ballId === ballId)) return true;
     if (this.activeTunnelRides.some((r) => r.ballId === ballId)) return true;
@@ -1521,18 +1607,74 @@ export class Table5Engine {
       y: tipCenterY,
     });
 
+    const chuteBall = this.getPlungerBall();
     if (
       this.plungerIsDragging &&
-      this.isBallInPlungerLane() &&
-      this.ball.position.y > this.plungerRestingY - this.plungerMaxPullPx - 30
+      chuteBall &&
+      chuteBall.body.position.y > this.plungerRestingY - this.plungerMaxPullPx - 30
     ) {
       const ballSeatY = tipCenterY - 6 - BALL_CONFIG.radius - 0.5;
-      Matter.Body.setPosition(this.ball, {
+      Matter.Body.setPosition(chuteBall.body, {
         x: this.plungerCenterX,
         y: ballSeatY,
       });
-      Matter.Body.setVelocity(this.ball, { x: 0, y: 0 });
+      Matter.Body.setVelocity(chuteBall.body, { x: 0, y: 0 });
     }
+  }
+
+  private spawnFreshBallInPlungerWithoutReset(): Matter.Body {
+    const spawnY = this.plungerRestingY - BALL_CONFIG.radius - 1;
+    const body = this.createBallBody(this.plungerCenterX, spawnY, MAIN_BALL_MASK);
+    Matter.Composite.add(this.world, body);
+    this.balls.push({
+      body,
+      roll: createBallRoll(),
+      rollPhase: 0,
+      rollAngle: 0,
+      prevX: body.position.x,
+      prevY: body.position.y,
+      layer: 'main',
+      elevationScale: 1.0,
+      mezzStallMs: 0,
+    });
+    this.ball = body;
+    this.cameraFocusBallId = body.id;
+    this.plungerPullRatio = 0;
+    this.plungerVisualPull = 0;
+    this.plungerSpringVelocity = 0;
+    this.plungerIsDragging = false;
+    this.plungerGateOpen = true;
+    this.plungerGateBody.collisionFilter.mask = 0;
+    this.syncPlungerTipBody();
+    this.rescueBoost.armed = false;
+    this.rescueBoost.projectileActive = false;
+    this.rescueBoost.hasLaunchedThisBall = false;
+    this.rescueBoost.peakReached = false;
+    this.rescueBoost.minYSeen = 798;
+    return body;
+  }
+
+  private resetServoCraneState(): void {
+    const heldId = this.servoCrane.grabbedBallId;
+    if (heldId !== null) {
+      const held = this.balls.find((b) => b.body.id === heldId);
+      if (held) {
+        held.layer = 'main';
+        held.elevationScale = 1.0;
+        held.body.collisionFilter.mask = MAIN_BALL_MASK;
+      }
+    }
+    this.servoCrane = {
+      phase: 'STOWED',
+      phaseTimerMs: 0,
+      readyRemainingMs: 0,
+      extension: 0,
+      swingAngle: 0,
+      clawX: this.servoCraneAnchor.x,
+      clawY: this.servoCraneAnchor.y,
+      grabbedBallId: null,
+      flashMs: 0,
+    };
   }
 
   spawnBallInPlunger(): void {
@@ -1566,6 +1708,10 @@ export class Table5Engine {
     this.plungerGateBody.collisionFilter.mask = 0;
     this.magLockHold.active = false;
     this.magLockHold.ballId = null;
+    this.plcCoreLock.lockedBallId = null;
+    this.plcCoreLock.lockFlashMs = 0;
+    this.plcCoreLock.releaseCooldownMs = 0;
+    this.resetServoCraneState();
     this.activeRampRides = [];
     this.activeTunnelRides = [];
     this.rampCooldownByBallId.clear();
@@ -1605,6 +1751,10 @@ export class Table5Engine {
     this.mezzanineOverdriveMs = 0;
     this.tunnelEntryFlashMs = 0;
     this.tunnelExitFlashMs = 0;
+    this.otBusNextExitUp = true;
+    this.otBusLastExitDir = 'down';
+    this.coveRoofBumperFlashMs = 0;
+    this.coveRoofBumperCooldownMs = 0;
     this.centerPinFlashMs = 0;
     this.magKickerFlashMs = 0;
     this.magKickerCooldownMs = 0;
@@ -1623,6 +1773,12 @@ export class Table5Engine {
     this.skywayBoss.active = false;
     this.skywayBossDeferredByCatch = false;
     this.forgeRouletteDeferred = false;
+    if (this.servoCrane.phase !== 'STOWED') {
+      this.resetServoCraneState();
+      this.resetDropBank(false);
+    }
+    this.plcCoreLock.lockedBallId = null;
+    this.plcCoreLock.lockFlashMs = 0;
     this.resetForgeRoulette();
     this.resetCatchEncounter();
     this.sparks = [];
@@ -1694,20 +1850,14 @@ export class Table5Engine {
   }
 
   isBallInPlungerLane(): boolean {
-    if (
-      !this.ball ||
-      this.bossArena.isActive() ||
-      this.isBallRidingOrTunneling(this.ball.id)
-    ) {
-      return false;
-    }
-    return this.ball.position.x > 316 && this.ball.position.y > 190;
+    return this.getPlungerBall() !== null;
   }
 
   private isBallHeldForCamera(body: Matter.Body): boolean {
     if (this.forgeRoulette.capturedBallId === body.id) return true;
     if (this.catchEncounter.capturedBallId === body.id) return true;
     if (this.magLockHold.active && this.magLockHold.ballId === body.id) return true;
+    if (this.isBallLockedInPlcCore(body.id)) return true;
     return false;
   }
 
@@ -1755,18 +1905,22 @@ export class Table5Engine {
     this.plungerIsDragging = false;
     this.plungerSpringVelocity = -(11.5 + power * 15.0);
 
-    if (!this.isBallInPlungerLane() || power <= 0.04) {
+    const chuteInst = this.getPlungerBall();
+    if (!chuteInst || power <= 0.04) {
       Matter.Body.setPosition(this.plungerTipBody, {
         x: this.plungerCenterX,
         y: this.plungerRestingY + 6,
       });
       return;
     }
+    const chuteBall = chuteInst.body;
+    this.ball = chuteBall;
+    this.cameraFocusBallId = chuteBall.id;
     const launchY = Math.min(
-      this.ball.position.y,
+      chuteBall.position.y,
       this.plungerRestingY - BALL_CONFIG.radius - 1.5,
     );
-    Matter.Body.setPosition(this.ball, {
+    Matter.Body.setPosition(chuteBall, {
       x: this.plungerCenterX,
       y: launchY,
     });
@@ -1777,11 +1931,11 @@ export class Table5Engine {
 
     // Full analog range (10.2..22.8), pure-physics dome orbit
     const impulse = 10.2 + power * 12.6;
-    Matter.Body.setVelocity(this.ball, { x: 0, y: -impulse });
+    Matter.Body.setVelocity(chuteBall, { x: 0, y: -impulse });
     this.plungerRecoil = 1;
     this.rescueBoost.hasLaunchedThisBall = true;
     this.rescueBoost.peakReached = false;
-    this.rescueBoost.minYSeen = this.ball.position.y;
+    this.rescueBoost.minYSeen = chuteBall.position.y;
     this.rescueBoost.armed = false;
     if (this.state.phase === 'READY') {
       this.state.phase = 'PLAYING';
@@ -1929,6 +2083,8 @@ export class Table5Engine {
     for (const inst of this.balls) {
       if (inst.body.position.x > 316 && inst.body.position.y > 190) continue;
       if (this.isBallRidingOrTunneling(inst.body.id)) continue;
+      if (this.isBallLockedInPlcCore(inst.body.id)) continue;
+      if (this.isBallHeldByServoCrane(inst.body.id)) continue;
       if (this.magLockHold.active && this.magLockHold.ballId === inst.body.id) continue;
       Matter.Body.setVelocity(inst.body, {
         x: inst.body.velocity.x + nx * NUDGE_CONFIG.impulseX,
@@ -2011,7 +2167,14 @@ export class Table5Engine {
   private handleBallCollision(ballBody: Matter.Body, other: Matter.Body): void {
     const label = other.label;
     const inst = this.balls.find((b) => b.body === ballBody);
-    if (!inst || this.isBallRidingOrTunneling(ballBody.id)) return;
+    if (
+      !inst ||
+      this.isBallRidingOrTunneling(ballBody.id) ||
+      this.isBallLockedInPlcCore(ballBody.id) ||
+      this.isBallHeldByServoCrane(ballBody.id)
+    ) {
+      return;
+    }
 
     // 0. Active Center Drain Pin save kick (65ms per-ball debounce + centerPinFlashMs)
     if (label === 'center-pin') {
@@ -2186,6 +2349,10 @@ export class Table5Engine {
         this.state.awardTopLanesComplete(180, 76);
         this.audio.playTopLanesComplete();
         this.triggerHaptic(20);
+        if (this.plcCoreLock.lockedBallId !== null) {
+          this.foundryHits = Math.max(this.foundryHits, 2);
+          this.releasePlcCoreLockedBall('ROLLOVERS COMPLETE');
+        }
       }
       return;
     }
@@ -2243,17 +2410,40 @@ export class Table5Engine {
         this.state.frenzyRemainingMs = Math.max(this.state.frenzyRemainingMs, 12_000);
         this.state.addScore(SCORE_VALUES.BANK_CLEAR, true, 250, 406, '#F0A848');
         this.state.shopStore.addCredits(CREDIT_REWARDS.BANK_CLEAR);
-        this.dropBankResetTimerMs = 1200;
+        this.dropBankResetTimerMs = 0;
+        this.activateServoCrane();
         this.audio.playBankClear();
         this.triggerHaptic(22);
-        this.state.showBanner(
-          'BUS FRENZY 2X!',
-          'BREAKER BANK CLEARED · 12S 2X SCORE!',
-          '#F2C94C',
-          '#151A20',
-          2000,
-        );
+        if (this.plcCoreLock.lockedBallId !== null) {
+          this.foundryHits = Math.max(this.foundryHits, 2);
+          this.releasePlcCoreLockedBall('BREAKERS CLEARED');
+        } else {
+          this.state.showBanner(
+            'SERVO CRANE ONLINE!',
+            '2X BUS FRENZY - SHOOT RIGHT COVE!',
+            '#F2C94C',
+            '#151A20',
+            2200,
+          );
+        }
       }
+      return;
+    }
+
+    // 4b. Top-of-Cove Anti-Stuck SCADA Arc Micro-Bumper (292, 356)
+    if (label === 'cove-roof-bumper') {
+      if (this.coveRoofBumperCooldownMs > 0) return;
+      this.coveRoofBumperCooldownMs = 90;
+      this.coveRoofBumperFlashMs = 240;
+      const kickVx = -(6.8 + Math.random() * 1.8);
+      const kickVy = -(6.0 + Math.random() * 1.6);
+      Matter.Body.setVelocity(ballBody, { x: kickVx, y: kickVy });
+      this.state.addScore(350, true, this.coveRoofBumperPos.x - 10, this.coveRoofBumperPos.y - 12, '#F2C94C');
+      this.addSpinnerCharge(5);
+      this.audio.playPopBumper();
+      this.triggerHaptic(14);
+      this.camera.triggerShake(1.2, 65);
+      this.spawnSparks(this.coveRoofBumperPos.x, this.coveRoofBumperPos.y, '#72D9E6', 8);
       return;
     }
 
@@ -2512,11 +2702,62 @@ export class Table5Engine {
     }
   }
 
+  releasePlcCoreLockedBall(reason: string, isFailsafe = false): boolean {
+    const lockedId = this.plcCoreLock.lockedBallId;
+    if (lockedId === null) return false;
+    const inst = this.balls.find((b) => b.body.id === lockedId);
+    this.plcCoreLock.lockedBallId = null;
+    this.plcCoreLock.lockFlashMs = 0;
+    this.plcCoreLock.releaseCooldownMs = 1400;
+    this.foundryCooldownMs = Math.max(this.foundryCooldownMs, 1200);
+    this.foundryFlashMs = 520;
+    if (!inst) return false;
+
+    inst.layer = 'main';
+    inst.elevationScale = 1.0;
+    inst.mezzStallMs = 0;
+    inst.body.collisionFilter.mask = MAIN_BALL_MASK;
+    Matter.Body.setPosition(inst.body, {
+      x: this.foundryPos.x + 12,
+      y: this.foundryPos.y + 18,
+    });
+    Matter.Body.setVelocity(inst.body, { x: 4.8, y: 6.4 });
+    inst.prevX = inst.body.position.x;
+    inst.prevY = inst.body.position.y;
+    this.spawnSparks(this.foundryPos.x, this.foundryPos.y, '#72D9E6', 14);
+    this.camera.triggerShake(2.2, 120);
+    this.triggerHaptic(22);
+    this.audio.playMultiballLaunch('table5');
+
+    if (isFailsafe) {
+      this.ball = inst.body;
+      this.cameraFocusBallId = inst.body.id;
+      this.state.ballSaverRemainingMs = Math.max(this.state.ballSaverRemainingMs, 4000);
+      this.state.showBanner(
+        'CORE FAILSAFE!',
+        'LOCKED BALL DEPLOYED - 4S SAVER',
+        '#72D9E6',
+        '#151A20',
+        2000,
+      );
+    } else {
+      this.state.showBanner(
+        'BUS MULTIBALL!',
+        `${reason} - 2-BALL SCADA SURGE!`,
+        '#F2C94C',
+        '#151A20',
+        2400,
+      );
+    }
+    return true;
+  }
+
   private triggerTable5BossFoundryScoop(ballBody: Matter.Body): void {
     if (
       this.foundryCooldownMs > 0 ||
       this.bossArena.isActive() ||
-      this.isBallRidingOrTunneling(ballBody.id)
+      this.isBallRidingOrTunneling(ballBody.id) ||
+      this.isBallLockedInPlcCore(ballBody.id)
     ) {
       return;
     }
@@ -2546,15 +2787,74 @@ export class Table5Engine {
     this.state.reportMissionEvent('center_pocket', this.foundryPos.x, this.foundryPos.y);
     this.spawnSparks(this.foundryPos.x, this.foundryPos.y, '#F0A848', 11);
 
-    if (this.foundryHits === 2 && this.balls.length < 2) {
-      this.audio.playBankClear();
-      this.spawnMultiball();
+    if (this.foundryHits === 1) {
+      if (this.plcCoreLock.lockedBallId === null && this.balls.length < 2) {
+        const lockInst = this.balls.find((b) => b.body === ballBody);
+        if (lockInst) {
+          lockInst.layer = 'main';
+          lockInst.elevationScale = 1.0;
+          lockInst.mezzStallMs = 0;
+          lockInst.body.collisionFilter.mask = 0;
+          Matter.Body.setPosition(lockInst.body, {
+            x: this.foundryPos.x,
+            y: this.foundryPos.y,
+          });
+          Matter.Body.setVelocity(lockInst.body, { x: 0, y: 0 });
+          lockInst.prevX = this.foundryPos.x;
+          lockInst.prevY = this.foundryPos.y;
+          this.plcCoreLock.lockedBallId = lockInst.body.id;
+          this.plcCoreLock.lockFlashMs = 600;
+          this.spawnFreshBallInPlungerWithoutReset();
+          this.audio.playCaveEnter();
+          this.state.showBanner(
+            'PLC CORE LOCKED!',
+            'LAUNCH BALL 2 - HIT CORE OR OBJECTIVE!',
+            '#72D9E6',
+            '#151A20',
+            2100,
+          );
+          return;
+        }
+      }
+      this.audio.playCaveEnter();
       Matter.Body.setPosition(ballBody, {
         x: this.foundryPos.x,
         y: this.foundryPos.y + 18,
       });
-      Matter.Body.setVelocity(ballBody, { x: 4.8, y: 6.4 });
-    } else if (this.foundryHits >= 3) {
+      Matter.Body.setVelocity(ballBody, { x: 4.4, y: 6.8 });
+      this.state.showBanner(
+        'PLC CORE 1/3',
+        'HIT 2X MULTIBALL - 3X SANDWORM!',
+        '#98AABF',
+        '#151A20',
+        1600,
+      );
+    } else if (this.foundryHits === 2) {
+      Matter.Body.setPosition(ballBody, {
+        x: this.foundryPos.x,
+        y: this.foundryPos.y + 18,
+      });
+      Matter.Body.setVelocity(ballBody, { x: 4.4, y: 6.8 });
+      if (this.plcCoreLock.lockedBallId !== null) {
+        this.releasePlcCoreLockedBall('PLC CORE RELEASE');
+      } else if (this.balls.length < 2) {
+        this.audio.playBankClear();
+        this.spawnMultiball();
+      }
+    } else {
+      if (this.plcCoreLock.lockedBallId !== null) {
+        const lockedIdx = this.balls.findIndex((b) => b.body.id === this.plcCoreLock.lockedBallId);
+        if (lockedIdx >= 0) {
+          const removed = this.balls.splice(lockedIdx, 1)[0];
+          Matter.Composite.remove(this.world, removed.body);
+        }
+        this.plcCoreLock.lockedBallId = null;
+        this.plcCoreLock.lockFlashMs = 0;
+        if (this.balls[0]) {
+          this.ball = this.balls[0].body;
+          this.cameraFocusBallId = this.ball.id;
+        }
+      }
       this.foundryHits = 0;
       this.bossArena.start(
         getBossArenaConfig('table5'),
@@ -2565,20 +2865,6 @@ export class Table5Engine {
           variantOddsMult: this.state.shopStore.getVariantOddsMultiplier(),
         },
         this.state.ballColorIndex,
-      );
-    } else {
-      this.audio.playCaveEnter();
-      Matter.Body.setPosition(ballBody, {
-        x: this.foundryPos.x,
-        y: this.foundryPos.y + 18,
-      });
-      Matter.Body.setVelocity(ballBody, { x: 4.4, y: 6.8 });
-      this.state.showBanner(
-        'PLC CORE 1/3',
-        'HIT 2X MULTIBALL · 3X SANDWORM!',
-        '#98AABF',
-        '#151A20',
-        1600,
       );
     }
   }
@@ -2730,6 +3016,10 @@ export class Table5Engine {
         this.topLanes.forEach((l) => (l.lit = false));
         this.state.awardTopLanesComplete(180, 76);
         this.audio.playTopLanesComplete();
+        if (this.plcCoreLock.lockedBallId !== null) {
+          this.foundryHits = Math.max(this.foundryHits, 2);
+          this.releasePlcCoreLockedBall('ROLLOVERS COMPLETE');
+        }
       }
     } else {
       this.state.addScore(1000, true, 180, 90, '#F0A848');
@@ -2939,6 +3229,8 @@ export class Table5Engine {
       if (
         this.catchEncounter.capturedBallId === b.id ||
         this.forgeRoulette.capturedBallId === b.id ||
+        this.isBallLockedInPlcCore(b.id) ||
+        this.isBallHeldByServoCrane(b.id) ||
         (this.magLockHold.active && this.magLockHold.ballId === b.id)
       ) {
         continue;
@@ -3008,6 +3300,8 @@ export class Table5Engine {
     if (
       this.catchEncounter.capturedBallId === b.id ||
       this.forgeRoulette.capturedBallId === b.id ||
+      this.isBallLockedInPlcCore(b.id) ||
+      this.isBallHeldByServoCrane(b.id) ||
       (this.magLockHold.active && this.magLockHold.ballId === b.id)
     ) {
       return;
@@ -3141,6 +3435,11 @@ export class Table5Engine {
     this.forgeRampFlashMs = Math.max(0, this.forgeRampFlashMs - fixedDtMs);
     this.tunnelEntryFlashMs = Math.max(0, this.tunnelEntryFlashMs - fixedDtMs);
     this.tunnelExitFlashMs = Math.max(0, this.tunnelExitFlashMs - fixedDtMs);
+    this.plcCoreLock.lockFlashMs = Math.max(0, this.plcCoreLock.lockFlashMs - fixedDtMs);
+    this.plcCoreLock.releaseCooldownMs = Math.max(0, this.plcCoreLock.releaseCooldownMs - fixedDtMs);
+    this.coveRoofBumperFlashMs = Math.max(0, this.coveRoofBumperFlashMs - fixedDtMs);
+    this.coveRoofBumperCooldownMs = Math.max(0, this.coveRoofBumperCooldownMs - fixedDtMs);
+    this.servoCrane.flashMs = Math.max(0, this.servoCrane.flashMs - fixedDtMs);
     this.centerPinFlashMs = Math.max(0, this.centerPinFlashMs - fixedDtMs);
     for (const [ballId, cd] of this.rampCooldownByBallId.entries()) {
       const next = cd - fixedDtMs;
@@ -3229,6 +3528,10 @@ export class Table5Engine {
       this.stepMagLockHold(fixedDtMs);
     }
 
+    if (this.servoCrane.phase !== 'STOWED') {
+      this.stepServoCrane(fixedDtMs);
+    }
+
     if (this.activeRampRides.length > 0) {
       this.stepRampRides(fixedDtMs);
     }
@@ -3239,6 +3542,22 @@ export class Table5Engine {
 
     this.stepForgeRoulette(fixedDtMs);
 
+    // Pin PLC Core locked ball inside socket before physics update
+    if (this.plcCoreLock.lockedBallId !== null) {
+      const lockedInst = this.balls.find((b) => b.body.id === this.plcCoreLock.lockedBallId);
+      if (lockedInst) {
+        Matter.Body.setPosition(lockedInst.body, {
+          x: this.foundryPos.x,
+          y: this.foundryPos.y,
+        });
+        Matter.Body.setVelocity(lockedInst.body, { x: 0, y: 0 });
+        lockedInst.prevX = this.foundryPos.x;
+        lockedInst.prevY = this.foundryPos.y;
+      } else {
+        this.plcCoreLock.lockedBallId = null;
+      }
+    }
+
     for (const inst of this.balls) {
       inst.prevX = inst.body.position.x;
       inst.prevY = inst.body.position.y;
@@ -3248,27 +3567,33 @@ export class Table5Engine {
     Matter.Engine.update(this.engine, fixedDtMs);
 
     // Restore plunger tip to resting height once launching ball clears above max levitation height
+    const anyFreeInChute = this.balls.some(
+      (inst) =>
+        !this.isBallLockedInPlcCore(inst.body.id) &&
+        !this.isBallHeldByServoCrane(inst.body.id) &&
+        !this.isBallRidingOrTunneling(inst.body.id) &&
+        inst.body.position.x >= 306,
+    );
     if (
       !this.plungerIsDragging &&
-      this.ball.position.y < this.plungerRestingY - this.plungerMaxPullPx - 14
+      !anyFreeInChute &&
+      this.plungerTipBody.position.y > this.plungerRestingY + 7
     ) {
-      if (this.plungerTipBody.position.y > this.plungerRestingY + 7) {
-        Matter.Body.setPosition(this.plungerTipBody, {
-          x: this.plungerCenterX,
-          y: this.plungerRestingY + 6,
-        });
-      }
+      Matter.Body.setPosition(this.plungerTipBody, {
+        x: this.plungerCenterX,
+        y: this.plungerRestingY + 6,
+      });
     }
 
-    // Sealed one-way iron blast gate: latch permanently shut once ball exits shooter chute (x < 306)
-    const bPos = this.ball.position;
-    if (this.plungerGateOpen && bPos.x < 306) {
+    // Sealed one-way iron blast gate: latch permanently shut once no free ball remains in shooter chute (x >= 306)
+    if (this.plungerGateOpen && !anyFreeInChute) {
       this.plungerGateOpen = false;
       this.plungerGateBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
     }
     this.plungerGateAnim += ((this.plungerGateOpen ? 1 : 0) - this.plungerGateAnim) * Math.min(1, dtSec * 14);
 
     // Clear weak-pull launch tracking once ball leaves plunger chute into main playfield
+    const bPos = this.ball.position;
     if (this.rescueBoost.hasLaunchedThisBall && !this.isBallInPlungerLane() && bPos.x < 306) {
       this.rescueBoost.hasLaunchedThisBall = false;
     }
@@ -3319,6 +3644,9 @@ export class Table5Engine {
         continue;
       }
       if (this.isBallRidingOrTunneling(inst.body.id)) {
+        continue;
+      }
+      if (this.isBallLockedInPlcCore(inst.body.id) || this.isBallHeldByServoCrane(inst.body.id)) {
         continue;
       }
       if (this.magLockHold.active && this.magLockHold.ballId === inst.body.id) {
@@ -3485,13 +3813,41 @@ export class Table5Engine {
           this.magLockHold.active = false;
           this.magLockHold.ballId = null;
         }
+        if (this.servoCrane.grabbedBallId === drainedId) {
+          this.servoCrane.grabbedBallId = null;
+        }
         this.syncRampRideMirror();
         const removed = this.balls.splice(idx, 1)[0];
         if (removed.body.id === this.catchEncounter.capturedBallId) {
           this.resetCatchEncounter();
         }
         Matter.Composite.remove(this.world, removed.body);
-        this.ball = this.balls[0].body;
+
+        // Drain failsafe: if the only remaining ball is locked in PLC Core, keep run alive cleanly
+        if (
+          this.balls.length === 1 &&
+          this.plcCoreLock.lockedBallId !== null &&
+          this.balls[0].body.id === this.plcCoreLock.lockedBallId
+        ) {
+          if (this.state.canSaveBall()) {
+            this.audio.playBallSaved();
+            this.camera.triggerShake(1.5, 95);
+            this.triggerHaptic(20);
+            this.spawnFreshBallInPlungerWithoutReset();
+            this.ballSaverAutoLaunchMs = GAME_RULES.BALL_SAVER_AUTO_LAUNCH_MS;
+            this.state.showBanner(
+              'BALL SAVED!',
+              'PLC CORE LOCK KEPT!',
+              '#72D9E6',
+              '#151A20',
+              1600,
+            );
+          } else {
+            this.releasePlcCoreLockedBall('FAILSAFE', true);
+          }
+        } else {
+          this.ball = this.balls[0].body;
+        }
       } else {
         this.handleLastBallDrain();
       }
@@ -3540,13 +3896,18 @@ export class Table5Engine {
         Matter.Body.setVelocity(inst.body, { x: 4.4, y: -4.2 });
         this.state.frenzyRemainingMs = Math.max(this.state.frenzyRemainingMs, 10_000);
         this.audio.playBankClear();
-        this.state.showBanner(
-          'BUS OVERDRIVE 2X!',
-          '3X BUS-LOCK · 10S SCADA FRENZY!',
-          '#72D9E6',
-          '#151A20',
-          2000,
-        );
+        if (this.plcCoreLock.lockedBallId !== null) {
+          this.foundryHits = Math.max(this.foundryHits, 2);
+          this.releasePlcCoreLockedBall('HMI BUS-LOCK');
+        } else {
+          this.state.showBanner(
+            'BUS OVERDRIVE 2X!',
+            '3X BUS-LOCK - 10S SCADA FRENZY!',
+            '#72D9E6',
+            '#151A20',
+            2000,
+          );
+        }
       } else {
         Matter.Body.setVelocity(inst.body, { x: 3.6, y: 3.2 });
         this.state.showBanner(
@@ -3556,6 +3917,171 @@ export class Table5Engine {
           '#151A20',
           1400,
         );
+      }
+    }
+  }
+
+  private activateServoCrane(): void {
+    this.servoCrane = {
+      phase: 'EXTENDING',
+      phaseTimerMs: 0,
+      readyRemainingMs: 16_000,
+      extension: 0,
+      swingAngle: 0,
+      clawX: this.servoCraneAnchor.x,
+      clawY: this.servoCraneAnchor.y,
+      grabbedBallId: null,
+      flashMs: 420,
+    };
+  }
+
+  private stepServoCrane(fixedDtMs: number): void {
+    const cr = this.servoCrane;
+    cr.phaseTimerMs += fixedDtMs;
+    const ax = this.servoCraneAnchor.x;
+    const ay = this.servoCraneAnchor.y;
+
+    if (cr.phase === 'EXTENDING') {
+      const dur = 300;
+      cr.extension = Math.min(1, cr.phaseTimerMs / dur);
+      cr.swingAngle = 0;
+      cr.clawX = ax - 32 * cr.extension;
+      cr.clawY = ay;
+      if (cr.phaseTimerMs >= dur) {
+        cr.phase = 'READY';
+        cr.phaseTimerMs = 0;
+      }
+      return;
+    }
+
+    if (cr.phase === 'READY') {
+      cr.extension = 1;
+      cr.swingAngle = 0;
+      cr.clawX = ax - 32;
+      cr.clawY = ay + Math.sin(this.elapsedMs * 0.006) * 2.5;
+      cr.readyRemainingMs = Math.max(0, cr.readyRemainingMs - fixedDtMs);
+
+      for (const inst of this.balls) {
+        if (inst.layer !== 'main') continue;
+        if (
+          this.isBallRidingOrTunneling(inst.body.id) ||
+          this.isBallLockedInPlcCore(inst.body.id) ||
+          this.forgeRoulette.capturedBallId === inst.body.id ||
+          this.catchEncounter.capturedBallId === inst.body.id ||
+          (this.magLockHold.active && this.magLockHold.ballId === inst.body.id) ||
+          inst.body.position.x >= 312
+        ) {
+          continue;
+        }
+        const dist = Math.hypot(inst.body.position.x - cr.clawX, inst.body.position.y - cr.clawY);
+        if (dist <= 22) {
+          cr.grabbedBallId = inst.body.id;
+          inst.body.collisionFilter.mask = 0;
+          Matter.Body.setPosition(inst.body, { x: cr.clawX, y: cr.clawY });
+          Matter.Body.setVelocity(inst.body, { x: 0, y: 0 });
+          inst.prevX = cr.clawX;
+          inst.prevY = cr.clawY;
+          cr.phase = 'CHARGING';
+          cr.phaseTimerMs = 0;
+          cr.flashMs = 620;
+          this.audio.playElectricChargeFull();
+          this.triggerHaptic(18);
+          this.spawnSparks(cr.clawX, cr.clawY, '#72D9E6', 10);
+          return;
+        }
+      }
+
+      if (cr.readyRemainingMs <= 0) {
+        cr.phase = 'RETRACTING';
+        cr.phaseTimerMs = 0;
+      }
+      return;
+    }
+
+    if (cr.phase === 'CHARGING') {
+      const dur = 620;
+      const jitter = Math.sin(cr.phaseTimerMs * 0.08) * 1.4;
+      const held = this.balls.find((b) => b.body.id === cr.grabbedBallId);
+      if (held) {
+        Matter.Body.setPosition(held.body, { x: cr.clawX + jitter, y: cr.clawY });
+        Matter.Body.setVelocity(held.body, { x: 0, y: 0 });
+        held.prevX = cr.clawX + jitter;
+        held.prevY = cr.clawY;
+      } else {
+        cr.grabbedBallId = null;
+        cr.phase = 'RETRACTING';
+        cr.phaseTimerMs = 0;
+        return;
+      }
+      if (cr.phaseTimerMs >= dur) {
+        this.addSpinnerCharge(50);
+        this.state.multiplier = Math.min(GAME_RULES.MAX_MULTIPLIER, this.state.multiplier + 1);
+        this.state.addScore(2500, true, cr.clawX - 10, cr.clawY - 14, '#F2C94C');
+        this.state.shopStore.addCredits(75);
+        this.spawnSparks(cr.clawX, cr.clawY, '#F2C94C', 12);
+        this.state.showBanner(
+          'CRANE OVERCHARGE!',
+          '+50% CHARGE - +1X MULT - +2,500 PTS!',
+          '#F2C94C',
+          '#151A20',
+          1900,
+        );
+        cr.phase = 'SLINGING';
+        cr.phaseTimerMs = 0;
+        cr.flashMs = 300;
+      }
+      return;
+    }
+
+    if (cr.phase === 'SLINGING') {
+      const dur = 260;
+      const t = Math.min(1, cr.phaseTimerMs / dur);
+      cr.swingAngle = -0.72 * t;
+      cr.clawX = ax - 32 - 12 * t;
+      cr.clawY = ay - 20 * t;
+      const held = this.balls.find((b) => b.body.id === cr.grabbedBallId);
+      if (held) {
+        Matter.Body.setPosition(held.body, { x: cr.clawX, y: cr.clawY });
+        Matter.Body.setVelocity(held.body, { x: 0, y: 0 });
+        held.prevX = cr.clawX;
+        held.prevY = cr.clawY;
+      }
+      if (cr.phaseTimerMs >= dur) {
+        if (held) {
+          held.layer = 'main';
+          held.elevationScale = 1.0;
+          held.body.collisionFilter.mask = MAIN_BALL_MASK;
+          Matter.Body.setPosition(held.body, { x: 254, y: 386 });
+          Matter.Body.setVelocity(held.body, { x: -9.6, y: -8.4 });
+          held.prevX = 254;
+          held.prevY = 386;
+        }
+        cr.grabbedBallId = null;
+        this.audio.playPlungerLaunch(0.95);
+        this.camera.triggerShake(2.2, 110);
+        this.triggerHaptic(22);
+        this.spawnSparks(254, 386, '#F2C94C', 14);
+        cr.phase = 'RETRACTING';
+        cr.phaseTimerMs = 0;
+      }
+      return;
+    }
+
+    if (cr.phase === 'RETRACTING') {
+      const dur = 300;
+      const t = Math.min(1, cr.phaseTimerMs / dur);
+      cr.extension = Math.max(0, 1 - t);
+      cr.swingAngle = cr.swingAngle * (1 - t);
+      cr.clawX = ax - 32 * cr.extension;
+      cr.clawY = ay;
+      if (cr.phaseTimerMs >= dur) {
+        cr.phase = 'STOWED';
+        cr.phaseTimerMs = 0;
+        cr.extension = 0;
+        cr.swingAngle = 0;
+        cr.clawX = ax;
+        cr.clawY = ay;
+        this.resetDropBank(true);
       }
     }
   }
@@ -3576,7 +4102,7 @@ export class Table5Engine {
             ? this.mezzanineExitPoints
             : this.skywayPoints;
       const durMs =
-        ride.type === 'forgeClimb' ? 620 : ride.type === 'mezzanineExit' ? 280 : 880;
+        ride.type === 'forgeClimb' ? 620 : ride.type === 'mezzanineExit' ? 280 : 560;
       ride.progress = Math.min(1, ride.progress + fixedDtMs / durMs);
 
       const idxF = ride.progress * (pts.length - 1);
@@ -3619,15 +4145,21 @@ export class Table5Engine {
           inst.prevX = 186;
           inst.prevY = 392;
         } else {
-          // skyway descends through Left Forge Spinner (28, 348)
+          // #2 OT Busway drops cleanly from overhead nozzle (224, 38) across ML/CL/NA/HA upper rollovers
           inst.layer = 'main';
           inst.elevationScale = 1.0;
           inst.mezzStallMs = 0;
           inst.body.collisionFilter.mask = MAIN_BALL_MASK;
-          Matter.Body.setPosition(inst.body, { x: 28, y: 304 });
-          Matter.Body.setVelocity(inst.body, { x: 0.25, y: 8.8 });
-          inst.prevX = 28;
-          inst.prevY = 304;
+          const dropX = this.skywayDropNozzlePos.x;
+          const dropY = this.skywayDropNozzlePos.y;
+          Matter.Body.setPosition(inst.body, { x: dropX, y: dropY });
+          Matter.Body.setVelocity(inst.body, {
+            x: -(2.2 + Math.random() * 3.8),
+            y: 1.6 + Math.random() * 1.0,
+          });
+          inst.prevX = dropX;
+          inst.prevY = dropY;
+          this.spawnSparks(dropX, dropY, '#72D9E6', 8);
         }
         this.activeRampRides.splice(r, 1);
       }
@@ -3670,7 +4202,22 @@ export class Table5Engine {
           x: this.tunnelExitPos.x,
           y: this.tunnelExitPos.y,
         });
-        Matter.Body.setVelocity(inst.body, { x: -3.2, y: 4.8 });
+        const exitUp = this.otBusNextExitUp;
+        this.otBusNextExitUp = !this.otBusNextExitUp;
+        this.otBusLastExitDir = exitUp ? 'up' : 'down';
+        if (exitUp) {
+          Matter.Body.setVelocity(inst.body, { x: -4.2, y: -9.8 });
+          this.state.popups.push({
+            x: this.tunnelExitPos.x,
+            y: this.tunnelExitPos.y - 14,
+            text: 'BUS UP!',
+            color: '#72D9E6',
+            lifeMs: 850,
+            maxLifeMs: 850,
+          });
+        } else {
+          Matter.Body.setVelocity(inst.body, { x: -3.2, y: 4.8 });
+        }
         inst.prevX = this.tunnelExitPos.x;
         inst.prevY = this.tunnelExitPos.y;
         this.activeTunnelRides.splice(i, 1);
@@ -3772,6 +4319,12 @@ export class Table5Engine {
     this.skywayBoss.active = false;
     this.skywayBossDeferredByCatch = false;
     this.forgeRouletteDeferred = false;
+    if (this.servoCrane.phase !== 'STOWED') {
+      this.resetServoCraneState();
+      this.resetDropBank(false);
+    }
+    this.plcCoreLock.lockedBallId = null;
+    this.plcCoreLock.lockFlashMs = 0;
     this.resetForgeRoulette();
     if (this.catchEncounter.active) {
       this.resetCatchEncounter();
@@ -3991,7 +4544,14 @@ export class Table5Engine {
         );
       } else if (this.skywayBossHitCooldownMs <= 0 && !pausedForRide) {
         for (const inst of this.balls) {
-          if (inst.layer !== 'main' || this.isBallRidingOrTunneling(inst.body.id)) continue;
+          if (
+            inst.layer !== 'main' ||
+            this.isBallRidingOrTunneling(inst.body.id) ||
+            this.isBallLockedInPlcCore(inst.body.id) ||
+            this.isBallHeldByServoCrane(inst.body.id)
+          ) {
+            continue;
+          }
           const dx = inst.body.position.x - boss.x;
           const dy = inst.body.position.y - boss.y;
           const dist = Math.hypot(dx, dy);
@@ -4077,7 +4637,14 @@ export class Table5Engine {
           );
         } else if (this.catchHitCooldownMs <= 0 && !pausedForRide) {
           for (const inst of this.balls) {
-            if (inst.layer !== 'main' || this.isBallRidingOrTunneling(inst.body.id)) continue;
+            if (
+              inst.layer !== 'main' ||
+              this.isBallRidingOrTunneling(inst.body.id) ||
+              this.isBallLockedInPlcCore(inst.body.id) ||
+              this.isBallHeldByServoCrane(inst.body.id)
+            ) {
+              continue;
+            }
             const dx = inst.body.position.x - enc.x;
             const dy = inst.body.position.y - enc.y;
             const dist = Math.hypot(dx, dy);
@@ -4275,6 +4842,53 @@ export class Table5Engine {
     inst.layer = 'mezzanine';
     this.startRampRide(inst, 'skyway');
   }
+  debugLockPlcCore(): boolean {
+    if (this.plcCoreLock.lockedBallId !== null) return false;
+    const inst = this.balls.find(
+      (b) =>
+        b.layer === 'main' &&
+        !this.isBallRidingOrTunneling(b.body.id) &&
+        !this.isBallHeldByServoCrane(b.body.id),
+    );
+    if (!inst) return false;
+    this.foundryHits = 0;
+    this.foundryCooldownMs = 0;
+    this.triggerTable5BossFoundryScoop(inst.body);
+    return this.plcCoreLock.lockedBallId !== null;
+  }
+
+  debugTriggerServoCrane(withGrab = false): void {
+    for (const dt of this.dropTargets) {
+      dt.isDown = true;
+      dt.body.collisionFilter.mask = 0;
+    }
+    this.dropBankResetTimerMs = 0;
+    this.servoCrane = {
+      phase: withGrab ? 'CHARGING' : 'READY',
+      phaseTimerMs: 0,
+      readyRemainingMs: 16_000,
+      extension: 1,
+      swingAngle: 0,
+      clawX: this.servoCraneAnchor.x - 32,
+      clawY: this.servoCraneAnchor.y,
+      grabbedBallId: null,
+      flashMs: 600,
+    };
+    if (withGrab && this.balls[0]) {
+      const inst = this.balls[0];
+      inst.layer = 'main';
+      inst.body.collisionFilter.mask = 0;
+      Matter.Body.setPosition(inst.body, {
+        x: this.servoCrane.clawX,
+        y: this.servoCrane.clawY,
+      });
+      Matter.Body.setVelocity(inst.body, { x: 0, y: 0 });
+      inst.prevX = this.servoCrane.clawX;
+      inst.prevY = this.servoCrane.clawY;
+      this.servoCrane.grabbedBallId = inst.body.id;
+    }
+  }
+
   triggerTestRampShot(): void {
     const inst = this.balls[0];
     if (!inst) return;
@@ -4401,7 +5015,14 @@ export class Table5Engine {
     if (fr.phase === 'ACTIVE') {
       if (this.state.phase !== 'PLAYING' || this.activeRampRides.length > 0 || this.magLockHold.active || this.state.isTilted) return;
       for (const inst of this.balls) {
-        if (inst.layer !== 'main' || this.isBallRidingOrTunneling(inst.body.id)) continue;
+        if (
+          inst.layer !== 'main' ||
+          this.isBallRidingOrTunneling(inst.body.id) ||
+          this.isBallLockedInPlcCore(inst.body.id) ||
+          this.isBallHeldByServoCrane(inst.body.id)
+        ) {
+          continue;
+        }
         const b = inst.body;
         if (b.position.x > 314 && b.position.y > 190) continue;
         const dx = fr.x - b.position.x;
@@ -4674,6 +5295,7 @@ export class Table5Engine {
       ballSaverRemainingMs: this.state.ballSaverRemainingMs,
       runConsumablePurchases: { ...this.state.runConsumablePurchases },
       otFacilityLocked: this.otFacilityLocked,
+      otBusNextExitUp: this.otBusNextExitUp,
       cptMission: this.state.mission.serialize(),
       fieldGear: this.state.serializeFieldGear(),
     };
@@ -4702,6 +5324,7 @@ export class Table5Engine {
         this.state.missionLog.setSelectedOtSite(this.state.mission.getState().otSiteId);
       }
       this.otFacilityLocked = safeBool(saved.otFacilityLocked, true);
+      this.otBusNextExitUp = safeBool(saved.otBusNextExitUp, true);
       this.otSelectorSwitchFlashMs = 0;
       this.otSelectorLeftHeld = false;
       this.otSelectorRightHeld = false;

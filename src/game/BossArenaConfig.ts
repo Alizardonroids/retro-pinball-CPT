@@ -233,7 +233,7 @@ export const BOSS_ARENA_CONFIGS: Partial<Record<BossArenaTableId, BossArenaTheme
     bossArchetypeId: 'boss5',
     compendiumId: 't5_07',
     compendiumName: 'SANDWORM (APT44)',
-    maxHp: 14,
+    maxHp: 22,
     durationMs: 60_000,
     drainPenaltyMs: 3_000,
     victoryScore: 50_000,

@@ -2,6 +2,19 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [2.0.3] - 2027-01-02
+
+### Added
+- <!-- badge: TABLE5 --> **PLC Core Physical Ball-Lock Socket:** Converted `PLC CORE` on Table 5 (`OT / ICS`) into a real physical ball-lock socket that visibly clamps Ball 1 inside 4 steel jaws with cyan containment arcs and spawns Ball 2 in the plunger lane (without incrementing `ballNumber` or re-opening the facility selector). Hit `PLC CORE` a 2nd time—or complete Upper `ML/CL/NA/HA` Rollovers, the DIN Breaker Bank, or HMI Bus-Lock 3/3—to release into 2-Ball Bus Multiball; includes drain failsafes (4s failsafe saver if Ball Saver is off, lock preserved if Ball Saver is active).
+- <!-- badge: TABLE5 --> **Servo Magnet Arm / Substation Crane & Anti-Stuck Cove Bumper:** Clearing all 3 right-side DIN breakers now keeps the bay open and deploys an articulated telescoping Servo Magnet Crane (`16s` ready window) that grabs, supercharges (`+50%` rotor charge, `+1X` multiplier, `+2,500 PTS`, `+75P`), and slingshots the ball toward `PLC CORE` / Uplink Ramp before retracting and resetting breakers. Replaced the top-of-cove resting pocket with an active SCADA Arc Micro-Bumper (`cove-roof-bumper`) and sloped hazard bridge wall sealing the gap to the plunger divider.
+
+### Changed
+- <!-- badge: TABLE5 --> **50/50 OT-Bus Conduit Routing & `#2 OT Busway` Crown Drop:** Alternating OT-Bus Conduit exits now launch upward toward the `ML/CL/NA/HA` crown rollovers 50% of the time and downward into the bumpers 50% of the time, with an illuminated `UP`/`DN` route indicator bezel at the exit hatch. Shortened `#2 OT Busway` (`skywayPoints`) to drop balls from an overhead nozzle collar at `(224, 38)` straight across the `ML/CL/NA/HA` upper rollovers (`mezzanineExitPoints` left untouched).
+- <!-- badge: TABLE5 --> **Harder Sandworm (APT44) Boss Arena (Table 5 Only):** Raised Sandworm base HP `14 → 22` (stage-scaled `22/30/38/44` while keeping Tables 1–4 untouched), required 3 hits per Relay Pillar (`1800ms` stun, 2-ball arena multiball cap, 3-pip pillar visuals), added an Armored Burrow / Sub-Floor Ambush phase (invulnerable while diving/tunneling with glowing subterranean trench trail, warning reticle, and shockwave eruption), strengthened Magnetic Surge with Phase 2 Dual-Polarity Overload mid-surge polarity flips, tightened hover/glide cadence, and narrowed Table 5's post-slam `2X CRIT` window (`3000ms → 1800ms`).
+
+### Fixed
+- <!-- badge: TABLE5 --> **Center Roulette Multiball Z-Order:** Fixed the Layer 2 draw order in `Table5Renderer.ts` so live second balls roll visibly above the spinning Center Roulette wheel, and excluded captured/locked/crane-held balls from duplicate deck rendering.
+
 ## [2.0.2] - 2027-01-02
 
 ### Changed

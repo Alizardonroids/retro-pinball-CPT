@@ -231,6 +231,7 @@ export class BossArenaRenderer {
     } else if (cfg.bossArchetypeId === 'boss4') {
       this.drawOvergrownTable4Boss(ctx, arena, p, now);
     } else if (cfg.bossArchetypeId === 'boss5') {
+      this.drawSteelBurrowFX(ctx, arena, now);
       this.drawTable5Boss(ctx, arena, p, now);
     }
 
@@ -5289,15 +5290,29 @@ export class BossArenaRenderer {
         ctx.fill();
       }
 
-      // Dual anvil hit pips neatly below socket (0/2, 1/2)
-      for (let i = 0; i < 2; i++) {
+      // Triple relay hit pips neatly below socket (0/3, 1/3, 2/3)
+      for (let i = 0; i < 3; i++) {
         const lit = i < hits;
-        ctx.fillStyle = lit ? '#F0A848' : '#101824';
+        ctx.fillStyle = lit ? (hits >= 2 ? '#FFE4A3' : '#F2C94C') : '#101824';
         ctx.strokeStyle = lit ? '#FFE4A3' : '#4A5F78';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.arc(i === 0 ? -5.5 : 5.5, pil.radius + 7.5, 2.8, 0, Math.PI * 2);
+        ctx.arc((i - 1) * 7.5, pil.radius + 7.5, 2.6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+      }
+
+      // Extra crack spark arcs on 2/3 relay stress
+      if (hits >= 2) {
+        ctx.strokeStyle = '#72D9E6';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -6);
+        ctx.lineTo(-2, 0);
+        ctx.lineTo(-9, 6);
+        ctx.moveTo(8, -5);
+        ctx.lineTo(3, 1);
+        ctx.lineTo(9, 7);
         ctx.stroke();
       }
 
@@ -5380,7 +5395,8 @@ export class BossArenaRenderer {
     ctx.arc(coilX, coilY, 64 + pulse * 18, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sweeping curved cyan magnetic polarity field lines across the chamber
+    // Sweeping curved dual-polarity magnetic field lines across the chamber
+    const flipped = arena.boss.enraged && sf.magSurgeFlipped;
     for (let i = 0; i < 6; i++) {
       const phase = ((now * 0.0022 + i / 6) % 1);
       // Travel from far side toward active electromagnet coil to signal pull direction
@@ -5390,7 +5406,13 @@ export class BossArenaRenderer {
       const startAng = side === -1 ? Math.PI - 0.55 : -0.55;
       const endAng = side === -1 ? Math.PI + 0.55 : 0.55;
 
-      ctx.strokeStyle = i % 2 === 0 ? 'rgba(114, 217, 230, 0.52)' : 'rgba(230, 250, 255, 0.36)';
+      ctx.strokeStyle = flipped
+        ? i % 2 === 0
+          ? 'rgba(242, 201, 76, 0.62)'
+          : 'rgba(114, 217, 230, 0.44)'
+        : i % 2 === 0
+          ? 'rgba(114, 217, 230, 0.52)'
+          : 'rgba(230, 250, 255, 0.36)';
       ctx.lineWidth = i % 2 === 0 ? 2.1 : 1.4;
       ctx.beginPath();
       ctx.arc(coilX, coilY, Math.max(24, arcR), startAng, endAng);
@@ -5399,7 +5421,7 @@ export class BossArenaRenderer {
       // Subtle chevron pull indicator near mid-chamber
       if (i % 2 === 0) {
         const ay = coilY + (i - 2) * 24;
-        ctx.strokeStyle = 'rgba(114, 217, 230, 0.65)';
+        ctx.strokeStyle = flipped ? 'rgba(242, 201, 76, 0.78)' : 'rgba(114, 217, 230, 0.65)';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(fx - side * 6, ay - 5);
@@ -5461,6 +5483,74 @@ export class BossArenaRenderer {
     }
   }
 
+  private drawSteelBurrowFX(
+    ctx: CanvasRenderingContext2D,
+    arena: BossArenaEngine,
+    now: number,
+  ): void {
+    const sf = arena.steelFoundry;
+    if (sf.burrowPhase === 'SURFACE') return;
+    const reduced = this.isReducedMotion();
+    const pulse = reduced ? 0.75 : 0.5 + 0.5 * Math.sin(now * 0.02);
+
+    ctx.save();
+
+    // 1. Entry grate breach hole at dive start
+    ctx.fillStyle = '#090D14';
+    ctx.strokeStyle = '#F2C94C';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(sf.burrowStartX, sf.burrowStartY + 10, 24, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. Glowing amber/cyan subterranean trench trail
+    if (sf.burrowTrail.length >= 2) {
+      ctx.strokeStyle = 'rgba(242, 201, 76, 0.52)';
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      sf.burrowTrail.forEach((pt, idx) =>
+        idx === 0 ? ctx.moveTo(pt.x, pt.y + 8) : ctx.lineTo(pt.x, pt.y + 8),
+      );
+      ctx.stroke();
+      ctx.strokeStyle = '#72D9E6';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 3. Warning eruption target reticle at opposite flank
+    const tx = sf.burrowTargetX;
+    const ty = sf.burrowTargetY;
+    const retR = 26 + pulse * 6;
+    ctx.strokeStyle = `rgba(242, 201, 76, ${(0.6 + pulse * 0.4).toFixed(2)})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(tx, ty, retR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#72D9E6';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(tx - retR - 5, ty);
+    ctx.lineTo(tx - 10, ty);
+    ctx.moveTo(tx + 10, ty);
+    ctx.lineTo(tx + retR + 5, ty);
+    ctx.moveTo(tx, ty - retR - 5);
+    ctx.lineTo(tx, ty - 10);
+    ctx.moveTo(tx, ty + 10);
+    ctx.lineTo(tx, ty + retR + 5);
+    ctx.stroke();
+
+    if (sf.burrowPhase === 'DIVING' || sf.burrowPhase === 'TUNNELING') {
+      drawPixelText(ctx, 'BREACH!', Math.round(tx), Math.round(ty - retR - 10), '#F2C94C', 0.9, 'center', PALETTE.BLACK);
+    }
+
+    ctx.restore();
+  }
+
   /**
    * Chrome Table5Boss Boss rendered from the 1248x832 transparent sprite sheet (3x2, 416x416/cell)
    * with state machine (idle / dash / attack / stunned), lazy Variant gold cache, and layered
@@ -5480,6 +5570,29 @@ export class BossArenaRenderer {
     const reduced = this.isReducedMotion();
 
     const sf = arena.steelFoundry;
+    if (sf.burrowPhase === 'TUNNELING') {
+      // Boss is submerged beneath floor grates — render moving subterranean tremor marker only
+      ctx.save();
+      ctx.fillStyle = 'rgba(242, 201, 76, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y + 8, 16, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    let burrowScale = 1;
+    let burrowOffsetY = 0;
+    if (sf.burrowPhase === 'DIVING') {
+      const f = Math.max(0, Math.min(1, 1 - sf.burrowTimerMs / 380));
+      burrowScale = Math.max(0.25, 1 - f * 0.75);
+      burrowOffsetY = f * 18;
+    } else if (sf.burrowPhase === 'EMERGING') {
+      const f = Math.max(0, Math.min(1, 1 - sf.burrowTimerMs / 320));
+      burrowScale = Math.min(1.12, 0.35 + f * 0.77);
+      burrowOffsetY = (1 - f) * 18;
+    }
+
     const pose = resolveTable5BossPose({
       simTimeMs: arena.simTimeMs,
       stunnedMs: b.stunnedMs,
@@ -5497,6 +5610,11 @@ export class BossArenaRenderer {
     });
 
     ctx.save();
+    if (burrowScale !== 1 || burrowOffsetY !== 0) {
+      ctx.translate(b.x, b.y + burrowOffsetY);
+      ctx.scale(burrowScale, burrowScale);
+      ctx.translate(-b.x, -b.y);
+    }
 
     // 1. Phase 2 Grid Overload Aura behind sprite
     if (isPhase2) {

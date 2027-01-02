@@ -1,4 +1,4 @@
-export const APP_VERSION = '2.0.2';
+export const APP_VERSION = '2.0.3';
 
 export const CANVAS_WIDTH = 360;
 export const CANVAS_HEIGHT = 640;

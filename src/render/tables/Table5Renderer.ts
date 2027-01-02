@@ -93,10 +93,10 @@ export class Table5Renderer {
     this.drawMainDeckInlays(ctx, engine, state, tSec);
     this.drawCabinetFrameAndBlastGate(ctx, engine, tSec);
     this.drawTopCrownLanes(ctx, engine, tSec);
-    this.drawTable5BossFoundry(ctx, engine, tSec);
+    this.drawTable5BossFoundry(ctx, engine, state, tSec);
     this.drawBumperCoreBumpers(ctx, engine, tSec);
     this.drawForgeSpinner(ctx, engine, state, tSec);
-    this.drawDropTargetDropBank(ctx, engine, tSec);
+    this.drawDropTargetDropBank(ctx, engine, state, tSec);
     this.drawLighthouseMart(ctx, engine, tSec);
     this.drawMagKicker(ctx, engine, tSec);
     this.drawSlingshotsAndBottomLanes(ctx, engine, state, tSec);
@@ -104,8 +104,8 @@ export class Table5Renderer {
     this.drawCenterPin(ctx, engine, state, tSec);
     this.drawPlungerNodePlungerChute(ctx, engine, tSec);
     this.drawMainAndVirtualFlippers(ctx, engine, tSec);
-    this.drawMainDeckBalls(ctx, engine, state);
     this.drawForgeRoulette(ctx, engine, state, tSec);
+    this.drawMainDeckBalls(ctx, engine, state);
     this.drawSkywayBossAndCatch(ctx, engine, state, tSec);
 
     // Layer 3: Tier 2 Raised Split-Level HMI Deck Mezzanine & Smooth Gradual Ramps
@@ -1329,6 +1329,32 @@ export class Table5Renderer {
       ctx.lineTo(6, dy);
       ctx.stroke();
     }
+
+    // Illuminated UP / DN directional route indicator bezel (50/50 alternating OT-Bus exit)
+    const exitUp = engine.otBusNextExitUp;
+    const indY = exitUp ? -exit.radius - 13 : exit.radius + 11;
+    const indColor = exitFlash > 0.15 ? '#FFF2B2' : exitUp ? '#72D9E6' : '#F2C94C';
+    ctx.fillStyle = '#080D14';
+    ctx.fillRect(-13, indY - 6, 26, 12);
+    ctx.strokeStyle = indColor;
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(-12.5, indY - 5.5, 25, 11);
+
+    // Mini chevron next to UP/DN label
+    ctx.strokeStyle = indColor;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    if (exitUp) {
+      ctx.moveTo(-9, indY + 1.5);
+      ctx.lineTo(-6.5, indY - 2);
+      ctx.lineTo(-4, indY + 1.5);
+    } else {
+      ctx.moveTo(-9, indY - 1.5);
+      ctx.lineTo(-6.5, indY + 2);
+      ctx.lineTo(-4, indY - 1.5);
+    }
+    ctx.stroke();
+    drawPixelText(ctx, exitUp ? 'UP' : 'DN', 4, indY - 2.5, indColor, 0.72, 'center');
     ctx.restore();
   }
 
@@ -1808,6 +1834,7 @@ export class Table5Renderer {
   private drawTable5BossFoundry(
     ctx: CanvasRenderingContext2D,
     engine: Table5Engine,
+    state: GameState,
     tSec: number,
   ): void {
     const { x, y, radius } = engine.foundryPos;
@@ -1901,9 +1928,56 @@ export class Table5Renderer {
     ctx.arc(0, 0, 5.5 + pulse * 2.2, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Baked 4-frame PLC Core breach module sprite
+    // Baked 4-frame PLC Core breach module sprite (shifted slightly up when holding locked ball)
+    const isLocked = engine.plcCoreLock.lockedBallId !== null;
     const stFrame = resolveTable5FrameIndex(tSec * 1000, engine.foundryFlashMs, 240);
-    drawTable5SpriteFrame(ctx, 'bossNode', stFrame, 0, -10, 28, 26);
+    drawTable5SpriteFrame(ctx, 'bossNode', stFrame, 0, isLocked ? -15 : -10, 28, 26);
+
+    // Physical locked pinball seated inside glowing clamp cavity with 4 steel jaws
+    if (isLocked) {
+      const lockedInst = engine.balls.find((b) => b.body.id === engine.plcCoreLock.lockedBallId);
+      if (lockedInst) {
+        drawPinball(ctx, {
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          ballRoll: lockedInst.roll,
+          theme: state.getBallColorTheme(),
+          elevatedOnRamp: false,
+        });
+      }
+      // 4 closed gunmetal/yellow clamp jaws gripping ball perimeter
+      for (const aDeg of [45, 135, 225, 315]) {
+        ctx.save();
+        ctx.rotate((aDeg * Math.PI) / 180);
+        ctx.fillStyle = '#080D14';
+        ctx.fillRect(6.5, -3.4, 9.5, 6.8);
+        ctx.fillStyle = '#2C343E';
+        ctx.fillRect(7.4, -2.5, 7.6, 5.0);
+        ctx.fillStyle = '#F2C94C';
+        ctx.fillRect(7.4, -2.5, 2.6, 5.0);
+        ctx.restore();
+      }
+      // Pulsing cyan containment lock arcs
+      ctx.strokeStyle =
+        engine.plcCoreLock.lockFlashMs > 0
+          ? '#FFFFFF'
+          : `rgba(114, 217, 230, ${(0.65 + pulse * 0.35).toFixed(2)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, BALL_CONFIG.radius + 3.2, tSec * 3.0, tSec * 3.0 + Math.PI * 0.55);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(
+        0,
+        0,
+        BALL_CONFIG.radius + 3.2,
+        tSec * 3.0 + Math.PI,
+        tSec * 3.0 + Math.PI * 1.55,
+      );
+      ctx.stroke();
+    }
 
     // 3 Amber-Cyan Diamond Boss Pips below scoop
     for (let i = 0; i < 3; i++) {
@@ -1923,10 +1997,10 @@ export class Table5Renderer {
 
     drawPixelText(
       ctx,
-      readyForBoss ? 'BOSS!' : 'PLC CORE',
+      readyForBoss ? 'BOSS!' : isLocked ? 'LOCKED!' : 'PLC CORE',
       0,
       -outerR - 8,
-      readyForBoss ? '#F2C94C' : '#72D9E6',
+      readyForBoss || isLocked ? '#F2C94C' : '#72D9E6',
       0.95,
       'center',
       '#151A20',
@@ -2072,6 +2146,7 @@ export class Table5Renderer {
   private drawDropTargetDropBank(
     ctx: CanvasRenderingContext2D,
     engine: Table5Engine,
+    state: GameState,
     tSec: number,
   ): void {
     // Bolted brushed-steel industrial mounting block (x=270..308, y=358..454)
@@ -2135,16 +2210,30 @@ export class Table5Renderer {
       }
     }
 
-    // Anti-trap bevel caps
-    for (const cy of [360, 452]) {
+    // Anti-trap bottom bevel cap
+    ctx.fillStyle = '#070B11';
+    ctx.beginPath();
+    ctx.arc(298, 452, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#F0A848';
+    ctx.beginPath();
+    ctx.arc(298, 452, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Opened energized bay glow behind DIN breakers when Servo Magnet Crane is deployed
+    const crane = engine.servoCrane;
+    if (crane.phase !== 'STOWED') {
+      const bayPulse = 0.5 + 0.5 * Math.sin(tSec * 9);
       ctx.fillStyle = '#070B11';
-      ctx.beginPath();
-      ctx.arc(298, cy, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#F0A848';
-      ctx.beginPath();
-      ctx.arc(298, cy, 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(272, 368, 34, 76);
+      ctx.fillStyle =
+        crane.phase === 'CHARGING'
+          ? `rgba(242, 201, 76, ${(0.35 + bayPulse * 0.25).toFixed(2)})`
+          : `rgba(114, 217, 230, ${(0.22 + bayPulse * 0.16).toFixed(2)})`;
+      ctx.fillRect(274, 370, 30, 72);
+      ctx.strokeStyle = crane.phase === 'CHARGING' ? '#F2C94C' : '#72D9E6';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(273, 369, 32, 74);
     }
 
     for (const dt of engine.dropTargets) {
@@ -2173,6 +2262,188 @@ export class Table5Renderer {
         drawTable5SpriteFrame(ctx, 'dropNode', arFrame, 0, 0, 18, 22);
       }
       ctx.restore();
+    }
+
+    // Top-of-Cove Sloped Hazard Bridge Wall (294, 344) -> (311, 358)
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#080D14';
+    ctx.lineWidth = 9.5;
+    ctx.beginPath();
+    ctx.moveTo(294, 344);
+    ctx.lineTo(311, 358);
+    ctx.stroke();
+    ctx.strokeStyle = '#F2C94C';
+    ctx.lineWidth = 5.4;
+    ctx.stroke();
+    ctx.strokeStyle = '#151A20';
+    ctx.lineWidth = 2.0;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Top-of-Cove Anti-Stuck SCADA Arc Micro-Bumper at (292, 356, r = 12.5)
+    const mb = engine.coveRoofBumperPos;
+    const mbFlash = engine.coveRoofBumperFlashMs > 0;
+    const mbScale = mbFlash ? 1.14 : 1.0;
+    ctx.save();
+    ctx.translate(mb.x, mb.y);
+    ctx.scale(mbScale, mbScale);
+    if (mbFlash) {
+      ctx.fillStyle = 'rgba(242, 201, 76, 0.48)';
+      ctx.beginPath();
+      ctx.arc(0, 0, mb.radius + 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#080D14';
+    ctx.beginPath();
+    ctx.arc(0, 0, mb.radius + 1.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = mbFlash ? '#FFF2B2' : '#98AABF';
+    ctx.beginPath();
+    ctx.arc(0, 0, mb.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#151A20';
+    ctx.beginPath();
+    ctx.arc(0, 0, mb.radius - 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = mbFlash ? '#FFFFFF' : '#72D9E6';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, mb.radius - 5.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = mbFlash ? '#FFFFFF' : '#F2C94C';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Articulated Servo Magnet Arm / Substation Crane Toy
+    if (crane.phase !== 'STOWED') {
+      const ax = engine.servoCraneAnchor.x;
+      const ay = engine.servoCraneAnchor.y;
+      const cx = crane.clawX;
+      const cy = crane.clawY;
+      const cPulse = 0.5 + 0.5 * Math.sin(tSec * 12);
+
+      // Capture halo in READY state
+      if (crane.phase === 'READY') {
+        ctx.save();
+        ctx.strokeStyle = `rgba(114, 217, 230, ${(0.45 + cPulse * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 3]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20 + cPulse * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Telescoping steel hydraulic boom arm
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#080D14';
+      ctx.lineWidth = 11.5;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+      ctx.strokeStyle = '#98AABF';
+      ctx.lineWidth = 7.2;
+      ctx.stroke();
+      ctx.strokeStyle = '#F2C94C';
+      ctx.lineWidth = 3.2;
+      ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Anchor pivot turret inside cove
+      ctx.fillStyle = '#080D14';
+      ctx.beginPath();
+      ctx.arc(ax, ay, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2C343E';
+      ctx.beginPath();
+      ctx.arc(ax, ay, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#F2C94C';
+      ctx.beginPath();
+      ctx.arc(ax, ay, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Electrified pincer claw + held ball
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(crane.swingAngle);
+
+      if (crane.phase === 'CHARGING') {
+        ctx.fillStyle = `rgba(242, 201, 76, ${(0.32 + cPulse * 0.28).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18 + cPulse * 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#72D9E6';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 13 + cPulse * 2, tSec * 6, tSec * 6 + Math.PI * 1.1);
+        ctx.stroke();
+      }
+
+      // Twin magnetic pincer jaws
+      for (const side of [-1, 1] as const) {
+        ctx.fillStyle = '#080D14';
+        ctx.beginPath();
+        ctx.moveTo(4, side * 5);
+        ctx.lineTo(-9, side * 12);
+        ctx.lineTo(-14, side * 6);
+        ctx.lineTo(-9, side * 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = crane.phase === 'CHARGING' ? '#F2C94C' : '#72D9E6';
+        ctx.beginPath();
+        ctx.moveTo(2, side * 5.2);
+        ctx.lineTo(-8, side * 10);
+        ctx.lineTo(-11.5, side * 6.4);
+        ctx.lineTo(-8, side * 5.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Render grabbed ball cradled cleanly inside pincers
+      if (crane.grabbedBallId !== null) {
+        const held = engine.balls.find((b) => b.body.id === crane.grabbedBallId);
+        if (held) {
+          drawPinball(ctx, {
+            x: held.body.position.x,
+            y: held.body.position.y,
+            vx: 0,
+            vy: 0,
+            ballRoll: held.roll,
+            theme: state.getBallColorTheme(),
+            elevatedOnRamp: false,
+          });
+        }
+      }
+
+      // Crisp PixelFont status badge (no unsupported glyphs)
+      const label =
+        crane.phase === 'CHARGING'
+          ? 'CHARGE!'
+          : crane.phase === 'SLINGING'
+            ? 'LAUNCH!'
+            : `CRANE ${Math.ceil(crane.readyRemainingMs / 1000)}S`;
+      drawPixelText(
+        ctx,
+        label,
+        cx,
+        cy - 22,
+        crane.phase === 'CHARGING' ? '#F2C94C' : '#72D9E6',
+        0.78,
+        'center',
+        '#151A20',
+      );
     }
     ctx.restore();
   }
@@ -3078,6 +3349,24 @@ export class Table5Renderer {
       ) {
         continue;
       }
+      if (
+        engine.forgeRoulette.capturedBallId !== null &&
+        inst.body.id === engine.forgeRoulette.capturedBallId
+      ) {
+        continue;
+      }
+      if (
+        engine.plcCoreLock.lockedBallId !== null &&
+        inst.body.id === engine.plcCoreLock.lockedBallId
+      ) {
+        continue;
+      }
+      if (
+        engine.servoCrane.grabbedBallId !== null &&
+        inst.body.id === engine.servoCrane.grabbedBallId
+      ) {
+        continue;
+      }
       if (inst.layer === 'tunnel' || tunnelIds.has(inst.body.id)) continue;
       if (inst.layer === 'mezzanine' || ridingIds.has(inst.body.id)) continue;
 
@@ -3599,6 +3888,28 @@ export class Table5Renderer {
     ctx.restore();
     ctx.restore();
 
+    // #2 OT Busway Overhead Drop Nozzle Collar above ML/CL/NA/HA crown at (224, 38)
+    const dn = engine.skywayDropNozzlePos;
+    const dnBob = Math.sin(tSec * 6.0) * 1.8;
+    ctx.save();
+    ctx.translate(dn.x, dn.y);
+    ctx.fillStyle = '#080D14';
+    ctx.fillRect(-10, -6, 20, 11);
+    ctx.fillStyle = '#2C343E';
+    ctx.fillRect(-8.5, -4.5, 17, 8);
+    ctx.fillStyle = skyGlow ? '#FFE4A3' : '#72D9E6';
+    ctx.fillRect(-6, -1.5, 12, 3);
+    ctx.strokeStyle = skyGlow ? '#FFE4A3' : '#72D9E6';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-4.5, 9 + dnBob);
+    ctx.lineTo(0, 14 + dnBob);
+    ctx.lineTo(4.5, 9 + dnBob);
+    ctx.stroke();
+    ctx.restore();
+
     for (let i = 0; i < 3; i++) {
       const lit = i < state.skywayPipCount;
       ctx.fillStyle = lit ? '#72D9E6' : '#1E2A3B';
@@ -3885,6 +4196,24 @@ export class Table5Renderer {
       if (
         engine.catchEncounter.capturedBallId !== null &&
         inst.body.id === engine.catchEncounter.capturedBallId
+      ) {
+        continue;
+      }
+      if (
+        engine.forgeRoulette.capturedBallId !== null &&
+        inst.body.id === engine.forgeRoulette.capturedBallId
+      ) {
+        continue;
+      }
+      if (
+        engine.plcCoreLock.lockedBallId !== null &&
+        inst.body.id === engine.plcCoreLock.lockedBallId
+      ) {
+        continue;
+      }
+      if (
+        engine.servoCrane.grabbedBallId !== null &&
+        inst.body.id === engine.servoCrane.grabbedBallId
       ) {
         continue;
       }

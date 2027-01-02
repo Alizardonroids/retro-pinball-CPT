@@ -336,6 +336,7 @@ export interface BossArenaSteelRing {
 
 export type Table5BossPosture = 'coiled' | 'gliding';
 export type Table5BossMoveMode = 'hover' | 'glide' | 'turn';
+export type Table5BurrowPhase = 'SURFACE' | 'DIVING' | 'TUNNELING' | 'EMERGING';
 
 export interface BossArenaSteelFoundryState {
   leftAnvilMs: number;
@@ -347,6 +348,7 @@ export interface BossArenaSteelFoundryState {
   magSurgeSide: -1 | 0 | 1;
   magSurgeActiveMs: number;
   magSurgeCooldownMs: number;
+  magSurgeFlipped: boolean;
   magSurgeDwellByBallMs: Map<number, number>;
   ventFlareMs: [number, number];
   table5BossPosture: Table5BossPosture;
@@ -354,6 +356,14 @@ export interface BossArenaSteelFoundryState {
   table5BossModeTimerMs: number;
   table5BossFacingDir: -1 | 1;
   table5BossSweepCount: number;
+  burrowPhase: Table5BurrowPhase;
+  burrowTimerMs: number;
+  burrowCooldownMs: number;
+  burrowStartX: number;
+  burrowStartY: number;
+  burrowTargetX: number;
+  burrowTargetY: number;
+  burrowTrail: Array<{ x: number; y: number }>;
 }
 
 export interface ElectricArchProngSpec {
@@ -548,13 +558,22 @@ export class BossArenaEngine {
     magSurgeSide: 0,
     magSurgeActiveMs: 0,
     magSurgeCooldownMs: 3600,
+    magSurgeFlipped: false,
     magSurgeDwellByBallMs: new Map<number, number>(),
     ventFlareMs: [0, 0],
     table5BossPosture: 'coiled',
     table5BossMoveMode: 'hover',
-    table5BossModeTimerMs: 1150,
+    table5BossModeTimerMs: 700,
     table5BossFacingDir: -1,
     table5BossSweepCount: 0,
+    burrowPhase: 'SURFACE',
+    burrowTimerMs: 0,
+    burrowCooldownMs: 7800,
+    burrowStartX: 180,
+    burrowStartY: 204,
+    burrowTargetX: 248,
+    burrowTargetY: 204,
+    burrowTrail: [],
   };
   readonly vineGrab: BossArenaVineGrabState = {
     phase: 'IDLE',
@@ -685,9 +704,14 @@ export class BossArenaEngine {
     this.phase = 'ENTERING';
     this.phaseTimerMs = 0;
     this.transitionProgress = 0;
-    const scaledMaxHp = GAME_RULES.BALL_STAGE_BOSS_HP[stageIdx] ?? config.maxHp;
+    const baseStageHp = GAME_RULES.BALL_STAGE_BOSS_HP[0] ?? 14;
+    const configDelta = Math.max(0, config.maxHp - baseStageHp);
+    const scaledMaxHp = (GAME_RULES.BALL_STAGE_BOSS_HP[stageIdx] ?? baseStageHp) + configDelta;
     this.maxHp = scaledMaxHp;
     this.hp = scaledMaxHp;
+    if (this.bossBody) {
+      this.bossBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
+    }
     this.drains = 0;
     this.maxDrains = GAME_RULES.BOSS_MAX_DRAINS;
     this.resetByDrains = false;
@@ -788,6 +812,9 @@ export class BossArenaEngine {
     this.resetGrassFxState();
     this.resetSteelFxState(3600);
     this.resetVineGrab(4200);
+    if (this.bossBody) {
+      this.bossBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
+    }
     this.whirlpoolDwellByBallMs.clear();
     this.leftFlipper.pressed = false;
     this.rightFlipper.pressed = false;
@@ -2333,37 +2360,27 @@ export class BossArenaEngine {
         '#FFE885',
       );
     } else if (isSteel) {
-      pillar.hits = Math.min(2, pillar.hits + 1);
-      pillar.lit = pillar.hits >= 2;
-      if (pillar.hits === 1) {
+      pillar.hits = Math.min(3, pillar.hits + 1);
+      pillar.lit = pillar.hits >= 3;
+      if (pillar.hits < 3) {
         this.triggerSteelAnvilEmblem(pillar, false);
-        this.addPop(pillar.x, pillar.y - 24, 'RELAY CRACK!', '#F2C94C');
+        this.addPop(pillar.x, pillar.y - 24, `RELAY ${pillar.hits}/3`, '#F2C94C');
       } else {
-        // Hit 2: RELAY TRIP! Stun Sandworm & spawn extra ball via extraBalls[] (2-ball -> 3-ball bus multiball)
+        // Hit 3: RELAY TRIP! Stun Sandworm (1800ms) & spawn extra ball capped at 2 balls total
         pillar.hits = 0;
         pillar.lit = false;
         this.triggerSteelAnvilEmblem(pillar, true);
         if (canStun) {
-          this.boss.stunnedMs = 2400;
+          this.boss.stunnedMs = 1800;
           this.stunCooldownMs = 6500;
         }
         this.addPop(pillar.x, pillar.y - 24, 'RELAY TRIP!', '#FFE4A3');
-        if (this.extraBalls.length < 2) {
-          const preferred: 'left' | 'right' = pillar.id === 'left' ? 'left' : 'right';
-          const fallback: 'left' | 'right' = pillar.id === 'left' ? 'right' : 'left';
-          const spawnSide = !this.extraBalls.some((e) => e.spawnSide === preferred)
-            ? preferred
-            : fallback;
+        if (this.extraBalls.length < 1) {
+          const spawnSide: 'left' | 'right' = pillar.id === 'left' ? 'left' : 'right';
           const spawned = this.spawnExtraBall(spawnSide);
           this.multiballTimerMs = 10_000;
           if (spawned) {
-            const totalBalls = 1 + this.extraBalls.length;
-            this.addPop(
-              180,
-              326,
-              totalBalls >= 3 ? '3-BALL BUS MULTIBALL!' : '2-BALL BUS MULTIBALL!',
-              '#FFE4A3',
-            );
+            this.addPop(180, 326, '2-BALL BUS MULTIBALL!', '#FFE4A3');
             this.triggerSteelMultiballEruption();
             this.callbacks.onWhirlpoolSpawn();
           }
@@ -2414,6 +2431,12 @@ export class BossArenaEngine {
 
   private onBossContact(ballBody: Matter.Body): void {
     if (this.vineGrab.phase === 'HOLDING' && ballBody.id === this.vineGrab.targetBallId) return;
+    if (
+      this.isSteelArena() &&
+      (this.steelFoundry.burrowPhase === 'DIVING' || this.steelFoundry.burrowPhase === 'TUNNELING')
+    ) {
+      return;
+    }
     const now = this.simTimeMs;
     const lastHit = this.lastBossHitByBallMs.get(ballBody.id) ?? -Infinity;
     if (now - lastHit < 260) return;
@@ -2813,56 +2836,133 @@ export class BossArenaEngine {
       b.y = destY;
       b.lungeOffsetY = 0;
     } else if (this.isSteelArena()) {
-      // Table5Boss-only hover-then-glide + 110ms pivot-turn patrol cadence
+      // Sandworm Armored Burrow / Sub-Floor Ambush state machine + tightened hover/glide cadence
       const sf = this.steelFoundry;
       b.lungeOffsetY = 0;
       b.movePhase += dtSec * (b.enraged ? 2.4 : 1.7) * moveScale;
 
-      if (sf.table5BossMoveMode === 'hover') {
-        sf.table5BossPosture = 'coiled';
-        b.y += (204 - b.y) * Math.min(1, dtSec * 3.2);
-        sf.table5BossModeTimerMs = Math.max(0, sf.table5BossModeTimerMs - fixedDtMs);
-        if (sf.table5BossModeTimerMs <= 0) {
-          sf.table5BossMoveMode = 'glide';
-          sf.table5BossPosture = 'gliding';
-          sf.table5BossFacingDir = b.x >= 180 ? -1 : 1;
-          b.dir = sf.table5BossFacingDir;
+      if (sf.burrowPhase === 'DIVING') {
+        sf.burrowTimerMs = Math.max(0, sf.burrowTimerMs - fixedDtMs);
+        this.bossBody.collisionFilter.mask = 0;
+        if (sf.burrowTimerMs <= 0) {
+          sf.burrowPhase = 'TUNNELING';
+          sf.burrowTimerMs = b.enraged ? 600 : 750;
         }
-      } else if (sf.table5BossMoveMode === 'turn') {
-        sf.table5BossPosture = 'gliding';
-        b.x += sf.table5BossFacingDir * 14 * dtSec;
-        sf.table5BossModeTimerMs = Math.max(0, sf.table5BossModeTimerMs - fixedDtMs);
-        if (sf.table5BossModeTimerMs <= 0) {
-          sf.table5BossFacingDir = sf.table5BossFacingDir === -1 ? 1 : -1;
-          b.dir = sf.table5BossFacingDir;
-          sf.table5BossSweepCount += 1;
-          if (sf.table5BossSweepCount >= 2) {
-            sf.table5BossSweepCount = 0;
-            sf.table5BossMoveMode = 'hover';
-            sf.table5BossPosture = 'coiled';
-            sf.table5BossModeTimerMs = Math.round((b.enraged ? 850 : 1150) / tempoScale);
-          } else {
-            sf.table5BossMoveMode = 'glide';
-            sf.table5BossPosture = 'gliding';
+      } else if (sf.burrowPhase === 'TUNNELING') {
+        const dur = b.enraged ? 600 : 750;
+        sf.burrowTimerMs = Math.max(0, sf.burrowTimerMs - fixedDtMs);
+        const u = Math.max(0, Math.min(1, 1 - sf.burrowTimerMs / dur));
+        b.x = sf.burrowStartX + (sf.burrowTargetX - sf.burrowStartX) * u;
+        b.y = sf.burrowStartY + (sf.burrowTargetY - sf.burrowStartY) * u;
+        b.dir = sf.burrowTargetX >= sf.burrowStartX ? 1 : -1;
+        this.bossBody.collisionFilter.mask = 0;
+        const lastCrumb = sf.burrowTrail[sf.burrowTrail.length - 1];
+        if (!lastCrumb || Math.hypot(b.x - lastCrumb.x, b.y - lastCrumb.y) >= 8) {
+          sf.burrowTrail.push({ x: b.x, y: b.y });
+          if (sf.burrowTrail.length > 16) sf.burrowTrail.shift();
+        }
+        if (sf.burrowTimerMs <= 0) {
+          sf.burrowPhase = 'EMERGING';
+          sf.burrowTimerMs = 320;
+          b.x = sf.burrowTargetX;
+          b.y = sf.burrowTargetY;
+          this.bossBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
+          this.addPop(b.x, b.y - 46, 'BREACH ERUPTION!', '#F2C94C');
+          this.triggerSteelOverloadBurst(b.x, b.y, false);
+          this.callbacks.onPowerSlamSlam();
+          this.callbacks.onShake(3.6, 170);
+          this.callbacks.onHaptic(26);
+          for (const bBody of this.getActiveBalls()) {
+            const dx = bBody.position.x - b.x;
+            const dy = bBody.position.y - b.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            if (dist < 135) {
+              Matter.Body.setVelocity(bBody, {
+                x: (dx / dist) * 7.2,
+                y: Math.max(5.2, (dy / dist) * 7.8),
+              });
+            }
           }
         }
+      } else if (sf.burrowPhase === 'EMERGING') {
+        sf.burrowTimerMs = Math.max(0, sf.burrowTimerMs - fixedDtMs);
+        this.bossBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
+        if (sf.burrowTimerMs <= 0) {
+          sf.burrowPhase = 'SURFACE';
+          sf.burrowCooldownMs = Math.round((b.enraged ? 5800 : 7800) / tempoScale);
+          sf.burrowTrail.length = 0;
+        }
       } else {
-        sf.table5BossPosture = 'gliding';
-        const glideSpeed = (b.enraged ? 138 : 96) * moveScale;
-        b.dir = sf.table5BossFacingDir;
-        b.x += sf.table5BossFacingDir * glideSpeed * dtSec;
-        const targetY = 204 + Math.sin(b.movePhase) * (b.enraged ? 26 : 18);
-        b.y += (targetY - b.y) * Math.min(1, dtSec * 4.5);
-
-        const LEFT_RAIL_BOUND = 108;
-        const RIGHT_RAIL_BOUND = 252;
+        this.bossBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
         if (
-          (sf.table5BossFacingDir === -1 && b.x <= LEFT_RAIL_BOUND) ||
-          (sf.table5BossFacingDir === 1 && b.x >= RIGHT_RAIL_BOUND)
+          b.stunnedMs <= 0 &&
+          b.slamAttackTelegraphMs <= 0 &&
+          b.slamAttackSlamMs <= 0 &&
+          b.exposedMs <= 0
         ) {
-          b.x = sf.table5BossFacingDir === -1 ? LEFT_RAIL_BOUND : RIGHT_RAIL_BOUND;
-          sf.table5BossMoveMode = 'turn';
-          sf.table5BossModeTimerMs = 110;
+          sf.burrowCooldownMs -= fixedDtMs;
+          if (sf.burrowCooldownMs <= 0) {
+            sf.burrowPhase = 'DIVING';
+            sf.burrowTimerMs = 380;
+            sf.burrowStartX = b.x;
+            sf.burrowStartY = b.y;
+            sf.burrowTargetX = b.x < 180 ? 248 : 112;
+            sf.burrowTargetY = 184 + Math.random() * 58;
+            sf.burrowTrail = [{ x: b.x, y: b.y }];
+            this.bossBody.collisionFilter.mask = 0;
+            this.addPop(b.x, b.y - 46, 'SUB-FLOOR DIVE!', '#F2C94C');
+            this.spawnSteelRing(b.x, b.y, 12, 54, '#F2C94C', 320);
+          }
+        }
+
+        if (sf.burrowPhase === 'SURFACE') {
+          if (sf.table5BossMoveMode === 'hover') {
+            sf.table5BossPosture = 'coiled';
+            b.y += (204 - b.y) * Math.min(1, dtSec * 3.2);
+            sf.table5BossModeTimerMs = Math.max(0, sf.table5BossModeTimerMs - fixedDtMs);
+            if (sf.table5BossModeTimerMs <= 0) {
+              sf.table5BossMoveMode = 'glide';
+              sf.table5BossPosture = 'gliding';
+              sf.table5BossFacingDir = b.x >= 180 ? -1 : 1;
+              b.dir = sf.table5BossFacingDir;
+            }
+          } else if (sf.table5BossMoveMode === 'turn') {
+            sf.table5BossPosture = 'gliding';
+            b.x += sf.table5BossFacingDir * 14 * dtSec;
+            sf.table5BossModeTimerMs = Math.max(0, sf.table5BossModeTimerMs - fixedDtMs);
+            if (sf.table5BossModeTimerMs <= 0) {
+              sf.table5BossFacingDir = sf.table5BossFacingDir === -1 ? 1 : -1;
+              b.dir = sf.table5BossFacingDir;
+              sf.table5BossSweepCount += 1;
+              if (sf.table5BossSweepCount >= 2) {
+                sf.table5BossSweepCount = 0;
+                sf.table5BossMoveMode = 'hover';
+                sf.table5BossPosture = 'coiled';
+                sf.table5BossModeTimerMs = Math.round((b.enraged ? 480 : 700) / tempoScale);
+              } else {
+                sf.table5BossMoveMode = 'glide';
+                sf.table5BossPosture = 'gliding';
+              }
+            }
+          } else {
+            sf.table5BossPosture = 'gliding';
+            const glideSpeed = (b.enraged ? 158 : 114) * moveScale;
+            b.dir = sf.table5BossFacingDir;
+            b.x += sf.table5BossFacingDir * glideSpeed * dtSec;
+            const targetY = 204 + Math.sin(b.movePhase) * (b.enraged ? 26 : 18);
+            b.y += (targetY - b.y) * Math.min(1, dtSec * 4.5);
+
+            const LEFT_RAIL_BOUND = 108;
+            const RIGHT_RAIL_BOUND = 252;
+            if (
+              (sf.table5BossFacingDir === -1 && b.x <= LEFT_RAIL_BOUND) ||
+              (sf.table5BossFacingDir === 1 && b.x >= RIGHT_RAIL_BOUND)
+            ) {
+              b.x = sf.table5BossFacingDir === -1 ? LEFT_RAIL_BOUND : RIGHT_RAIL_BOUND;
+              sf.table5BossMoveMode = 'turn';
+              sf.table5BossModeTimerMs = 110;
+            }
+          }
         }
       }
     } else {
@@ -3039,10 +3139,55 @@ export class BossArenaEngine {
       if (b.whirlpoolActiveMs > 0) {
         b.whirlpoolActiveMs = Math.max(0, b.whirlpoolActiveMs - fixedDtMs);
       }
-      if (this.isSteelArena() && this.steelFoundry.magSurgeActiveMs > 0) {
-        this.steelFoundry.magSurgeActiveMs = Math.max(0, this.steelFoundry.magSurgeActiveMs - fixedDtMs);
-        if (this.steelFoundry.magSurgeActiveMs === 0) {
-          this.steelFoundry.magSurgeSide = 0;
+      if (this.isSteelArena()) {
+        // Phase 2 Enraged Dual-Polarity Overload: keep surges cycling with mid-surge polarity flip!
+        const sf = this.steelFoundry;
+        if (sf.magSurgeActiveMs > 0) {
+          sf.magSurgeActiveMs = Math.max(0, sf.magSurgeActiveMs - fixedDtMs);
+          if (sf.magSurgeActiveMs > 0 && sf.magSurgeActiveMs <= 1200 && !sf.magSurgeFlipped) {
+            sf.magSurgeSide = sf.magSurgeSide === -1 ? 1 : -1;
+            sf.magSurgeFlipped = true;
+            if (sf.magSurgeSide === -1) {
+              sf.leftWallMs = Math.max(sf.leftWallMs, 1200);
+              sf.studFlashMs[0] = Math.max(sf.studFlashMs[0], 500);
+              sf.studFlashMs[1] = Math.max(sf.studFlashMs[1], 500);
+            } else {
+              sf.rightWallMs = Math.max(sf.rightWallMs, 1200);
+              sf.studFlashMs[2] = Math.max(sf.studFlashMs[2], 500);
+              sf.studFlashMs[3] = Math.max(sf.studFlashMs[3], 500);
+            }
+            const flipCoilX = sf.magSurgeSide === -1 ? 26 : 334;
+            this.spawnSteelRing(flipCoilX, 352, 10, 62, '#F2C94C', 400);
+            this.spawnSparks(flipCoilX, 352, 10, '#F2C94C', '#72D9E6');
+            this.addPop(180, 342, 'POLARITY FLIP!', '#F2C94C');
+            this.callbacks.onWhirlpoolSpawn();
+          } else if (sf.magSurgeActiveMs === 0) {
+            sf.magSurgeSide = 0;
+            sf.magSurgeFlipped = false;
+          }
+        } else {
+          sf.magSurgeCooldownMs -= fixedDtMs;
+          if (sf.magSurgeCooldownMs <= 0) {
+            this.steelLastMagSurgeSide = this.steelLastMagSurgeSide === -1 ? 1 : -1;
+            sf.magSurgeSide = this.steelLastMagSurgeSide;
+            sf.magSurgeActiveMs = 2400;
+            sf.magSurgeFlipped = false;
+            sf.magSurgeCooldownMs = Math.round(4200 / tempoScale);
+            if (sf.magSurgeSide === -1) {
+              sf.leftWallMs = Math.max(sf.leftWallMs, 1200);
+              sf.studFlashMs[0] = Math.max(sf.studFlashMs[0], 500);
+              sf.studFlashMs[1] = Math.max(sf.studFlashMs[1], 500);
+            } else {
+              sf.rightWallMs = Math.max(sf.rightWallMs, 1200);
+              sf.studFlashMs[2] = Math.max(sf.studFlashMs[2], 500);
+              sf.studFlashMs[3] = Math.max(sf.studFlashMs[3], 500);
+            }
+            const coilX = sf.magSurgeSide === -1 ? 26 : 334;
+            this.spawnSteelRing(coilX, 352, 10, 56, '#72D9E6', 380);
+            this.spawnSparks(coilX, 352, 8, '#72D9E6', '#F2C94C');
+            if (this.config) this.addPop(180, 342, this.config.phase1AttackLabel, '#72D9E6');
+            this.callbacks.onWhirlpoolSpawn();
+          }
         }
       }
       if (b.slamAttackSlamMs > 0) {
@@ -3059,7 +3204,7 @@ export class BossArenaEngine {
           b.shockwaveRadius = 12;
           b.slamX = b.x;
           b.slamY = b.y + 28;
-          b.exposedMs = 3000;
+          b.exposedMs = this.isSteelArena() ? 1800 : 3000;
           if (this.config) {
             this.addPop(
               b.x,
@@ -4106,14 +4251,23 @@ export class BossArenaEngine {
     sf.magSurgeSide = 0;
     sf.magSurgeActiveMs = 0;
     sf.magSurgeCooldownMs = magCooldownMs;
+    sf.magSurgeFlipped = false;
     sf.magSurgeDwellByBallMs.clear();
     sf.ventFlareMs[0] = 0;
     sf.ventFlareMs[1] = 0;
     sf.table5BossPosture = 'coiled';
     sf.table5BossMoveMode = 'hover';
-    sf.table5BossModeTimerMs = 1150;
+    sf.table5BossModeTimerMs = 700;
     sf.table5BossFacingDir = -1;
     sf.table5BossSweepCount = 0;
+    sf.burrowPhase = 'SURFACE';
+    sf.burrowTimerMs = 0;
+    sf.burrowCooldownMs = Math.round(7800 / this.getBossTempoScale());
+    sf.burrowStartX = 180;
+    sf.burrowStartY = 204;
+    sf.burrowTargetX = 248;
+    sf.burrowTargetY = 204;
+    sf.burrowTrail = [];
     this.lastSteelWallFxMs.left = -Infinity;
     this.lastSteelWallFxMs.right = -Infinity;
     this.steelLastMagSurgeSide = -1;
@@ -4205,10 +4359,11 @@ export class BossArenaEngine {
     this.steelMagSparkCooldownMs -= fixedDtMs;
 
     for (const bBody of activeBalls) {
-      // Gentle curved lateral magnetic pull (side * 0.14 accel per step)
+      // Stronger curved lateral magnetic pull (0.24 P1 / 0.28 P2 accel per step)
       const dyToCoil = 352 - bBody.position.y;
       const vertCurl = Math.max(-0.03, Math.min(0.03, dyToCoil * 0.00035));
-      const nextVx = bBody.velocity.x + side * 0.14 * dtRatio;
+      const magAccel = this.boss.enraged ? 0.28 : 0.24;
+      const nextVx = bBody.velocity.x + side * magAccel * dtRatio;
       const nextVy = bBody.velocity.y + vertCurl * dtRatio;
       Matter.Body.setVelocity(bBody, { x: nextVx, y: nextVy });
 
@@ -4391,7 +4546,9 @@ export class BossArenaEngine {
   }
 
   /** Helper for headless testing or debug: deterministically showcase Steel Iron Foundry FX & mechanics */
-  debugTriggerSteelShowcase(mode: 'surge' | 'anvilCrack' | 'anvilShatter' | 'slam' | 'guard'): void {
+  debugTriggerSteelShowcase(
+    mode: 'surge' | 'phase2Surge' | 'burrow' | 'anvilCrack' | 'anvilShatter' | 'slam' | 'guard',
+  ): void {
     if (!this.isSteelArena() || this.phase !== 'ACTIVE') return;
     const sf = this.steelFoundry;
     if (mode === 'surge') {
@@ -4399,21 +4556,52 @@ export class BossArenaEngine {
       this.boss.stunnedMs = 0;
       sf.magSurgeSide = -1;
       sf.magSurgeActiveMs = 1700;
+      sf.magSurgeFlipped = false;
       sf.leftWallMs = 1700;
       sf.studFlashMs[0] = 500;
       sf.studFlashMs[1] = 500;
       this.addPop(180, 342, this.config!.phase1AttackLabel, '#72D9E6');
       this.spawnSteelRing(26, 352, 10, 56, '#72D9E6', 380);
       this.spawnSteelStream(26, 352, this.ball.position.x, this.ball.position.y, '#72D9E6', '#E6FAFF', 2.2, 340, 14);
+    } else if (mode === 'phase2Surge') {
+      this.boss.enraged = true;
+      this.boss.stunnedMs = 0;
+      sf.magSurgeSide = 1;
+      sf.magSurgeActiveMs = 1100;
+      sf.magSurgeFlipped = true;
+      sf.rightWallMs = 1200;
+      sf.studFlashMs[2] = 500;
+      sf.studFlashMs[3] = 500;
+      this.addPop(180, 342, 'POLARITY FLIP!', '#F2C94C');
+      this.spawnSteelRing(334, 352, 10, 62, '#F2C94C', 400);
+    } else if (mode === 'burrow') {
+      this.boss.enraged = true;
+      this.boss.stunnedMs = 0;
+      sf.burrowPhase = 'TUNNELING';
+      sf.burrowTimerMs = 400;
+      sf.burrowStartX = 112;
+      sf.burrowStartY = 204;
+      sf.burrowTargetX = 248;
+      sf.burrowTargetY = 212;
+      sf.burrowTrail = [
+        { x: 112, y: 204 },
+        { x: 132, y: 206 },
+        { x: 152, y: 208 },
+        { x: 172, y: 209 },
+        { x: 192, y: 210 },
+      ];
+      this.boss.x = 192;
+      this.boss.y = 210;
+      this.bossBody.collisionFilter.mask = 0;
     } else if (mode === 'anvilCrack') {
       const leftAnvil = this.pillars[0];
       if (!leftAnvil) return;
-      leftAnvil.hits = 1;
+      leftAnvil.hits = 2;
       leftAnvil.flashMs = 260;
       leftAnvil.recoilMs = 180;
       this.boss.guardActive = false;
-      this.boss.stunnedMs = 2200;
-      this.addPop(leftAnvil.x, leftAnvil.y - 24, 'RELAY CRACK!', '#F2C94C');
+      this.boss.stunnedMs = 1800;
+      this.addPop(leftAnvil.x, leftAnvil.y - 24, 'RELAY 2/3', '#F2C94C');
       this.triggerSteelAnvilEmblem(leftAnvil, false);
       this.spawnSparks(leftAnvil.x, leftAnvil.y, 12, '#F0A848', '#72D9E6');
     } else if (mode === 'anvilShatter') {
@@ -4424,8 +4612,8 @@ export class BossArenaEngine {
       leftAnvil.flashMs = 260;
       leftAnvil.recoilMs = 180;
       this.boss.guardActive = false;
-      this.boss.stunnedMs = 2400;
-      if (!this.extraBalls.some((e) => e.spawnSide === 'left')) this.spawnExtraBall('left');
+      this.boss.stunnedMs = 1800;
+      if (this.extraBalls.length < 1) this.spawnExtraBall('left');
       this.multiballTimerMs = 10_000;
       this.addPop(leftAnvil.x, leftAnvil.y - 24, 'RELAY TRIP!', '#FFE4A3');
       this.addPop(180, 326, '2-BALL BUS MULTIBALL!', '#FFE4A3');
@@ -4435,7 +4623,7 @@ export class BossArenaEngine {
       this.boss.enraged = true;
       this.boss.guardActive = false;
       this.boss.stunnedMs = 0;
-      this.boss.exposedMs = 3000;
+      this.boss.exposedMs = 1800;
       this.boss.slamAttackTelegraphMs = 0;
       this.boss.slamAttackSlamMs = 380;
       this.boss.shockwaveRadius = 86;
@@ -4450,6 +4638,10 @@ export class BossArenaEngine {
       this.boss.guardActive = true;
       sf.magSurgeSide = 0;
       sf.magSurgeActiveMs = 0;
+      sf.magSurgeFlipped = false;
+      sf.burrowPhase = 'SURFACE';
+      sf.burrowTrail = [];
+      this.bossBody.collisionFilter.mask = COLLISION_CATEGORY.BALL;
       this.spawnSteelRing(this.boss.x, this.boss.y + 8, 12, 38, '#72D9E6', 300);
     }
   }
