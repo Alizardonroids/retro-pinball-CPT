@@ -662,6 +662,9 @@ export class IntelDrillModal {
       if (rewardsRow.childElementCount > 0) briefBox.append(rewardsRow);
       briefBox.append(briefTxt, nextBtn);
       card.appendChild(briefBox);
+      window.requestAnimationFrame(() => {
+        briefBox.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      });
     }
   }
 

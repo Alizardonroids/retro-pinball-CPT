@@ -5093,15 +5093,16 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 .armory-bounty-btn {
   appearance: none;
-  width: calc(100% - 16px);
-  margin: 4px 8px 2px;
-  padding: 6px 8px;
+  width: calc(100% - 12px);
+  min-height: 36px;
+  margin: 4px 6px 2px;
+  padding: 9px 10px;
   background: linear-gradient(180deg, #1E3A54 0%, #122436 100%);
-  border: 1px solid #3EC4D4;
+  border: 1.5px solid #3EC4D4;
   border-radius: 5px;
   color: #E8FBFF;
   font-family: inherit;
-  font-size: 8.5px;
+  font-size: 10.5px;
   font-weight: 900;
   letter-spacing: 0.03em;
   cursor: pointer;
@@ -5119,7 +5120,7 @@ html[data-theme='table5'] .pause-challenge-row.done {
   opacity: 0.9;
 }
 
-/* Tactical Intel Check & Intel Drill Modals (360x640 portrait-first) */
+/* Tactical Intel Check & Intel Drill Modals (Full-viewport responsive hybrid cyber-terminal) */
 #intel-check-root.hidden,
 #intel-drill-root.hidden {
   display: none;
@@ -5132,30 +5133,35 @@ html[data-theme='table5'] .pause-challenge-row.done {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--stage-pad-top, 10px) + 4px) 10px calc(var(--stage-pad-bottom, 10px) + 4px);
+  padding: max(12px, calc(var(--safe-top, 0px) + 10px)) max(10px, calc(var(--safe-right, 0px) + 10px)) max(12px, calc(var(--safe-bottom, 0px) + 10px)) max(10px, calc(var(--safe-left, 0px) + 10px));
   background: rgba(5, 10, 18, 0.88);
   backdrop-filter: blur(2px);
   pointer-events: auto;
   touch-action: none;
 }
 .intel-card {
-  width: 100%;
-  max-width: 344px;
-  max-height: 100%;
+  --intel-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --intel-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  width: min(95vw, 680px);
+  max-width: 680px;
+  max-height: min(92dvh, 100%);
   overflow-y: auto;
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 10px;
+  gap: clamp(10px, 1.8vh, 14px);
+  padding: clamp(14px, 3vw, 22px);
   background: #0D1624;
   border: 2px solid #3EC4D4;
-  border-radius: 8px;
+  border-radius: 12px;
   box-shadow: 0 0 24px rgba(62, 196, 212, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   color: #F4F1E8;
   scrollbar-width: thin;
   scrollbar-color: rgba(62, 196, 212, 0.5) rgba(10, 18, 30, 0.4);
+}
+.intel-card > * {
+  flex-shrink: 0;
 }
 .intel-card.kind-boss {
   border-color: #FF6B5B;
@@ -5169,20 +5175,22 @@ html[data-theme='table5'] .pause-challenge-row.done {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 10px;
 }
 .intel-drill-title {
-  font-size: 11px;
+  font-family: var(--intel-mono);
+  font-size: clamp(15px, 3.8vw, 18px);
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #7EE0F0;
 }
 .intel-kind-badge {
-  font-size: 8.5px;
+  font-family: var(--intel-mono);
+  font-size: clamp(11.5px, 2.9vw, 13.5px);
   font-weight: 900;
   letter-spacing: 0.06em;
-  padding: 3px 6px;
-  border-radius: 4px;
+  padding: 5px 10px;
+  border-radius: 5px;
   background: #173E52;
   color: #A8ECFA;
   border: 1px solid #3EC4D4;
@@ -5203,7 +5211,8 @@ html[data-theme='table5'] .pause-challenge-row.done {
   border-color: #6CE69A;
 }
 .intel-timer-text {
-  font-size: 10px;
+  font-family: var(--intel-mono);
+  font-size: clamp(14px, 3.6vw, 17px);
   font-weight: 900;
   color: #7EE0F0;
   font-variant-numeric: tabular-nums;
@@ -5213,9 +5222,9 @@ html[data-theme='table5'] .pause-challenge-row.done {
 }
 .intel-timer-track {
   width: 100%;
-  height: 5px;
+  height: 8px;
   background: #182334;
-  border-radius: 3px;
+  border-radius: 4px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
@@ -5230,14 +5239,15 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .intel-chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 .intel-meta-chip {
-  font-size: 7px;
+  font-family: var(--intel-mono);
+  font-size: clamp(10.5px, 2.6vw, 12px);
   font-weight: 800;
   letter-spacing: 0.04em;
-  padding: 2px 5px;
-  border-radius: 3px;
+  padding: 3px 8px;
+  border-radius: 4px;
   background: #1A2638;
   color: #B9CBE0;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -5246,31 +5256,34 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .intel-meta-chip.tier-senior { color: #FFE066; border-color: rgba(255, 224, 102, 0.45); }
 .intel-meta-chip.tier-lead { color: #E2A8FF; border-color: rgba(226, 168, 255, 0.5); }
 .intel-stakes-bar {
-  font-size: 7.4px;
-  font-weight: 800;
+  font-family: var(--intel-sans);
+  font-size: clamp(11.5px, 2.9vw, 13px);
+  font-weight: 700;
   color: #DCEAF5;
   background: #142234;
   border: 1px dashed rgba(62, 196, 212, 0.45);
-  border-radius: 4px;
-  padding: 4px 6px;
+  border-radius: 6px;
+  padding: 7px 10px;
   text-align: center;
-  line-height: 1.25;
+  line-height: 1.35;
 }
 .intel-prompt {
-  font-size: 10.2px;
-  font-weight: 800;
-  line-height: 1.35;
+  font-family: var(--intel-sans);
+  font-size: clamp(16px, 4.1vw, 20px);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
   color: #FFFFFF;
 }
 .intel-snippet {
   margin: 0;
-  padding: 6px 7px;
+  padding: 10px 12px;
   background: #070C14;
   border: 1px solid rgba(126, 224, 240, 0.35);
-  border-radius: 4px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 8.5px;
-  line-height: 1.35;
+  border-radius: 6px;
+  font-family: var(--intel-mono);
+  font-size: clamp(12.5px, 3.2vw, 14.5px);
+  line-height: 1.45;
   color: #8CF5B2;
   white-space: pre-wrap;
   word-break: break-word;
@@ -5278,24 +5291,25 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .intel-choices {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: clamp(8px, 1.5vh, 11px);
 }
 .intel-choice-btn {
   appearance: none;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 12px;
   width: 100%;
+  min-height: 48px;
   text-align: left;
-  padding: 7px 8px;
+  padding: clamp(11px, 2.2vw, 14px) clamp(12px, 2.6vw, 16px);
   background: #162235;
-  border: 1px solid rgba(185, 203, 224, 0.28);
-  border-radius: 5px;
+  border: 1.5px solid rgba(185, 203, 224, 0.28);
+  border-radius: 8px;
   color: #F4F1E8;
-  font-family: inherit;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.25;
+  font-family: var(--intel-sans);
+  font-size: clamp(14px, 3.6vw, 16px);
+  font-weight: 600;
+  line-height: 1.35;
   cursor: pointer;
 }
 .intel-choice-btn:hover:not(:disabled) {
@@ -5316,15 +5330,16 @@ html[data-theme='table5'] .pause-challenge-row.done {
   opacity: 0.55;
 }
 .intel-keycap {
-  flex: 0 0 18px;
-  height: 18px;
+  flex: 0 0 28px;
+  height: 28px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
+  border-radius: 5px;
   background: #0D1624;
   border: 1px solid rgba(255, 255, 255, 0.28);
-  font-size: 8px;
+  font-family: var(--intel-mono);
+  font-size: 13px;
   font-weight: 900;
   color: #7EE0F0;
 }
@@ -5335,11 +5350,11 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .intel-brief-box {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px;
-  border-radius: 6px;
+  gap: 8px;
+  padding: clamp(12px, 2.6vw, 16px);
+  border-radius: 9px;
   background: #122030;
-  border: 1px solid rgba(126, 224, 240, 0.45);
+  border: 1.5px solid rgba(126, 224, 240, 0.45);
 }
 .intel-brief-box.pass {
   background: #102A1E;
@@ -5350,7 +5365,8 @@ html[data-theme='table5'] .pause-challenge-row.done {
   border-color: #FF6B5B;
 }
 .intel-outcome-head {
-  font-size: 9.5px;
+  font-family: var(--intel-mono);
+  font-size: clamp(14px, 3.5vw, 16px);
   font-weight: 900;
   letter-spacing: 0.05em;
   color: #FFFFFF;
@@ -5358,13 +5374,14 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .intel-rewards-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
 }
 .intel-effect-pill {
-  font-size: 7.4px;
+  font-family: var(--intel-mono);
+  font-size: clamp(11px, 2.7vw, 12.5px);
   font-weight: 900;
-  padding: 2px 5px;
-  border-radius: 3px;
+  padding: 4px 8px;
+  border-radius: 4px;
   background: #1E3247;
   color: #DCEAF5;
 }
@@ -5377,29 +5394,32 @@ html[data-theme='table5'] .pause-challenge-row.done {
   color: #FFD0C9;
 }
 .intel-mastery-pill {
-  font-size: 7.4px;
+  font-family: var(--intel-mono);
+  font-size: clamp(11px, 2.7vw, 12.5px);
   font-weight: 900;
-  padding: 2px 5px;
-  border-radius: 3px;
+  padding: 4px 8px;
+  border-radius: 4px;
   background: #4F3A08;
   border: 1px solid #FFE066;
   color: #FFF4B8;
 }
 .intel-brief-text {
-  font-size: 8.6px;
-  line-height: 1.32;
+  font-family: var(--intel-sans);
+  font-size: clamp(13.5px, 3.4vw, 15.5px);
+  line-height: 1.45;
   color: #DCE6F2;
 }
 .intel-continue-btn {
   appearance: none;
   width: 100%;
-  padding: 8px 10px;
-  border-radius: 5px;
+  min-height: 46px;
+  padding: 12px 16px;
+  border-radius: 7px;
   border: 1px solid #FFFFFF;
   background: linear-gradient(180deg, #3EC4D4 0%, #1F7A94 100%);
   color: #06131E;
-  font-family: inherit;
-  font-size: 9.5px;
+  font-family: var(--intel-mono);
+  font-size: clamp(13.5px, 3.4vw, 15.5px);
   font-weight: 900;
   letter-spacing: 0.05em;
   cursor: pointer;
@@ -5412,23 +5432,24 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .drill-summary-box {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 7px 8px;
+  gap: 8px;
+  padding: 12px 14px;
   background: #131E30;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 5px;
+  border-radius: 8px;
 }
 .drill-summary-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
 }
 .drill-rank-badge {
-  font-size: 8px;
+  font-family: var(--intel-mono);
+  font-size: clamp(11px, 2.8vw, 13px);
   font-weight: 900;
-  padding: 2px 6px;
-  border-radius: 3px;
+  padding: 4px 9px;
+  border-radius: 4px;
   background: #1C2E45;
   color: #A8ECFA;
   border: 1px solid #3EC4D4;
@@ -5444,20 +5465,24 @@ html[data-theme='table5'] .pause-challenge-row.done {
   border-color: #C77DFF;
 }
 .drill-mastery-stat {
-  font-size: 8.5px;
+  font-family: var(--intel-mono);
+  font-size: clamp(12px, 3vw, 14px);
   font-weight: 800;
   color: #F4F1E8;
 }
 .drill-sub-stats {
-  font-size: 7.5px;
+  font-family: var(--intel-mono);
+  font-size: clamp(11px, 2.7vw, 12.5px);
+  line-height: 1.35;
   color: #9EB4CA;
 }
 .drill-daily-bar {
-  font-size: 8px;
+  font-family: var(--intel-mono);
+  font-size: clamp(11.5px, 2.9vw, 13px);
   font-weight: 900;
   text-align: center;
-  padding: 5px 6px;
-  border-radius: 4px;
+  padding: 8px 10px;
+  border-radius: 6px;
   background: #3D2E0A;
   border: 1px solid #FFE066;
   color: #FFF4B8;
@@ -5472,18 +5497,20 @@ html[data-theme='table5'] .pause-challenge-row.done {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 5px 8px;
+  padding: 9px 12px;
   background: #131E30;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 5px;
+  border-radius: 6px;
 }
 .drill-toggle-label {
-  font-size: 8.2px;
+  font-family: var(--intel-mono);
+  font-size: clamp(12px, 3vw, 13.5px);
   font-weight: 800;
   color: #DCE6F2;
 }
 .drill-filter-lbl {
-  font-size: 7.2px;
+  font-family: var(--intel-mono);
+  font-size: clamp(10.5px, 2.6vw, 12px);
   font-weight: 900;
   letter-spacing: 0.06em;
   color: #9BB0C9;
@@ -5492,7 +5519,12 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .drill-chip-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
+  gap: 6px;
+}
+@media (min-width: 540px) {
+  .drill-chip-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 .drill-chip-grid.tier-grid {
   grid-template-columns: repeat(4, 1fr);
@@ -5500,58 +5532,91 @@ html[data-theme='table5'] .pause-challenge-row.done {
 .drill-actions {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-top: 2px;
+  gap: 8px;
+  margin-top: 4px;
 }
 .drill-primary-btn {
-  padding: 9px 10px;
+  padding: 13px 16px;
 }
 .drill-sec-btn {
   width: 100%;
-  padding: 7px 8px;
+  padding: 11px 14px;
 }
 .drill-missed-btn {
   width: 100%;
-  padding: 7px 8px;
+  padding: 11px 14px;
   border-color: rgba(255, 138, 117, 0.7) !important;
   color: #FFC6BC !important;
 }
 .drill-payout-note {
-  font-size: 7px;
+  font-family: var(--intel-mono);
+  font-size: clamp(10.5px, 2.6vw, 12px);
+  line-height: 1.35;
   text-align: center;
   color: #8CA1B8;
 }
 .drill-q-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .drill-debrief-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 5px;
+  gap: 8px;
 }
 .drill-stat-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 7px 6px;
+  gap: 4px;
+  padding: 11px 10px;
   background: #131E30;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 5px;
+  border-radius: 7px;
 }
 .drill-stat-box.accent {
   background: #2C220A;
   border-color: #FFE066;
 }
 .drill-stat-lbl {
-  font-size: 7px;
+  font-family: var(--intel-mono);
+  font-size: clamp(10.5px, 2.6vw, 12px);
   font-weight: 800;
   color: #9BB0C9;
 }
 .drill-stat-val {
-  font-size: 11px;
+  font-family: var(--intel-mono);
+  font-size: clamp(16px, 4vw, 20px);
   font-weight: 900;
   color: #FFFFFF;
+}
+.intel-card .ach-close-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: clamp(11px, 2.8vw, 13px);
+  border-radius: 5px;
+}
+.intel-card .mlog-filter-chip {
+  min-height: 38px;
+  padding: 7px 4px;
+  font-size: clamp(11px, 2.8vw, 12.5px);
+  border-radius: 5px;
+}
+.intel-card .pause-toggle-btn {
+  min-height: 36px;
+  min-width: 72px;
+  padding: 6px 12px;
+  font-size: clamp(11.5px, 2.9vw, 13px);
+  border-radius: 5px;
+}
+.intel-card .title-sec-btn {
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: clamp(12.5px, 3.2vw, 14px);
+  border-radius: 6px;
+}
+.intel-card .ach-bar-track {
+  height: 8px;
+  border-radius: 4px;
 }

@@ -28,6 +28,17 @@ describe('ModalCssIntegrity', () => {
     expect(css).toMatch(/\.intel-card\s*\{[^}]*touch-action:\s*pan-y/);
   });
 
+  it('uses expanded responsive sizing, hybrid readable typography, and comfortable tap targets on Intel modals and Armory bounty button', () => {
+    expect(css).toMatch(/\.intel-card\s*\{[^}]*max-width:\s*680px/);
+    expect(css).not.toMatch(/\.intel-card\s*\{[^}]*max-width:\s*344px/);
+    expect(css).toMatch(/\.intel-prompt\s*\{[^}]*font-family:\s*var\(--intel-sans\)/);
+    expect(css).toMatch(/\.intel-prompt\s*\{[^}]*font-size:\s*clamp\(/);
+    expect(css).toMatch(/\.intel-choice-btn\s*\{[^}]*font-family:\s*var\(--intel-sans\)/);
+    expect(css).toMatch(/\.intel-choice-btn\s*\{[^}]*font-size:\s*clamp\(/);
+    expect(css).toMatch(/\.intel-choice-btn\s*\{[^}]*min-height:\s*48px/);
+    expect(css).toMatch(/\.armory-bounty-btn\s*\{[^}]*min-height:\s*36px/);
+  });
+
   it('explicitly hides persistent full-viewport modal roots when .hidden is set', () => {
     for (const selector of [
       '.shop-root.hidden',

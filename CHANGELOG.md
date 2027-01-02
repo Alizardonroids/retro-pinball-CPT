@@ -2,6 +2,11 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [2.0.4] - 2027-01-02
+
+### Changed
+- <!-- badge: UI --> **Expanded Full-Viewport Intel Question & Drill Modals:** Removed the narrow `344px` card cap on `IntelCheckModal` (Armory Intel Bounty, Phase Clearance/Post-Mission Checks, Boss Pre-Breach) and `IntelDrillModal` (Lobby, Question, Reveal, and Debrief), expanding to a safe-area-aware responsive card (`min(95vw, 680px)`, up to `92dvh`), upgrading prose (prompts, answer choices, Intel Briefs, stakes) to high-legibility `clamp()` sans-serif with `48px+` touch targets while keeping scaled-up retro monospace for headers, timers, keycaps, and CLI/log snippets, adding smooth post-reveal scroll-into-view, and enlarging the Armory `⚡ INTEL BOUNTY` button.
+
 ## [2.0.3] - 2027-01-02
 
 ### Added

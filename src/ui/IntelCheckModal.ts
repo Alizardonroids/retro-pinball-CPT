@@ -373,6 +373,9 @@ export class IntelCheckModal {
 
       briefBox.append(outcomeHead, rewardsRow, briefTxt, contBtn);
       card.appendChild(briefBox);
+      window.requestAnimationFrame(() => {
+        briefBox.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      });
     }
 
     backdrop.appendChild(card);

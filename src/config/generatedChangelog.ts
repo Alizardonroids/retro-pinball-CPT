@@ -5,6 +5,15 @@ import type { ReleaseNoteEntry } from './releaseNotes';
 
 export const GENERATED_CHANGELOG_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    "version": "2.0.4",
+    "date": "2027-01-02",
+    "headline": "Expanded Full-Viewport Intel Question & Drill Modals: Removed the…",
+    "badge": "NEW",
+    "highlights": [
+      "Expanded Full-Viewport Intel Question & Drill Modals: Removed the narrow 344px card cap on IntelCheckModal (Armory Intel Bounty, Phase Clearance/Post-Mission Checks, Boss Pre-Breach) and IntelDrillModal (Lobby, Question, Reveal, and Debrief), expanding to a safe-area-aware responsive card (min(95vw, 680px), up to 92dvh), upgrading prose (prompts, answer choices, Intel Briefs, stakes) to high-legibility clamp() sans-serif with 48px+ touch targets while keeping scaled-up retro monospace for headers, timers, keycaps, and CLI/log snippets, adding smooth post-reveal scroll-into-view, and enlarging the Armory ⚡ INTEL BOUNTY button."
+    ]
+  },
+  {
     "version": "2.0.3",
     "date": "2027-01-02",
     "headline": "PLC Core Physical Ball-Lock Socket: Converted PLC CORE on Table 5…",
