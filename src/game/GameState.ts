@@ -8,6 +8,7 @@ import {
   MAX_POCKET_CONSUMABLES,
   type FieldConsumableId,
   type FieldConsumableSpec,
+  type MockScenarioId,
   type OtIcsSiteId,
   type PinballTargetKind,
 } from '../config/cptConfig';
@@ -337,7 +338,18 @@ export class GameState {
   setOtSiteId(siteId: OtIcsSiteId): void {
     this.missionLog.setSelectedOtSite(siteId);
     if (this.activeTableId === 'table5') {
-      this.mission.resetForTable('table5', siteId);
+      this.mission.resetForTable('table5', siteId, this.missionLog.getSelectedMockScenario());
+    }
+  }
+
+  getActiveMockScenarioId(): MockScenarioId {
+    return this.missionLog.getSelectedMockScenario();
+  }
+
+  setMockScenarioId(scenarioId: MockScenarioId): void {
+    this.missionLog.setSelectedMockScenario(scenarioId);
+    if (this.activeTableId === 'table4') {
+      this.mission.resetForTable('table4', this.missionLog.getSelectedOtSite(), scenarioId);
     }
   }
 
@@ -549,6 +561,21 @@ export class GameState {
           ? `RAM DUMP +1X (${this.multiplier}X)`
           : `RAM +1X · TASK LOCKED`;
       }
+      case 'sim_white_cell': {
+        this.addScore(2500, true, 180, 320, '#48C26A');
+        const advanced = tryAdvanceTask();
+        return advanced ? 'INJECT +1 TASK!' : 'INJECT +2.5K · TASK LOCKED';
+      }
+      case 'sim_snapshot': {
+        this.ballSaverRemainingMs = Math.max(this.ballSaverRemainingMs, 15_000);
+        this.tiltMeter = 0;
+        const advanced = tryAdvanceTask();
+        return advanced ? 'SNAPSHOT +15S +1!' : 'SNAP +15S · TASK LOCKED';
+      }
+      case 'sim_roe_pass':
+        this.roeWaiverCharges += 1;
+        this.multiplier = Math.min(GAME_RULES.MAX_MULTIPLIER, this.multiplier + 1);
+        return `ROE+${this.roeWaiverCharges} · ${this.multiplier}X`;
       case 'ot_network_tap': {
         this.addScore(2500, true, 180, 320, '#72D9E6');
         const advanced = tryAdvanceTask();
@@ -627,6 +654,7 @@ export class GameState {
     this.missionLog.recordRunResult({
       tableId: report.tableId,
       otSiteId: report.tableId === 'table5' ? report.otSiteId : undefined,
+      mockScenarioId: report.tableId === 'table4' ? report.mockScenarioId : undefined,
       completedFullMission: true,
       grade: report.grade,
       gradePercent: report.gradePercent,
@@ -802,7 +830,11 @@ export class GameState {
         }
       },
     });
-    this.mission.resetForTable(this.activeTableId, this.missionLog.getSelectedOtSite());
+    this.mission.resetForTable(
+      this.activeTableId,
+      this.missionLog.getSelectedOtSite(),
+      this.missionLog.getSelectedMockScenario(),
+    );
     this.table1Compendium = table1Compendium ?? new CompendiumStore();
     this.table2Compendium = table2Compendium ?? new Table2CompendiumStore();
     this.table3Compendium = table3Compendium ?? new Table3CompendiumStore();
@@ -945,7 +977,11 @@ export class GameState {
       this.activeCaptureBoostTimerMs = 0;
       this.shopStore.setTemporaryCreditMultiplier(1);
       if (isActiveCptTable(tableId)) {
-        this.mission.resetForTable(tableId, this.missionLog.getSelectedOtSite());
+        this.mission.resetForTable(
+          tableId,
+          this.missionLog.getSelectedOtSite(),
+          this.missionLog.getSelectedMockScenario(),
+        );
       }
       this.lastAarReport = null;
       this.missionFinishedThisRun = false;
@@ -1027,7 +1063,11 @@ export class GameState {
     this.banner = null;
     this.lastAarReport = null;
     this.missionFinishedThisRun = false;
-    this.mission.resetForTable(this.activeTableId, this.missionLog.getSelectedOtSite());
+    this.mission.resetForTable(
+      this.activeTableId,
+      this.missionLog.getSelectedOtSite(),
+      this.missionLog.getSelectedMockScenario(),
+    );
   }
 
   spawnBubbles(x: number, y: number, count: number): void {
@@ -1522,6 +1562,10 @@ export class GameState {
         this.showBanner('IMAGING 100%!', `RECOVERY 100% +${pts}`, PALETTE.WHITE, '#1E7482', 1900);
         return { title: 'IMAGING 100%!', subtitle: `RECOVERY 100% +${pts}`, points: pts };
       }
+      if (this.activeTableId === 'table4') {
+        this.showBanner('SIM POWER 100%!', `KICKER ARMED +${pts}`, '#071A0F', '#48C26A', 1900);
+        return { title: 'SIM POWER 100%!', subtitle: `KICKER ARMED +${pts}`, points: pts };
+      }
       if (this.activeTableId === 'table5') {
         this.showBanner('BUS CHARGE 100%!', `INTERLOCK READY +${pts}`, '#151A20', '#F2C94C', 1900);
         return { title: 'BUS CHARGE 100%!', subtitle: `INTERLOCK READY +${pts}`, points: pts };
@@ -1550,6 +1594,10 @@ export class GameState {
       if (this.activeTableId === 'table3') {
         this.showBanner('ISOLATION AIRLOCK!', 'ENTER LAZARUS BOSS!', '#FFF8CC', '#1E7482', 1600);
         return { title: 'ISOLATION AIRLOCK!', subtitle: 'BOSS BATTLE!', points: 0 };
+      }
+      if (this.activeTableId === 'table4') {
+        this.showBanner('RED CELL OVERLORD!', 'ENTER CYBER RANGE BOSS!', '#EBFFD6', '#26783E', 1600);
+        return { title: 'RED CELL OVERLORD!', subtitle: 'BOSS BATTLE!', points: 0 };
       }
       if (this.activeTableId === 'table5') {
         this.showBanner('SANDWORM ICS GRID!', 'ENTER APT44 BOSS!', '#151A20', '#F2C94C', 1600);
@@ -1663,7 +1711,12 @@ export class GameState {
 
     if (catchModeAlreadyActive) {
       const routeTag = route === 'flipper' ? 'FLIPPER FEED' : 'BUMPER DROP';
-      const title = this.activeTableId === 'table5' ? 'OT BUSWAY SHOT!' : 'SKYWAY SHOT!';
+      const title =
+        this.activeTableId === 'table5'
+          ? 'OT BUSWAY SHOT!'
+          : this.activeTableId === 'table4'
+            ? 'DATA RAILWAY SHOT!'
+            : 'SKYWAY SHOT!';
       this.showBanner(title, `${routeTag} +${pts} +${CREDIT_REWARDS.SKYWAY_RAMP}P`, PALETTE.WHITE, PALETTE.BLUE, 1300);
       return { points: pts, triggerCatchMode: false };
     }
@@ -1672,7 +1725,12 @@ export class GameState {
     const triggerCatchMode = this.skywayPipCount >= GAME_RULES.SKYWAY_PIPS_FOR_CAPTURE;
     if (!triggerCatchMode) {
       const routeTag = route === 'flipper' ? 'FLIPPER' : 'BUMPERS';
-      const prefix = this.activeTableId === 'table5' ? 'OT BUSWAY' : 'SKYWAY';
+      const prefix =
+        this.activeTableId === 'table5'
+          ? 'OT BUSWAY'
+          : this.activeTableId === 'table4'
+            ? 'DATA RAILWAY'
+            : 'SKYWAY';
       this.showBanner(
         `${prefix} ${this.skywayPipCount}/${GAME_RULES.SKYWAY_PIPS_FOR_CAPTURE}`,
         `${routeTag} +${pts} +${CREDIT_REWARDS.SKYWAY_RAMP}P`,
@@ -2295,6 +2353,7 @@ export class GameState {
       this.missionLog.recordRunResult({
         tableId: report.tableId,
         otSiteId: report.tableId === 'table5' ? report.otSiteId : undefined,
+        mockScenarioId: report.tableId === 'table4' ? report.mockScenarioId : undefined,
         completedFullMission: false,
         grade: report.grade,
         gradePercent: report.gradePercent,

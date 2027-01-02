@@ -125,6 +125,64 @@ export const MITRE_TTP_CATALOG: readonly MitreTtpSpec[] = [
     tableId: 'table3',
   },
 
+  // Mock Mission / Cyber Range (table4) — 8 cross-domain emulation T-codes
+  {
+    code: 'T1087',
+    tactic: 'DISCOVERY',
+    name: 'T1087 · ACCOUNT DISCOVERY',
+    description: 'Complete Mock Hunt account-enumeration rehearsal task',
+    tableId: 'table4',
+  },
+  {
+    code: 'T1018',
+    tactic: 'DISCOVERY',
+    name: 'T1018 · REMOTE SYS DISCOVERY',
+    description: 'Complete Mock Hunt host-discovery simulation drill',
+    tableId: 'table4',
+  },
+  {
+    code: 'T1110',
+    tactic: 'CREDENTIAL ACCESS',
+    name: 'T1110 · BRUTE FORCE',
+    description: 'Complete Mock Pentest password-spray validation task',
+    tableId: 'table4',
+  },
+  {
+    code: 'T1558',
+    tactic: 'CREDENTIAL ACCESS',
+    name: 'T1558 · STEAL/FORGE TICKETS',
+    description: 'Complete Mock Pentest Kerberos ticket abuse drill',
+    tableId: 'table4',
+  },
+  {
+    code: 'T1547',
+    tactic: 'PERSISTENCE',
+    name: 'T1547 · BOOT/LOGON AUTOSTART',
+    description: 'Complete Mock IR boot-persistence containment drill',
+    tableId: 'table4',
+  },
+  {
+    code: 'T1027',
+    tactic: 'DEFENSE EVASION',
+    name: 'T1027 · OBFUSCATED FILES',
+    description: 'Complete Mock IR payload deobfuscation rehearsal',
+    tableId: 'table4',
+  },
+  {
+    code: 'T0846',
+    tactic: 'DISCOVERY (ICS)',
+    name: 'T0846 · REMOTE ICS DISCOVERY',
+    description: 'Complete Mock OT/ICS passive asset discovery drill',
+    tableId: 'table4',
+  },
+  {
+    code: 'T0801',
+    tactic: 'COLLECTION (ICS)',
+    name: 'T0801 · MONITOR PROCESS STATE',
+    description: 'Complete Mock OT/ICS digital-twin state monitoring task',
+    tableId: 'table4',
+  },
+
   // OT / ICS (table5) — 7 ICS T-codes across all 5 facilities
   {
     code: 'T0855',

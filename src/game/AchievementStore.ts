@@ -257,6 +257,7 @@ export class AchievementStore {
     if (this.counters.table1BossWins > 0) tryUnlock('apt29');
     if (this.counters.table2BossWins > 0) tryUnlock('fin7');
     if (this.counters.table3BossWins > 0) tryUnlock('lazarus_group');
+    if (this.counters.table4BossWins > 0) tryUnlock('red_cell_overlord');
     if (this.counters.table5BossWins > 0) tryUnlock('sandworm');
 
     // Cross-table APT milestones
@@ -310,6 +311,16 @@ export class AchievementStore {
       }
       if (snapshot.ballColorIndex >= 2 || snapshot.comboCount >= 5) {
         tryUnlock('qakbot');
+      }
+    } else if (snapshot.activeTableId === 'table4') {
+      if (snapshot.score >= 25_000 || snapshot.ballColorIndex >= 3) {
+        tryUnlock('purple_harness');
+      }
+      if (snapshot.comboCount >= 4) {
+        tryUnlock('mitre_caldera');
+      }
+      if (snapshot.runChallengesDoneCount >= 1) {
+        tryUnlock('atomic_red_team');
       }
     }
 

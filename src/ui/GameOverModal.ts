@@ -1,5 +1,5 @@
 import type { RetroAudio } from '../audio/RetroAudio';
-import { CREW_SYNC_STAGES, getOtIcsSiteSpec } from '../config/cptConfig';
+import { CREW_SYNC_STAGES, getMockScenarioSpec, getOtIcsSiteSpec } from '../config/cptConfig';
 import { TABLE_CATALOG } from '../config/tables';
 import type { GameState } from '../game/GameState';
 
@@ -123,7 +123,11 @@ export class GameOverModal {
     const syncStage =
       CREW_SYNC_STAGES[Math.max(0, Math.min(3, report.peakCrewSyncIndex))] ?? CREW_SYNC_STAGES[0];
     const siteLabel =
-      spec.id === 'table5' ? ` · ${getOtIcsSiteSpec(report.otSiteId).shortName}` : '';
+      spec.id === 'table5'
+        ? ` · ${getOtIcsSiteSpec(report.otSiteId).shortName}`
+        : spec.id === 'table4'
+          ? ` · ${getMockScenarioSpec(report.mockScenarioId).shortName}`
+          : '';
 
     this.root.replaceChildren();
 

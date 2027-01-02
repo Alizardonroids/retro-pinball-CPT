@@ -2,6 +2,19 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [2.0.0] - 2027-01-01
+
+### Added
+- <!-- badge: NEW --> **Table 4 — MOCK MISSION (`MSN 04`) Full Launch (All 5 Tables Live):** Unlocked Table 4 across the entire application (`ALL 5 TABLES LIVE` + `MOCK` pill) as a playable 16-bit SNES **Tactical Cyber Range / Live-Fire Sim Deck** preserving 100% of the 4-flipper Twin S-Curve Railways Matter.js geometry, `S-Y-N-C` bottom arc letters, ROE enforcement (`ROE: ENFORCED`), and all 12 Toolset Perks.
+- <!-- badge: NEW --> **On-Table Retro CRT Exercise Selector (4 Cross-Domain Rehearsal Decks):** Added `Table4ScenarioAssets.ts`, `Table4ScenarioSelectorRenderer.ts`, and four `240×144` RGBA CRT preview cards (`mock_hunt`, `mock_pentest`, `mock_ir`, `mock_ot`) with tailored 16-step `PREP (7) → EXEC (5) → POST_MISSION (4)` mission queues, domain accent trims, flipper cycling, plunger lock-in, and persisted best grades.
+- <!-- badge: NEW --> **OPFOR RED CELL OVERLORD Boss Arena (`boss4`):** Shipped a new `1344×756` 4×2 RGBA sprite sheet (`table4-opfor-boss-sheet.png`, preserving legacy `table4-boss-sheet.png` for baseline integrity) with **FIBER TETHER!** grab and **HOLO-LASER SWEEP!** attacks inside the **RED CELL CYBER RANGE** arena (`NODE SHATTER!`).
+- <!-- badge: NEW --> **30-Entry Cyber-Range Compendium & Atlas (`table4-compendium-atlas.png`):** Replaced all 30 placeholder specimens with authentic adversary-emulation / OpFor entries (`CALDERA AGENT`, `OPFOR SKYWAY DRONE`, `RED CELL OVERLORD`, `RED-CELL SWARM`, etc.) with lazy `t4Link(...)` upgrade chains and a packed `896×640` RGBA 16-bit atlas (Threat Intel total expanded `111 → 141`).
+- <!-- badge: NEW --> **Knowledge Base, MITRE ATT&CK/ICS, Consumables & Achievements Expansion:** Added 16 curated `table4` Knowledge Base questions (`80 → 96`), 8 purple-team/emulation MITRE T-codes (`22 → 30`: `T1087`, `T1018`, `T1110`, `T1558`, `T1547`, `T1027`, `T0846`, `T0801`), 3 Range Armory Field Consumables (`16 → 19`: `WHITE-CELL INJECT`, `RANGE SNAPSHOT`, `ROE OBSERVER PASS`), and 6 Mock Mission achievements (`32 → 38`).
+
+### Changed
+- <!-- badge: AUDIO --> **Tactical Cyber Range Soundtrack & Boss Audio Tiers:** Re-themed Table 4's 3 VHS Lo-Fi synthwave tracks to `RANGE PROTOCOL`, `PHOSPHOR DRIFT`, and `RED CELL LIVE-FIRE` while preserving track IDs, and extended `CyberSfxVoices` APT tier matching for OpFor / Red Cell Overlord / Red-Cell Swarm encounters.
+- <!-- badge: UI --> **Hybrid Overlays & Cyber Range Emblem:** Added `720×1760` RGBA `table4-playfield-backdrop.png` and alpha-masked `table4-apron-foreground.png` (`Table4OverlayAssets.ts`), replaced Table 4's locked padlock emblem with a holo-crosshair target emblem in Canvas and SVG, and added Table 4 overlays/selector modules to the acyclic `'table-4'` Vite chunk.
+
 ## [1.10.1] - 2027-01-01
 
 ### Changed

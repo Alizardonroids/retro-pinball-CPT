@@ -5,6 +5,7 @@ export type AchievementCategory =
   | 'threat_hunting'
   | 'pentesting'
   | 'incident_response'
+  | 'mock_mission'
   | 'ot_ics';
 
 export type AchievementTier = 'bronze' | 'silver' | 'gold';
@@ -40,6 +41,13 @@ export type AchievementId =
   | 'lumma_stealer'
   | 'emotet'
   | 'qakbot'
+  // Mock Mission / Cyber Range (6)
+  | 'mitre_caldera'
+  | 'atomic_red_team'
+  | 'mythic_c2'
+  | 'red_cell_overlord'
+  | 'purple_harness'
+  | 'live_fire_ready'
   // OT / ICS (6)
   | 'stuxnet'
   | 'triton_trisis'
@@ -68,12 +76,13 @@ export const ACHIEVEMENT_CATEGORIES: readonly { id: AchievementCategory; label: 
   { id: 'threat_hunting', label: 'HUNT' },
   { id: 'pentesting', label: 'PENTEST' },
   { id: 'incident_response', label: 'IR' },
+  { id: 'mock_mission', label: 'MOCK' },
   { id: 'ot_ics', label: 'OT/ICS' },
 ];
 
 /**
- * 32-entry Threat Actors & Malware Families Codex replacing MITRE T-codes
- * outside of the Mission Log TTP view.
+ * 38-entry Threat Actors, Malware & Adversary-Emulation Codex replacing MITRE
+ * T-codes outside of the Mission Log TTP view.
  */
 export const ACHIEVEMENT_CATALOG: readonly AchievementSpec[] = [
   // APTs (8)
@@ -406,6 +415,84 @@ export const ACHIEVEMENT_CATALOG: readonly AchievementSpec[] = [
     rewardCredits: 175,
     target: 1,
     tableId: 'table3',
+  },
+
+  // Mock Mission / Cyber Range (6)
+  {
+    id: 'mitre_caldera',
+    badge: 'CLDRA',
+    classification: 'EMULATION ENGINE',
+    name: 'MITRE CALDERA',
+    description: 'Automated ATT&CK adversary emulation running modular Sandcat agents. Complete Mock Hunt T1087 or T1018.',
+    category: 'mock_mission',
+    tier: 'bronze',
+    rewardCredits: 175,
+    target: 1,
+    tableId: 'table4',
+    linkedMitreCodes: ['T1087', 'T1018'],
+  },
+  {
+    id: 'atomic_red_team',
+    badge: 'ATMIC',
+    classification: 'TTP TEST LIBRARY',
+    name: 'Atomic Red Team',
+    description: 'Repeatable YAML micro-tests validating detection rules per technique. Complete Mock Pentest T1110 or T1558.',
+    category: 'mock_mission',
+    tier: 'silver',
+    rewardCredits: 250,
+    target: 1,
+    tableId: 'table4',
+    linkedMitreCodes: ['T1110', 'T1558'],
+  },
+  {
+    id: 'mythic_c2',
+    badge: 'MYTHC',
+    classification: 'PURPLE-TEAM C2',
+    name: 'Mythic C2 Framework',
+    description: 'Collaborative multi-agent C2 with full operator audit trails. Complete Mock IR T1547 or T1027 drill.',
+    category: 'mock_mission',
+    tier: 'silver',
+    rewardCredits: 275,
+    target: 1,
+    tableId: 'table4',
+    linkedMitreCodes: ['T1547', 'T1027'],
+  },
+  {
+    id: 'red_cell_overlord',
+    badge: 'OPFOR',
+    classification: 'RANGE APEX BOSS',
+    name: 'OpFor Red Cell Overlord',
+    description: 'Multi-domain cyber-range hydra boss enforcing strict white-cell ROE. Defeat Boss Arena on Mock Mission.',
+    category: 'mock_mission',
+    tier: 'gold',
+    rewardCredits: 500,
+    target: 1,
+    tableId: 'table4',
+  },
+  {
+    id: 'purple_harness',
+    badge: 'PURPL',
+    classification: 'DETECTION VALIDATION',
+    name: 'Purple Harness',
+    description: 'Closed-loop emulation-to-SIEM validation suite. Score 25,000+ or reach Performing Sync on Mock Mission.',
+    category: 'mock_mission',
+    tier: 'gold',
+    rewardCredits: 400,
+    target: 1,
+    tableId: 'table4',
+  },
+  {
+    id: 'live_fire_ready',
+    badge: 'LIVEF',
+    classification: 'DIGITAL-TWIN DRILL',
+    name: 'Live-Fire Range Certified',
+    description: 'Cross-domain OT/ICS twin rehearsal with zero disruption. Complete Mock OT T0846 or T0801.',
+    category: 'mock_mission',
+    tier: 'gold',
+    rewardCredits: 425,
+    target: 1,
+    tableId: 'table4',
+    linkedMitreCodes: ['T0846', 'T0801'],
   },
 
   // OT / ICS (6)

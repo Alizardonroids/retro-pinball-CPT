@@ -80,12 +80,12 @@ describe('CPT Retro Pinball systems', () => {
     }
   });
 
-  it('aligns the 5-table carousel to Threat Hunting, Pentesting, IR, Pending, and OT/ICS', () => {
+  it('aligns the 5-table carousel to Threat Hunting, Pentesting, IR, Mock Mission, and OT/ICS', () => {
     expect(TABLE_CATALOG.map((t) => ({ id: t.id, title: t.title, status: t.status, roe: t.roeEnforced }))).toEqual([
       { id: 'table1', title: 'THREAT HUNTING', status: 'playable', roe: false },
       { id: 'table2', title: 'PENTESTING', status: 'playable', roe: true },
       { id: 'table3', title: 'INCIDENT RESPONSE', status: 'playable', roe: false },
-      { id: 'table4', title: 'PENDING', status: 'coming_soon', roe: false },
+      { id: 'table4', title: 'MOCK MISSION', status: 'playable', roe: true },
       { id: 'table5', title: 'OT / ICS', status: 'playable', roe: true },
     ]);
     expect(OT_ICS_SITES).toHaveLength(5);
@@ -150,8 +150,8 @@ describe('CPT Retro Pinball systems', () => {
     expect(bridgeExec[0].mitreCode).toBe('T0831');
     expect(grainExec[0].mitreCode).toBe('T0879');
     expect(cargoExec[0].mitreCode).toBe('T0826');
-    expect(MITRE_TTP_CATALOG).toHaveLength(22);
-    expect(ACHIEVEMENT_CATALOG).toHaveLength(32);
+    expect(MITRE_TTP_CATALOG).toHaveLength(30);
+    expect(ACHIEVEMENT_CATALOG).toHaveLength(38);
     expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'apts')).toHaveLength(8);
     expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'threat_hunting')).toHaveLength(6);
     expect(ACHIEVEMENT_CATALOG.filter((a) => a.category === 'pentesting')).toHaveLength(6);
@@ -349,10 +349,11 @@ describe('CPT Retro Pinball systems', () => {
     }
   });
 
-  it('syncs v1.10.1 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
-    expect(APP_VERSION).toBe('1.10.1');
-    expect(RELEASE_NOTES[0]?.version).toBe('1.10.1');
+  it('syncs v2.0.0 release notes chronologically with APP_VERSION including backfilled v1.5.0', () => {
+    expect(APP_VERSION).toBe('2.0.0');
+    expect(RELEASE_NOTES[0]?.version).toBe('2.0.0');
     expect(RELEASE_NOTES.map((r) => r.version)).toEqual([
+      '2.0.0',
       '1.10.1',
       '1.10.0',
       '1.9.3',
@@ -466,7 +467,7 @@ describe('CPT Retro Pinball systems', () => {
   });
 
   it('provides 16 field consumables (3 unique + 4 shared per active table), pocket caps, ROE waivers, and save persistence', () => {
-    expect(FIELD_CONSUMABLE_CATALOG).toHaveLength(16);
+    expect(FIELD_CONSUMABLE_CATALOG).toHaveLength(19);
     expect(getPerkSpec('disk_imaging')?.name).toBe('WRITE-BLOCKER RIG');
 
     for (const tid of ACTIVE_CPT_TABLES) {
@@ -569,10 +570,10 @@ describe('CPT Retro Pinball systems', () => {
     expect(state.mission.getCurrentObjective()?.id).not.toBe(first.id);
   });
 
-  it('aggregates Threat Intel capture compendium stats across all 4 active tables (111)', () => {
+  it('aggregates Threat Intel capture compendium stats across all 5 active tables (141)', () => {
     const state = new GameState();
     const empty = getThreatIntelCaptureSummary(state);
-    expect(empty.total).toBe(111);
+    expect(empty.total).toBe(141);
     expect(empty.caught).toBe(0);
 
     state.table1Compendium.markCaught('t1_01', false);
@@ -584,7 +585,7 @@ describe('CPT Retro Pinball systems', () => {
     expect(updated.caught).toBe(3);
     expect(updated.seen).toBe(4);
     expect(updated.variants).toBe(1);
-    expect(updated.percent).toBe(Math.round((3 / 111) * 100));
+    expect(updated.percent).toBe(Math.round((3 / 141) * 100));
   });
 
   it('gates Pelican Case Toolset purchasing strictly to the on-table Armory', () => {
@@ -859,7 +860,7 @@ describe('CPT Retro Pinball systems', () => {
     expect(state.missionLog.isMitreUnlocked('T1071')).toBe(true);
   });
 
-  it('locks all 10 task-advancing consumables during POST_MISSION while allowing secondary buffs from pocket', () => {
+  it('locks all 12 task-advancing consumables during POST_MISSION while allowing secondary buffs from pocket', () => {
     const taskIds = FIELD_CONSUMABLE_CATALOG.filter((c) => c.advancesMissionTask).map((c) => c.id);
     expect(taskIds.sort()).toEqual([
       'ir_disk_cloner',
@@ -869,6 +870,8 @@ describe('CPT Retro Pinball systems', () => {
       'ot_network_tap',
       'pt_cli_macro',
       'pt_exploit_payload',
+      'sim_snapshot',
+      'sim_white_cell',
       'th_ioc_pack',
       'th_pcap_dump',
       'th_yara_sweep',

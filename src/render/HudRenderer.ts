@@ -4,7 +4,12 @@ import {
   GAME_RULES,
   HUD_HEIGHT,
 } from '../config/constants';
-import { CREW_SYNC_STAGES, getFieldConsumableSpec, getOtIcsSiteSpec } from '../config/cptConfig';
+import {
+  CREW_SYNC_STAGES,
+  getFieldConsumableSpec,
+  getMockScenarioSpec,
+  getOtIcsSiteSpec,
+} from '../config/cptConfig';
 import { getEffectiveTablePalette, PALETTE, TABLE_THEMES } from '../config/palette';
 import type { GameState } from '../game/GameState';
 import type { HudSettings } from '../game/types';
@@ -184,6 +189,18 @@ export class HudRenderer {
           pipsStartX - 5,
           barY + 6,
           t.charge,
+          1,
+          'right',
+          t.outline,
+        );
+      } else if (state.activeTableId === 'table4') {
+        const scenario = getMockScenarioSpec(state.getActiveMockScenarioId());
+        drawPixelText(
+          ctx,
+          scenario.hudTag,
+          pipsStartX - 5,
+          barY + 6,
+          scenario.accentColor,
           1,
           'right',
           t.outline,

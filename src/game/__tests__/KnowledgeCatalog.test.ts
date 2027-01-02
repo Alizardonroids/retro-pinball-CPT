@@ -9,16 +9,17 @@ import {
 } from '../../config/knowledgeCatalog';
 
 describe('KnowledgeCatalog', () => {
-  it('contains exactly 80 curated questions with unique IDs', () => {
-    expect(KNOWLEDGE_QUESTION_CATALOG).toHaveLength(80);
+  it('contains exactly 96 curated questions with unique IDs', () => {
+    expect(KNOWLEDGE_QUESTION_CATALOG).toHaveLength(96);
     const ids = new Set(KNOWLEDGE_QUESTION_CATALOG.map((q) => q.id));
-    expect(ids.size).toBe(80);
+    expect(ids.size).toBe(96);
     expect(getQuestionById('t1_q01')?.domain).toBe('table1');
+    expect(getQuestionById('t4_q01')?.domain).toBe('table4');
     expect(getQuestionById('nonexistent')).toBeUndefined();
   });
 
   it('has exactly 16 questions per domain balanced across all 4 pillars and 3 tiers', () => {
-    const domains: KnowledgeDomain[] = ['table1', 'table2', 'table3', 'table5', 'shared'];
+    const domains: KnowledgeDomain[] = ['table1', 'table2', 'table3', 'table4', 'table5', 'shared'];
     const pillars: KnowledgePillar[] = ['mitre_ttp', 'apt_malware', 'tool_cli', 'triage_log'];
     const tiers: KnowledgeTier[] = ['analyst', 'senior', 'lead'];
 
@@ -37,7 +38,7 @@ describe('KnowledgeCatalog', () => {
       }
     }
 
-    expect(getQuestionsByDomain('all')).toHaveLength(80);
+    expect(getQuestionsByDomain('all')).toHaveLength(96);
   });
 
   it('has valid prompts, 4 distinct non-empty choices, valid correctIndex, and intelBriefs', () => {

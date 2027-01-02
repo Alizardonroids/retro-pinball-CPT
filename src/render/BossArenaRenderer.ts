@@ -4384,7 +4384,7 @@ export class BossArenaRenderer {
     } else if (isStunned) {
       drawPixelText(ctx, 'STUNNED!', 0, -62, '#8CE673', 1, 'center', PALETTE.BLACK);
     } else if (isGuarding) {
-      drawPixelText(ctx, 'VINE GUARD', 0, -62, '#8CE673', 1, 'center', PALETTE.BLACK);
+      drawPixelText(ctx, 'HEX GUARD', 0, -62, '#8CE673', 1, 'center', PALETTE.BLACK);
     }
 
     ctx.restore();

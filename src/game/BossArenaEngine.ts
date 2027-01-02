@@ -1623,7 +1623,7 @@ export class BossArenaEngine {
       if (!this.extraBalls.some((e) => e.spawnSide === 'left')) this.spawnExtraBall('left');
       if (!this.extraBalls.some((e) => e.spawnSide === 'right')) this.spawnExtraBall('right');
       this.multiballTimerMs = 10_000;
-      this.addPop(180, 326, '3X CANOPY MULTIBALL!', '#FFE885');
+      this.addPop(180, 326, '3X RANGE MULTIBALL!', '#FFE885');
       this.triggerGrassMultiballBloom();
     } else if (mode === 'vortex') {
       this.boss.enraged = false;
@@ -2318,7 +2318,7 @@ export class BossArenaEngine {
           }
         }
         this.multiballTimerMs = 10_000;
-        this.addPop(180, 326, '3X CANOPY MULTIBALL!', '#FFE885');
+        this.addPop(180, 326, '3X RANGE MULTIBALL!', '#FFE885');
         this.spawnSparks(pillar.x, pillar.y, 14, '#FFE885', '#8CE673');
         this.triggerGrassMultiballBloom();
         this.callbacks.onWhirlpoolSpawn();
@@ -4709,7 +4709,7 @@ export class BossArenaEngine {
             vg.tipX = b.x + vg.side * 22;
             vg.tipY = b.y + 4;
             this.grassCanopy.vineLashFlashMs = 420;
-            this.addPop(b.x, b.y - 48, 'VINE LASH!', '#8CE673');
+            this.addPop(b.x, b.y - 48, 'FIBER TETHER!', '#8CE673');
             this.spawnGrassRing(b.x + vg.side * 22, b.y + 4, 8, 30, '#8CE673', 280);
             this.callbacks.onPowerSlamTelegraph();
           } else {

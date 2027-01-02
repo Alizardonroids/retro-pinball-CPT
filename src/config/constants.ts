@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.10.1';
+export const APP_VERSION = '2.0.0';
 
 export const CANVAS_WIDTH = 360;
 export const CANVAS_HEIGHT = 640;
@@ -164,6 +164,7 @@ export const GAME_RULES = {
   RUN_SAVE_STORAGE_KEY: 'retro-pinball-baseline:save:table1:v1',
   CPT_MISSION_LOG_STORAGE_KEY: 'cpt-pinball:mission-log:v1',
   CPT_OT_SITE_STORAGE_KEY: 'cpt-pinball:ot-site:v1',
+  CPT_MOCK_SCENARIO_STORAGE_KEY: 'cpt_pinball_mock_scenario_v1',
   CPT_TOOLSET_STORAGE_KEY: 'cpt-pinball:toolset:v1',
   CPT_MITRE_ACHIEVEMENTS_STORAGE_KEY: 'cpt-pinball:mitre-achievements:v1',
   CPT_THREAT_INTEL_STORAGE_KEY: 'cpt-pinball:threat-intel:v1',

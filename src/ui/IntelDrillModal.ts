@@ -25,6 +25,7 @@ const DOMAIN_FILTERS: readonly { id: KnowledgeDomain | 'all'; label: string }[] 
   { id: 'table1', label: 'HUNT' },
   { id: 'table2', label: 'PENTEST' },
   { id: 'table3', label: 'IR' },
+  { id: 'table4', label: 'MOCK' },
   { id: 'table5', label: 'OT/ICS' },
   { id: 'shared', label: 'CORE/APTs' },
 ];
@@ -48,8 +49,14 @@ function shuffleChoices(spec: KnowledgeQuestionSpec): ShuffledChoice[] {
   return arr;
 }
 
-function isActiveCreditTable(id: TableSlotId): id is 'table1' | 'table2' | 'table3' | 'table5' {
-  return id === 'table1' || id === 'table2' || id === 'table3' || id === 'table5';
+function isActiveCreditTable(id: TableSlotId): id is 'table1' | 'table2' | 'table3' | 'table4' | 'table5' {
+  return (
+    id === 'table1' ||
+    id === 'table2' ||
+    id === 'table3' ||
+    id === 'table4' ||
+    id === 'table5'
+  );
 }
 
 /**
@@ -64,7 +71,7 @@ export class IntelDrillModal {
 
   private isOpen = false;
   private onCloseCb: (() => void) | null = null;
-  private creditTableId: 'table1' | 'table2' | 'table3' | 'table5' = 'table1';
+  private creditTableId: 'table1' | 'table2' | 'table3' | 'table4' | 'table5' = 'table1';
   private view: DrillView = 'lobby';
   private selectedDomain: KnowledgeDomain | 'all' = 'all';
   private selectedTier: PreferredKnowledgeTier = 'adaptive';

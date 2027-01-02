@@ -1,4 +1,9 @@
-import { getOtIcsSiteSpec, type OtIcsSiteId } from './cptConfig';
+import {
+  getMockScenarioSpec,
+  getOtIcsSiteSpec,
+  type MockScenarioId,
+  type OtIcsSiteId,
+} from './cptConfig';
 
 export const PALETTE = {
   // Matte Black
@@ -175,12 +180,21 @@ export const TABLE_THEMES: Record<ThemeId, TableThemePalette> = {
   },
 };
 
-/** Returns the active table palette, dynamically applying the OT/ICS facility skin on table5. */
+/** Returns the active table palette, dynamically applying OT/ICS or Mock Scenario accent trims. */
 export function getEffectiveTablePalette(
   theme: ThemeId,
   otSiteId?: OtIcsSiteId,
+  mockScenarioId?: MockScenarioId,
 ): TableThemePalette {
   const base = TABLE_THEMES[theme];
+  if (theme === 'table4' && mockScenarioId) {
+    const scenario = getMockScenarioSpec(mockScenarioId);
+    return {
+      ...base,
+      accentSecondary: scenario.accentColor,
+      accentSecondaryDark: scenario.accentDark,
+    };
+  }
   if (theme !== 'table5' || !otSiteId) return base;
   const site = getOtIcsSiteSpec(otSiteId);
   return {
@@ -196,13 +210,22 @@ export function getEffectiveTablePalette(
 }
 
 /** Syncs document theme dataset and browser chrome theme-color for seamless iOS top bezel matching. */
-export function syncDocumentTheme(theme: ThemeId, otSiteId?: OtIcsSiteId): void {
+export function syncDocumentTheme(
+  theme: ThemeId,
+  otSiteId?: OtIcsSiteId,
+  mockScenarioId?: MockScenarioId,
+): void {
   if (typeof document === 'undefined') return;
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     if (theme === 'table5' && otSiteId) {
       meta.setAttribute('content', getOtIcsSiteSpec(otSiteId).palette.bgTop);
+    } else if (theme === 'table4') {
+      meta.setAttribute('content', '#0E331D');
+      if (mockScenarioId) {
+        document.documentElement.dataset.mockScenario = mockScenarioId;
+      }
     } else {
       meta.setAttribute('content', theme === 'table1' ? '#0E2238' : '#16181D');
     }

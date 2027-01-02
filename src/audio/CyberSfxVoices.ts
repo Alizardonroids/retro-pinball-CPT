@@ -80,7 +80,7 @@ export interface TelemetryBurstOptions {
 }
 
 const APT_NAME_REGEX =
-  /\b(APT\d*|FIN7|LAZARUS|SANDWORM|VOLT TYPHOON|XENOTIME|COZY BEAR|KAMACITE|ELECTRUM)\b/i;
+  /\b(APT\d*|FIN7|LAZARUS|SANDWORM|VOLT TYPHOON|XENOTIME|COZY BEAR|KAMACITE|ELECTRUM|OPFOR|RED CELL OVERLORD|RED-CELL SWARM)\b/i;
 
 export function classifyThreatAudioTier(
   spec: { rarity?: string; name?: string } | null | undefined,

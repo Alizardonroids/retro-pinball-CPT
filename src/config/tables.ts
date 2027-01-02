@@ -9,6 +9,7 @@ export interface TableSpec {
   readonly status: 'playable' | 'coming_soon';
   readonly roeEnforced: boolean;
   readonly supportsIcsSelector?: boolean;
+  readonly supportsScenarioSelector?: boolean;
   readonly accentColor: string;
   readonly accentGlow: string;
   readonly bgTop: string;
@@ -65,18 +66,19 @@ export const TABLE_CATALOG: readonly TableSpec[] = [
   },
   {
     id: 'table4',
-    title: 'PENDING',
+    title: 'MOCK MISSION',
     missionCode: 'MSN 04',
-    zoneName: 'MISSION 04 // IN PROGRESS',
-    emblemName: 'CLASSIFIED',
-    status: 'coming_soon',
-    roeEnforced: false,
+    zoneName: 'MISSION 04 // CYBER RANGE',
+    emblemName: 'ROE: ENFORCED',
+    status: 'playable',
+    roeEnforced: true,
+    supportsScenarioSelector: true,
     accentColor: '#48C26A',
-    accentGlow: 'rgba(72, 194, 106, 0.32)',
+    accentGlow: 'rgba(72, 194, 106, 0.38)',
     bgTop: '#0E331D',
     bgBottom: '#071A0F',
-    tagline: 'Future CPT mission module currently in development.',
-    highlights: ['IN PROGRESS', 'COMING SOON'],
+    tagline: '4-flipper tactical cyber range across 4 cross-domain rehearsal decks.',
+    highlights: ['ROE LOCK', '4 SIM MODES', 'ALL 12 PERKS'],
   },
   {
     id: 'table5',

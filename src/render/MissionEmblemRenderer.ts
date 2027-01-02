@@ -198,14 +198,14 @@ export function drawMissionEmblemCanvas(
     ctx.arc(0, -13, 2, 0, Math.PI * 2);
     ctx.fill();
   } else if (tableId === 'table4') {
-    // Pending / Classified: Hexagonal vault frame + locked padlock
+    // Mock Mission / Cyber Range: Hexagonal range frame + holo-crosshair target
     ctx.fillStyle = '#0A2215';
     ctx.beginPath();
     ctx.arc(0, 0, 26, 0, Math.PI * 2);
     ctx.fill();
 
-    // Classified hex vault
-    ctx.fillStyle = '#113320';
+    // Cyber Range hex frame
+    ctx.fillStyle = '#0E2F1B';
     ctx.strokeStyle = accent;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -220,28 +220,37 @@ export function drawMissionEmblemCanvas(
     ctx.fill();
     ctx.stroke();
 
-    // Padlock shackle
-    ctx.strokeStyle = '#C8FAD8';
-    ctx.lineWidth = 3;
+    // Concentric holo-radar rings
+    ctx.strokeStyle = '#8CE673';
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(0, -4.5, 6.5, Math.PI, 0, false);
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Padlock body
-    ctx.fillStyle = accent;
-    ctx.strokeStyle = '#071A0E';
-    ctx.lineWidth = 1.8;
+    // 4 tactical crosshair ticks
+    ctx.strokeStyle = '#E6FFEC';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.rect(-10, -4, 20, 15);
-    ctx.fill();
+    ctx.moveTo(0, -16);
+    ctx.lineTo(0, -8);
+    ctx.moveTo(0, 8);
+    ctx.lineTo(0, 16);
+    ctx.moveTo(-16, 0);
+    ctx.lineTo(-8, 0);
+    ctx.moveTo(8, 0);
+    ctx.lineTo(16, 0);
     ctx.stroke();
 
-    // Keyhole
-    ctx.fillStyle = '#071A0E';
+    // Bright center pip
+    ctx.fillStyle = '#F2C94C';
     ctx.beginPath();
-    ctx.arc(0, 2, 2.6, 0, Math.PI * 2);
+    ctx.arc(0, 0, 2.8, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(-1.3, 3, 2.6, 4.8);
   } else {
     // OT / ICS: Brushed gunmetal steel industrial gear + embedded PLC circuit node
     ctx.fillStyle = '#1E252E';
@@ -422,27 +431,17 @@ export function createMissionEmblemSvg(tableId: TableSlotId, accent: string): SV
       svgEl('circle', { cx: '32', cy: '32', r: '28', fill: '#0A2215', stroke: accent, 'stroke-width': '3' }),
       svgEl('polygon', {
         points: '32,11 50,21.5 50,42.5 32,53 14,42.5 14,21.5',
-        fill: '#113320',
+        fill: '#0E2F1B',
         stroke: accent,
         'stroke-width': '2.2',
       }),
-      svgEl('path', {
-        d: 'M25.5 27.5 A6.5 6.5 0 0 1 38.5 27.5',
-        fill: 'none',
-        stroke: '#C8FAD8',
-        'stroke-width': '3',
-      }),
-      svgEl('rect', {
-        x: '22',
-        y: '28',
-        width: '20',
-        height: '15',
-        fill: accent,
-        stroke: '#071A0E',
-        'stroke-width': '1.8',
-      }),
-      svgEl('circle', { cx: '32', cy: '34', r: '2.6', fill: '#071A0E' }),
-      svgEl('rect', { x: '30.7', y: '35', width: '2.6', height: '4.8', fill: '#071A0E' }),
+      svgEl('circle', { cx: '32', cy: '32', r: '12', fill: 'none', stroke: '#8CE673', 'stroke-width': '1.8' }),
+      svgEl('circle', { cx: '32', cy: '32', r: '6.5', fill: 'none', stroke: accent, 'stroke-width': '1.4' }),
+      svgEl('line', { x1: '32', y1: '16', x2: '32', y2: '24', stroke: '#E6FFEC', 'stroke-width': '2' }),
+      svgEl('line', { x1: '32', y1: '40', x2: '32', y2: '48', stroke: '#E6FFEC', 'stroke-width': '2' }),
+      svgEl('line', { x1: '16', y1: '32', x2: '24', y2: '32', stroke: '#E6FFEC', 'stroke-width': '2' }),
+      svgEl('line', { x1: '40', y1: '32', x2: '48', y2: '32', stroke: '#E6FFEC', 'stroke-width': '2' }),
+      svgEl('circle', { cx: '32', cy: '32', r: '2.8', fill: '#F2C94C' }),
     );
     return svg;
   }

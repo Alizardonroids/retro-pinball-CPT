@@ -234,13 +234,20 @@ export class InputManager {
       return;
     }
 
-    // Table 5 on-table retro CRT ICS facility selector prev/next tap targets
-    const otEngine = this.engine as unknown as {
+    // Table 4/5 on-table retro CRT scenario/facility selector prev/next tap targets
+    const selectorEngine = this.engine as unknown as {
       isOtFacilitySelectorOpen?: () => boolean;
       handleOtSelectorTap?: (x: number, y: number) => boolean;
+      isScenarioSelectorOpen?: () => boolean;
+      handleScenarioSelectorTap?: (x: number, y: number) => boolean;
     };
-    const otSelectorOpen = !inBossArena && Boolean(otEngine.isOtFacilitySelectorOpen?.());
-    if (otSelectorOpen && otEngine.handleOtSelectorTap?.(canvasX, canvasY)) {
+    const otSelectorOpen = !inBossArena && Boolean(selectorEngine.isOtFacilitySelectorOpen?.());
+    if (otSelectorOpen && selectorEngine.handleOtSelectorTap?.(canvasX, canvasY)) {
+      haptics.triggerGesture('light');
+      return;
+    }
+    const mockSelectorOpen = !inBossArena && Boolean(selectorEngine.isScenarioSelectorOpen?.());
+    if (mockSelectorOpen && selectorEngine.handleScenarioSelectorTap?.(canvasX, canvasY)) {
       haptics.triggerGesture('light');
       return;
     }

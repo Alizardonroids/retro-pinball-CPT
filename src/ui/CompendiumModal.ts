@@ -1,4 +1,4 @@
-import { getOtIcsSiteSpec, OT_ICS_SITES } from '../config/cptConfig';
+import { getMockScenarioSpec, getOtIcsSiteSpec, OT_ICS_SITES } from '../config/cptConfig';
 import {
   KNOWLEDGE_DOMAIN_LABELS,
   KNOWLEDGE_PILLAR_LABELS,
@@ -325,7 +325,11 @@ export class CompendiumModal {
       } else {
         for (const entry of aars) {
           const spec = TABLE_CATALOG.find((t) => t.id === entry.tableId);
-          const siteStr = entry.otSiteId ? ` · ${getOtIcsSiteSpec(entry.otSiteId).shortName}` : '';
+          const siteStr = entry.otSiteId
+            ? ` · ${getOtIcsSiteSpec(entry.otSiteId).shortName}`
+            : entry.mockScenarioId
+              ? ` · ${getMockScenarioSpec(entry.mockScenarioId).shortName}`
+              : '';
           const row = document.createElement('div');
           row.className = 'mlog-row';
           const gradeBadge = document.createElement('div');
@@ -407,7 +411,14 @@ export class CompendiumModal {
       domHdr.textContent = 'MASTERY BY DOMAIN';
       body.appendChild(domHdr);
 
-      const domains: readonly KnowledgeDomain[] = ['table1', 'table2', 'table3', 'table5', 'shared'];
+      const domains: readonly KnowledgeDomain[] = [
+        'table1',
+        'table2',
+        'table3',
+        'table4',
+        'table5',
+        'shared',
+      ];
       for (const dom of domains) {
         const stat = kSum.byDomain[dom];
         const pct = stat.total > 0 ? Math.round((stat.mastered / stat.total) * 100) : 0;

@@ -167,8 +167,7 @@ function bootstrap(): void {
   let activeTable: TableSlotId = 'table1';
   const askedInRunIds = new Set<string>();
   let wasBossArenaActive = false;
-  const getActiveKnowledgeDomain = (): KnowledgeDomain =>
-    activeTable === 'table4' ? 'shared' : activeTable;
+  const getActiveKnowledgeDomain = (): KnowledgeDomain => activeTable;
   const getActiveBundle = () => tableRegistry.get(activeTable);
   const engine = new Proxy(waterEngine, {
     get(_target, prop) {
@@ -190,7 +189,7 @@ function bootstrap(): void {
     state.setActiveTable(bundle.id);
     state.theme = bundle.theme;
     settings.theme = bundle.theme;
-    syncDocumentTheme(bundle.theme, state.getActiveOtSiteId());
+    syncDocumentTheme(bundle.theme, state.getActiveOtSiteId(), state.getActiveMockScenarioId());
     audio.setTheme(bundle.theme);
     syncAudioJukeboxForTable(bundle.id);
     bundle.engine.syncHardwareMods();
@@ -357,6 +356,8 @@ function bootstrap(): void {
       engine.loadSavedRunState(tableId);
       if (tableId === 'table5') {
         syncDocumentTheme('table5', state.getActiveOtSiteId());
+      } else if (tableId === 'table4') {
+        syncDocumentTheme('table4', state.getActiveOtSiteId(), state.getActiveMockScenarioId());
       }
       wasBossArenaActive = engine.isBossArenaActive();
       audio.setCatchMusicPaused(false);
@@ -890,8 +891,14 @@ function bootstrap(): void {
       evoModeRenderer.render(ctx, evoMode, camera, Boolean(state.banner));
     }
     const suppressReadyPrompt = Boolean(
-      (activeEngine as unknown as { isOtFacilitySelectorOpen?: () => boolean })
-        .isOtFacilitySelectorOpen?.(),
+      (
+        activeEngine as unknown as {
+          isOtFacilitySelectorOpen?: () => boolean;
+          isScenarioSelectorOpen?: () => boolean;
+        }
+      ).isOtFacilitySelectorOpen?.() ||
+        (activeEngine as unknown as { isScenarioSelectorOpen?: () => boolean })
+          .isScenarioSelectorOpen?.(),
     );
     hudRenderer.render(
       ctx,

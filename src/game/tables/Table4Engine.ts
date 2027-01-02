@@ -13,8 +13,17 @@ import {
   SCORE_VALUES,
   WORLD_HEIGHT,
 } from '../../config/constants';
-import { PALETTE } from '../../config/palette';
+import {
+  MOCK_MISSION_SCENARIOS,
+  type PinballTargetKind,
+} from '../../config/cptConfig';
+import { PALETTE, syncDocumentTheme } from '../../config/palette';
 import type { TableSlotId } from '../../config/tables';
+import {
+  MOCK_SELECTOR_NEXT_RECT,
+  MOCK_SELECTOR_PREV_RECT,
+} from '../../render/tables/Table4ScenarioSelectorRenderer';
+import type { MissionFeatureAnchor } from '../../render/MissionBeaconRenderer';
 import type { SavedRunPreview } from '../../ui/TitleScreenModal';
 import {
   createBallRoll,
@@ -226,11 +235,11 @@ interface GrassSavedRunState {
 const PETAL_EVO_OPTION = { id: 'evoMode', label: 'UPG MODE!', color: '#E07A2E' } as const;
 
 const PETAL_ROULETTE_OPTIONS = [
-  { id: 'jackpot', label: '2X SOLAR', color: '#E04E31' },
+  { id: 'jackpot', label: '2X OVERCLOCK', color: '#E04E31' },
   { id: 'credits', label: '+350P', color: '#C98A1C' },
   { id: 'ballUpgrade', label: 'BALL UP', color: '#2F78C4' },
   { id: 'ballSaver', label: 'SAVER MAX', color: '#2AA3B5' },
-  { id: 'hydroFull', label: 'POLLEN 100%', color: '#3BB06A' },
+  { id: 'hydroFull', label: 'CHARGE 100%', color: '#3BB06A' },
   { id: 'extraBall', label: '+1 BALL!', color: '#8F54D9' },
   { id: 'catchMode', label: 'CATCH', color: '#D6457A' },
   { id: 'itemShop', label: 'ARMORY', color: '#2455A6' },
@@ -416,8 +425,12 @@ export class Table4Engine {
   private activePetalRouletteOptions: readonly GrassRouletteOption[] = PETAL_ROULETTE_OPTIONS;
   readonly petalRouletteOptions = PETAL_ROULETTE_OPTIONS;
   martUnlocked = false;
-  martDoorHits = 0; // 0..3; 3 = open Greenhouse Mart
+  martDoorHits = 0; // 0..3; 3 = open Range Armory
   martPostExitCooldownMs = 0;
+  private mockScenarioLocked = false;
+  mockSelectorSwitchFlashMs = 0;
+  mockSelectorLeftHeld = false;
+  mockSelectorRightHeld = false;
   martFlashMs = 0;
   vineRampTrips = 0;
   catchRampProgress = 0;
@@ -951,7 +964,7 @@ export class Table4Engine {
     const cy = 180;
     const rOuter = 128;
     const rInner = 104;
-    const labels = ['L', 'E', 'A', 'F'];
+    const labels = ['M', 'O', 'C', 'K'];
     const startDeg = 232;
     const endDeg = 296;
     const stepDeg = (endDeg - startDeg) / 4;
@@ -1499,16 +1512,66 @@ export class Table4Engine {
       l.flashMs = 0;
     });
     this.resetDropBank(false);
+    this.mockScenarioLocked = false;
+    this.mockSelectorSwitchFlashMs = 0;
+    this.mockSelectorLeftHeld = false;
+    this.mockSelectorRightHeld = false;
+    syncDocumentTheme('table4', this.state.getActiveOtSiteId(), this.state.getActiveMockScenarioId());
     this.syncHardwareMods();
     this.clearSavedRunState();
     this.spawnBallInPlunger();
     this.state.showBanner(
-      'TABLE 4',
-      'LIGHT TOP LANES FOR SKILL SHOT!',
+      'MOCK MISSION',
+      'SELECT SIM OR LAUNCH TO DEPLOY!',
       PALETTE.WHITE,
-      '#8CE673',
+      '#48C26A',
       2200,
     );
+  }
+
+  isScenarioSelectorOpen(): boolean {
+    return (
+      !this.mockScenarioLocked &&
+      this.state.activeTableId === 'table4' &&
+      this.state.phase === 'READY' &&
+      this.state.ballNumber === 1 &&
+      !this.bossArena.isActive() &&
+      this.isBallInPlungerLane()
+    );
+  }
+
+  cycleMockScenario(dir: -1 | 1): void {
+    if (!this.isScenarioSelectorOpen()) return;
+    const len = MOCK_MISSION_SCENARIOS.length;
+    const currentIdx = Math.max(
+      0,
+      MOCK_MISSION_SCENARIOS.findIndex((s) => s.id === this.state.getActiveMockScenarioId()),
+    );
+    const nextScenario = MOCK_MISSION_SCENARIOS[(currentIdx + dir + len) % len];
+    this.state.setMockScenarioId(nextScenario.id);
+    syncDocumentTheme('table4', this.state.getActiveOtSiteId(), nextScenario.id);
+    this.mockSelectorSwitchFlashMs = 160;
+    this.audio.playMenuTick?.();
+    this.triggerHaptic(12);
+  }
+
+  handleScenarioSelectorTap(canvasX: number, canvasY: number): boolean {
+    if (!this.isScenarioSelectorOpen()) return false;
+    const pad = 6;
+    const hit = (r: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }) =>
+      canvasX >= r.x - pad &&
+      canvasX <= r.x + r.w + pad &&
+      canvasY >= r.y - pad &&
+      canvasY <= r.y + r.h + pad;
+    if (hit(MOCK_SELECTOR_PREV_RECT)) {
+      this.cycleMockScenario(-1);
+      return true;
+    }
+    if (hit(MOCK_SELECTOR_NEXT_RECT)) {
+      this.cycleMockScenario(1);
+      return true;
+    }
+    return false;
   }
 
   private isBallRidingOrTunneling(ballId: number): boolean {
@@ -1648,6 +1711,9 @@ export class Table4Engine {
     this.rescueBoost.minYSeen = this.ball.position.y;
     this.rescueBoost.armed = false;
     if (this.state.phase === 'READY') {
+      this.mockScenarioLocked = true;
+      this.mockSelectorLeftHeld = false;
+      this.mockSelectorRightHeld = false;
       this.state.phase = 'PLAYING';
     }
     this.audio.playPlungerLaunch(power);
@@ -1670,6 +1736,18 @@ export class Table4Engine {
     if (this.bossArena.isActive()) {
       if (side === 'left') this.bossArena.setLeftFlipper(pressed);
       else this.bossArena.setRightFlipper(pressed);
+      return;
+    }
+    if (this.isScenarioSelectorOpen()) {
+      if (side === 'left') {
+        const wasHeld = this.mockSelectorLeftHeld;
+        this.mockSelectorLeftHeld = pressed;
+        if (pressed && !wasHeld) this.cycleMockScenario(-1);
+      } else {
+        const wasHeld = this.mockSelectorRightHeld;
+        this.mockSelectorRightHeld = pressed;
+        if (pressed && !wasHeld) this.cycleMockScenario(1);
+      }
       return;
     }
     const eff = this.state.isTilted ? false : pressed;
@@ -1711,6 +1789,8 @@ export class Table4Engine {
     this.upperRightFlipper.pressed = false;
     this.bossArena.setLeftFlipper(false);
     this.bossArena.setRightFlipper(false);
+    this.mockSelectorLeftHeld = false;
+    this.mockSelectorRightHeld = false;
   }
 
   private rotateLaneLights(dir: -1 | 1): void {
@@ -1792,7 +1872,7 @@ export class Table4Engine {
     Matter.Body.setVelocity(this.ball, { x: 5.2, y: 6.4 });
     this.martFlashMs = 450;
     this.spawnSporeBurst(this.greenhouseMartPos.x, this.greenhouseMartPos.y, '#8CE673', 10);
-    this.state.showBanner('GREENHOUSE EXIT', 'SOLAR PACK RESTOCKED!', PALETTE.WHITE, '#8CE673', 1400);
+    this.state.showBanner('RANGE ARMORY EXIT', 'SIM PACK RESTOCKED!', PALETTE.WHITE, '#48C26A', 1400);
   }
 
   private registerCollisions(): void {
@@ -1874,6 +1954,7 @@ export class Table4Engine {
       this.audio.playPopBumper();
       this.triggerHaptic(15);
       this.spawnSporeBurst(b.x, b.y, '#F2C94C', 7);
+      this.state.reportMissionEvent('bumpers', b.x, b.y);
       return;
     }
 
@@ -1891,7 +1972,7 @@ export class Table4Engine {
         this.state.shopStore.addCredits(CREDIT_REWARDS.SKILL_SHOT);
         this.spawnSporeBurst(lane.x, lane.y, '#8CE673', 9);
         this.state.showBanner(
-          'SUNBEAM SKILL SHOT!',
+          'RANGE SKILL SHOT!',
           `+${SCORE_VALUES.SKILL_SHOT.toLocaleString()} PTS · +${CREDIT_REWARDS.SKILL_SHOT}P`,
           PALETTE.WHITE,
           '#F2C94C',
@@ -1906,6 +1987,7 @@ export class Table4Engine {
       if (this.topLanes.every((l) => l.lit)) {
         this.topLanes.forEach((l) => (l.lit = false));
         this.state.awardTopLanesComplete(180, 120);
+        this.state.reportMissionEvent('rollovers', 180, 120);
         this.audio.playTopLanesComplete();
         this.triggerHaptic(20);
       }
@@ -2104,8 +2186,8 @@ export class Table4Engine {
         this.triggerHaptic(22);
         this.camera.triggerShake(1.8, 110);
         this.state.showBanner(
-          'SOLAR BLOOM!',
-          '8S 2X SOLAR FRENZY!',
+          'CORE OVERDRIVE!',
+          '8S 2X SIM FRENZY!',
           PALETTE.WHITE,
           '#F2C94C',
           2000,
@@ -2157,6 +2239,7 @@ export class Table4Engine {
       }
       const chargeScale = this.state.getBallStageSpinnerChargeScale();
       this.addPollenCharge(Math.min(24, speed * 1.15 * chargeScale));
+      this.state.reportSpinnerPass(this.spinnerPos.x, this.spinnerPos.y, this.elapsedMs);
       this.state.addScore(
         SCORE_VALUES.SPINNER_HALF_TURN,
         true,
@@ -2183,6 +2266,7 @@ export class Table4Engine {
       this.spawnSporeBurst(dt.x, dt.y, '#F2C94C', 5);
       this.audio.playDropTargetHit();
       this.triggerHaptic(15);
+      this.state.reportMissionEvent('drop_targets', dt.x, dt.y);
       if (this.dropTargets.every((t) => t.isDown)) {
         this.dropBankResetTimerMs = 1400;
         this.state.bankClears += 1;
@@ -2192,8 +2276,8 @@ export class Table4Engine {
         this.audio.playBankClear();
         this.triggerHaptic(22);
         this.state.showBanner(
-          'PONDACTOR BLOOM!',
-          '12S 2X SOLAR FRENZY!',
+          'INJECT BANK CLEAR!',
+          '12S 2X SIM FRENZY!',
           PALETTE.WHITE,
           '#8CE673',
           2200,
@@ -2249,14 +2333,15 @@ export class Table4Engine {
         this.spawnSporeBurst(this.greenhouseMartPos.x, this.greenhouseMartPos.y, '#5BB88E', 4);
         this.audio.playDropTargetHit();
         this.state.showBanner(
-          'GREENHOUSE LOCKED',
+          'RANGE ARMORY LOCKED',
           this.martPostExitCooldownMs > 0
             ? `RESTOCKING ${formatTimerClock(this.martPostExitCooldownMs, 1)}`
-            : 'ROOT TUNNEL TO UNLOCK!',
+            : 'FIBER CONDUIT TO UNLOCK!',
           PALETTE.WHITE,
-          '#5BB88E',
+          '#48C26A',
           1200,
         );
+        this.state.reportMissionEvent('armory_door', this.greenhouseMartPos.x, this.greenhouseMartPos.y);
         return;
       }
       if (!this.isFrontFacingMartHit(ballBody.position)) {
@@ -2279,6 +2364,7 @@ export class Table4Engine {
         return;
       }
       this.martDoorHits += 1;
+      this.state.reportMissionEvent('armory_door', this.greenhouseMartPos.x, this.greenhouseMartPos.y);
       if (this.martDoorHits < 3) {
         this.state.addScore(SCORE_VALUES.SHOP_DOOR_HIT, true, this.greenhouseMartPos.x, this.greenhouseMartPos.y, '#8CE673');
         this.state.shopStore.addCredits(CREDIT_REWARDS.SHOP_DOOR_HIT);
@@ -2377,10 +2463,10 @@ export class Table4Engine {
       });
       this.spawnSporeBurst(ballBody.position.x, ballBody.position.y, '#8CE673', 10);
       this.state.showBanner(
-        'DROPB SAVE!',
-        'RAZOR LEAF KICKBACK!',
+        'KICKBACK SAVE!',
+        'RANGE KICKER FIRED!',
         PALETTE.WHITE,
-        '#8CE673',
+        '#48C26A',
         1800,
       );
       this.audio.playElectricKickback();
@@ -2422,6 +2508,7 @@ export class Table4Engine {
     }
     this.hollowFlashMs = 450;
     this.hollowHits += 1;
+    this.state.reportMissionEvent('center_pocket', this.canopyHollowPos.x, this.canopyHollowPos.y);
     this.state.addScore(SCORE_VALUES.CAVE_ENTRY, true, this.canopyHollowPos.x, this.canopyHollowPos.y, '#F2C94C');
     this.state.shopStore.addCredits(CREDIT_REWARDS.CAVE_ENTRY);
     this.spawnSporeBurst(this.canopyHollowPos.x, this.canopyHollowPos.y, '#8CE673', 10);
@@ -2440,8 +2527,8 @@ export class Table4Engine {
       this.spawnMultiball();
     } else {
       this.state.showBanner(
-        'CANOPY HOLLOW LOCK',
-        `BOSS4CORE CHARGE ${this.hollowHits}/5`,
+        'OPFOR CORE LOCK',
+        `OVERLORD CHARGE ${this.hollowHits}/5`,
         PALETTE.WHITE,
         '#F2C94C',
         1700,
@@ -2461,10 +2548,10 @@ export class Table4Engine {
       this.kickbackUpgradeFlashMs = 700;
       this.audio.playElectricChargeFull();
       this.state.showBanner(
-        'DROPB ARMED!',
+        'KICKER ARMED!',
         'OUTLANE KICKBACKS READY!',
         PALETTE.WHITE,
-        '#8CE673',
+        '#48C26A',
         1700,
       );
     }
@@ -2487,8 +2574,8 @@ export class Table4Engine {
     });
     this.audio.playMultiballLaunch('table4');
     this.state.showBanner(
-      'VINE MULTIBALL!',
-      '2-BALL CANOPY FRENZY!',
+      'RED-CELL MULTIBALL!',
+      '2-BALL RANGE FRENZY!',
       PALETTE.WHITE,
       '#F2C94C',
       2400,
@@ -2502,7 +2589,7 @@ export class Table4Engine {
       dt.body.collisionFilter.mask = 0xffffffff;
     }
     if (announce) {
-      this.state.showBanner('PONDACTOR BANK RESET', 'CLEAR ALL 3 FOR 2X!', PALETTE.WHITE, '#8CE673', 1200);
+      this.state.showBanner('INJECT BANK RESET', 'CLEAR ALL 3 FOR 2X!', PALETTE.WHITE, '#48C26A', 1200);
     }
   }
 
@@ -2541,15 +2628,16 @@ export class Table4Engine {
       this.state.skywayPipCount += 1;
       this.state.addScore(SCORE_VALUES.SKYWAY_RAMP, true, 180, 48, '#F2C94C');
       this.state.shopStore.addCredits(CREDIT_REWARDS.SKYWAY_RAMP);
+      this.state.reportMissionEvent('skyway_ramp', 180, 48);
       if (this.state.skywayPipCount >= 3 && !this.skywayBoss.active) {
         this.state.skywayPipCount = 0;
         if (this.catchEncounter.active || this.state.upgradeModeActive) {
           this.skywayBossDeferredByCatch = true;
           this.state.showBanner(
-            'SKYWAY BOSS QUEUED!',
+            'OPFOR DRONE QUEUED!',
             this.state.upgradeModeActive ? 'AFTER UPG MODE' : 'AFTER CAPTURE MODE',
             PALETTE.WHITE,
-            '#8CE673',
+            '#48C26A',
             1500,
           );
         } else {
@@ -2557,10 +2645,10 @@ export class Table4Engine {
         }
       } else {
         this.state.showBanner(
-          'PEDESTAL3 SKYWAY!',
-          `BOSS CHARGE ${this.state.skywayPipCount}/3`,
+          'DATA SKYWAY!',
+          `DRONE CHARGE ${this.state.skywayPipCount}/3`,
           PALETTE.WHITE,
-          '#8CE673',
+          '#48C26A',
           1700,
         );
       }
@@ -2578,6 +2666,7 @@ export class Table4Engine {
     this.vineRampTrips += 1;
     this.state.addScore(SCORE_VALUES.UPPER_RAMP, true, entryPos.x, entryPos.y - 20, '#8CE673');
     this.state.shopStore.addCredits(CREDIT_REWARDS.RAMP_COMPLETE);
+    this.state.reportMissionEvent(type === 'vineLR' ? 'ramp' : 'skyway_ramp', entryPos.x, entryPos.y);
     this.addPollenCharge(18);
     this.spawnSporeBurst(entryPos.x, entryPos.y, type === 'vineLR' ? '#48C26A' : '#F2C94C', 7);
 
@@ -2603,8 +2692,8 @@ export class Table4Engine {
       this.catchRampProgress = 0;
       this.startCatchEncounter();
     } else if (!triggeredCombo) {
-      const label = type === 'vineLR' ? 'LEFT VINE RAIL' : 'RIGHT VINE RAIL';
-      const primeHint = opposite === 'trellisRL' ? 'HIT RIGHT RAIL FOR COMBO!' : 'HIT LEFT RAIL FOR COMBO!';
+      const label = type === 'vineLR' ? 'RED-TEAM RAILWAY' : 'BLUE-TEAM RAILWAY';
+      const primeHint = opposite === 'trellisRL' ? 'HIT BLUE RAIL FOR COMBO!' : 'HIT RED RAIL FOR COMBO!';
       const sub = canProgressCatch
         ? `${primeHint} · CATCH ${this.catchRampProgress}/${GAME_RULES.RAMP_TRIPS_FOR_CAPTURE}`
         : primeHint;
@@ -2629,15 +2718,15 @@ export class Table4Engine {
     if (this.solarPrism.combosCompleted % 2 === 0) {
       this.state.frenzyRemainingMs = Math.max(this.state.frenzyRemainingMs, 12_000);
       this.state.showBanner(
-        'CROSS-CANOPY COMBO!',
-        '12S 2X SOLAR FRENZY!',
+        'DUAL-RAIL COMBO!',
+        '12S 2X SIM FRENZY!',
         PALETTE.WHITE,
         '#FFE066',
         2300,
       );
     } else {
       this.state.showBanner(
-        'CROSS-CANOPY COMBO!',
+        'DUAL-RAIL COMBO!',
         '+2,500 · +90P · +1 GROWTH',
         PALETTE.WHITE,
         '#FFE066',
@@ -2681,7 +2770,8 @@ export class Table4Engine {
       this.state.addScore(1000, true, 180, 90, '#F2C94C');
     }
 
-    this.state.showBanner('ROOT TUNNEL!', 'SURFACING AT BUMPERS', PALETTE.WHITE, '#8CE673', 1500);
+    this.state.showBanner('DARK-FIBER CONDUIT!', 'SURFACING AT NODES', PALETTE.WHITE, '#48C26A', 1500);
+    this.state.reportMissionEvent('center_pocket', this.rootTunnelEntryPos.x, this.rootTunnelEntryPos.y);
     this.advanceGrowthPedestal(1);
   }
 
@@ -2702,7 +2792,7 @@ export class Table4Engine {
       if (this.catchEncounter.active || this.state.upgradeModeActive || this.bossArena.isActive()) {
         this.skywayBossDeferredByCatch = true;
         this.state.showBanner(
-          'PEDESTAL3 AWAKENS!',
+          'DRONE BOSS AWAKENS!',
           this.state.upgradeModeActive ? 'AFTER UPG MODE' : 'AFTER CAPTURE MODE',
           PALETTE.WHITE,
           '#F2C94C',
@@ -2713,7 +2803,7 @@ export class Table4Engine {
       }
     } else {
       this.state.showBanner(
-        'LEAF STONE FOUND!',
+        'DRILL TOKEN FOUND!',
         `${3 - remaining}/3 COLLECTED`,
         PALETTE.WHITE,
         '#F2C94C',
@@ -2751,10 +2841,10 @@ export class Table4Engine {
           this.audio.playTopLanesComplete();
           this.triggerHaptic(22);
           this.state.showBanner(
-            'PEDESTAL2 UPGRADED!',
-            'HIT PEDESTAL 3X FOR STONES',
+            'STAGING RIG TIER 2!',
+            'HIT RIG 3X FOR TOKENS',
             PALETTE.WHITE,
-            '#8CE673',
+            '#48C26A',
             1800,
           );
         }
@@ -2773,8 +2863,8 @@ export class Table4Engine {
           this.audio.playBankClear();
           this.triggerHaptic(24);
           this.state.showBanner(
-            'LEAF STONES SPAWNED!',
-            'COLLECT 3 FOR PEDESTAL3!',
+            'DRILL TOKENS SPAWNED!',
+            'COLLECT 3 FOR OPFOR DRONE!',
             PALETTE.WHITE,
             '#F2C94C',
             2100,
@@ -2812,7 +2902,7 @@ export class Table4Engine {
     this.skywayBossHitCooldownMs = 0;
     this.audio.playMiniBossSpawn('table4');
     if (isVariant) this.audio.playVariantSparkle(0.15);
-    const title = `${isVariant ? '★ PRISMATIC ' : ''}${isRelicA ? 'RELICA' : 'PEDESTAL3'} BOSS!`;
+    const title = `${isVariant ? '★ APEX ' : ''}${isRelicA ? 'RED-CELL SWARM' : 'OPFOR SKYWAY DRONE'}!`;
     this.state.showBanner(title, 'HIT 8X FOR +25,000 PTS!', PALETTE.WHITE, '#F2C94C', 2400);
   }
 
@@ -2986,6 +3076,7 @@ export class Table4Engine {
             this.triggerHaptic(18);
             this.spawnSporeBurst(boss.x, boss.y, '#F2C94C', 10);
             this.audio.playSideBossAHit();
+            this.state.reportMissionEvent('capture_or_boss', boss.x, boss.y);
             if (boss.hp <= 0) {
               boss.active = false;
               const mult = boss.isVariant ? 2 : 1;
@@ -3000,7 +3091,7 @@ export class Table4Engine {
               this.audio.playBankClear();
               this.triggerHaptic(30);
               this.state.showBanner(
-                `${boss.species.toUpperCase()} DEFEATED!`,
+                `${boss.species === 't4_24' ? 'RED-CELL SWARM' : 'OPFOR DRONE'} DEFEATED!`,
                 `+${rewardPts.toLocaleString('en-US')} PTS · +${rewardP.toLocaleString('en-US')}P`,
                 PALETTE.WHITE,
                 '#F2C94C',
@@ -3047,8 +3138,8 @@ export class Table4Engine {
           this.audio.stopCaptureModeMusic();
           const isUnknown = !enc.alreadyCaught && enc.hits === 0 && !enc.isRetry;
           this.state.showBanner(
-            isUnknown ? 'WILD specimen FLED!' : `${spec.name} FLED!`,
-            'CLIMB VINE RAMP 3X AGAIN',
+            isUnknown ? 'WILD OPFOR FLED!' : `${spec.name} FLED!`,
+            'RIDE DATA RAILWAY AGAIN',
             PALETTE.WHITE,
             '#A6C7AE',
             1700,
@@ -3068,6 +3159,7 @@ export class Table4Engine {
               const ny = dy / (dist || 1);
               Matter.Body.setVelocity(inst.body, { x: nx * 9.4, y: Math.max(4.0, ny * 9.4) });
               this.spawnSporeBurst(enc.x, enc.y, '#8CE673', 8);
+              this.state.reportMissionEvent('capture_or_boss', enc.x, enc.y);
 
               const requiredHits = enc.isRetry ? 1 : enc.maxHits;
               if (enc.hits >= requiredHits) {
@@ -3562,6 +3654,7 @@ export class Table4Engine {
     this.slingshotCooldownMs.right = Math.max(0, this.slingshotCooldownMs.right - fixedDtMs);
     this.hollowCooldownMs = Math.max(0, this.hollowCooldownMs - fixedDtMs);
     this.nudgeCooldownMs = Math.max(0, this.nudgeCooldownMs - fixedDtMs);
+    this.mockSelectorSwitchFlashMs = Math.max(0, this.mockSelectorSwitchFlashMs - fixedDtMs);
     this.hollowFlashMs = Math.max(0, this.hollowFlashMs - fixedDtMs);
     this.martCooldownMs = Math.max(0, this.martCooldownMs - fixedDtMs);
     this.martRoofSpringCooldownMs = Math.max(0, this.martRoofSpringCooldownMs - fixedDtMs);
@@ -4025,7 +4118,7 @@ export class Table4Engine {
         this.state.itemShopOpen = true;
         this.martFlashMs = 500;
         this.state.showBanner(
-          'GREENHOUSE UNLOCKED!',
+          'RANGE ARMORY UNLOCKED!',
           'AIM FRONT DOOR 3X TO ENTER!',
           PALETTE.WHITE,
           '#F2C94C',
@@ -4091,7 +4184,7 @@ export class Table4Engine {
       this.audio.playBallSaved();
       this.camera.triggerShake(1.5, 95);
       this.triggerHaptic(20);
-      this.state.showBanner('BALL SAVED!', 'LEAF AUTO-LAUNCH!', PALETTE.WHITE, '#8CE673', 1600);
+      this.state.showBanner('BALL SAVED!', 'RANGE AUTO-LAUNCH!', PALETTE.WHITE, '#48C26A', 1600);
       this.spawnBallInPlunger();
       this.state.phase = 'PLAYING';
       this.ballSaverAutoLaunchMs = GAME_RULES.BALL_SAVER_AUTO_LAUNCH_MS;
@@ -4498,6 +4591,50 @@ export class Table4Engine {
     this.triggerTestRampShot();
   }
 
+  getMissionFeatureAnchors(kind: PinballTargetKind): MissionFeatureAnchor[] {
+    switch (kind) {
+      case 'rollovers': {
+        const unlit = this.topLanes.filter((l) => !l.lit);
+        const list = unlit.length > 0 ? unlit : this.topLanes;
+        return list.map((l) => ({ x: l.x, y: l.y, radius: 14, arrowDir: 'down' as const }));
+      }
+      case 'drop_targets': {
+        const up = this.dropTargets.filter((d) => !d.isDown);
+        const list = up.length > 0 ? up : this.dropTargets;
+        return list.map((d) => ({ x: d.x, y: d.y, radius: 15, arrowDir: 'left' as const }));
+      }
+      case 'spinner_orbit':
+        return [{ x: this.spinnerPos.x, y: this.spinnerPos.y, radius: 18, arrowDir: 'down' }];
+      case 'ramp':
+        return [{ x: this.vineBridgeEntryPos.x, y: this.vineBridgeEntryPos.y, radius: 20, arrowDir: 'up' }];
+      case 'skyway_ramp':
+        return [
+          { x: this.trellisEntryPos.x, y: this.trellisEntryPos.y, radius: 20, arrowDir: 'up' },
+          { x: this.skywayPoints[0]?.x ?? 290, y: this.skywayPoints[0]?.y ?? 218, radius: 20, arrowDir: 'up' },
+        ];
+      case 'bumpers':
+        return this.bumpers.map((b) => ({ x: b.x, y: b.y, radius: b.radius + 4, arrowDir: 'down' as const }));
+      case 'center_pocket':
+        return [
+          { x: this.canopyHollowPos.x, y: this.canopyHollowPos.y, radius: 20, arrowDir: 'down' },
+          { x: this.rootTunnelEntryPos.x, y: this.rootTunnelEntryPos.y, radius: 18, arrowDir: 'up' },
+        ];
+      case 'armory_door':
+        return [{ x: this.greenhouseMartPos.x, y: this.greenhouseMartPos.y, radius: 22, arrowDir: 'left' }];
+      case 'capture_or_boss':
+        if (this.catchEncounter.active) {
+          return [{ x: this.catchEncounter.x, y: this.catchEncounter.y, radius: 26, arrowDir: 'down' }];
+        }
+        if (this.skywayBoss.active) {
+          return [{ x: this.skywayBoss.x, y: this.skywayBoss.y, radius: 26, arrowDir: 'down' }];
+        }
+        return [
+          { x: this.canopyHollowPos.x, y: this.canopyHollowPos.y, radius: 22, arrowDir: 'down' },
+          { x: this.vineBridgeEntryPos.x, y: this.vineBridgeEntryPos.y, radius: 20, arrowDir: 'up' },
+        ];
+    }
+  }
+
   // Per-table Save/Resume persistence
   saveRunState(tableId: TableSlotId = 'table4'): void {
     if (tableId !== 'table4' || !this.state.hasActiveRunToSave()) return;
@@ -4602,6 +4739,10 @@ export class Table4Engine {
         d.body.collisionFilter.mask = d.isDown ? 0 : 0xffffffff;
       });
       this.syncHardwareMods();
+      this.mockScenarioLocked = true;
+      this.mockSelectorSwitchFlashMs = 0;
+      this.mockSelectorLeftHeld = false;
+      this.mockSelectorRightHeld = false;
       this.spawnBallInPlunger();
       return true;
     } catch {

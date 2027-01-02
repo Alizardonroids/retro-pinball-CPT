@@ -245,6 +245,8 @@ describe('Cyberpunk / VHS Lo-Fi SFX Suite', () => {
     expect(classifyThreatAudioTier({ rarity: 'UNCOMMON', name: 'SANDWORM APT44' })).toBe('apt');
     expect(classifyThreatAudioTier({ rarity: 'UNCOMMON', name: 'VOLT TYPHOON' })).toBe('apt');
     expect(classifyThreatAudioTier({ rarity: 'UNCOMMON', name: 'XENOTIME' })).toBe('apt');
+    expect(classifyThreatAudioTier({ rarity: 'UNCOMMON', name: 'OPFOR RED CELL OVERLORD' })).toBe('apt');
+    expect(classifyThreatAudioTier({ rarity: 'UNCOMMON', name: 'RED-CELL SWARM' })).toBe('apt');
   });
 
   it('passes auditSpecialSfxRouting() with zero leaks across all special SFX methods', () => {

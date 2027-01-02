@@ -50,7 +50,14 @@ export interface KnowledgeSummary {
 }
 
 const VALID_TIERS: ReadonlySet<string> = new Set(['adaptive', 'analyst', 'senior', 'lead']);
-const ALL_DOMAINS: readonly KnowledgeDomain[] = ['table1', 'table2', 'table3', 'table5', 'shared'];
+const ALL_DOMAINS: readonly KnowledgeDomain[] = [
+  'table1',
+  'table2',
+  'table3',
+  'table4',
+  'table5',
+  'shared',
+];
 const ALL_PILLARS: readonly KnowledgePillar[] = ['mitre_ttp', 'apt_malware', 'tool_cli', 'triage_log'];
 
 function createDefaultProgress(): QuestionProgress {

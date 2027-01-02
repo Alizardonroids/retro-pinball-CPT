@@ -4,6 +4,7 @@ import type { GameState } from '../game/GameState';
 import { TABLE1_SPECIMEN_ROSTER } from '../game/Table1CompendiumData';
 import { TABLE2_SPECIMEN_ROSTER } from '../game/Table2CompendiumData';
 import { TABLE3_SPECIMEN_ROSTER } from '../game/Table3CompendiumData';
+import { TABLE4_SPECIMEN_ROSTER } from '../game/Table4CompendiumData';
 import { TABLE5_SPECIMEN_ROSTER } from '../game/Table5CompendiumData';
 import type { CompendiumEntryState, SpecimenRarity } from '../game/types';
 import {
@@ -12,7 +13,7 @@ import {
   preloadSpecimenAtlas,
 } from '../render/SpecimenAtlasRenderer';
 
-type ThreatIntelTableId = 'table1' | 'table2' | 'table3' | 'table5';
+type ThreatIntelTableId = 'table1' | 'table2' | 'table3' | 'table4' | 'table5';
 
 interface ThreatIntelEntrySpec {
   readonly id: string;
@@ -30,6 +31,7 @@ const THREAT_INTEL_TABS: readonly {
   { id: 'table1', label: 'HUNT', total: TABLE1_SPECIMEN_ROSTER.length },
   { id: 'table2', label: 'PENTEST', total: TABLE2_SPECIMEN_ROSTER.length },
   { id: 'table3', label: 'IR', total: TABLE3_SPECIMEN_ROSTER.length },
+  { id: 'table4', label: 'MOCK', total: TABLE4_SPECIMEN_ROSTER.length },
   { id: 'table5', label: 'OT/ICS', total: TABLE5_SPECIMEN_ROSTER.length },
 ];
 
@@ -42,13 +44,14 @@ export interface ThreatIntelCaptureSummary {
 }
 
 /**
- * Aggregated live capture statistics across all 4 active CPT mission tables (111 encounters).
+ * Aggregated live capture statistics across all 5 active CPT mission tables (141 encounters).
  */
 export function getThreatIntelCaptureSummary(state: GameState): ThreatIntelCaptureSummary {
   const stats = [
     state.table1Compendium.getStats(),
     state.table2Compendium.getStats(),
     state.table3Compendium.getStats(),
+    state.table4Compendium.getStats(),
     state.table5Compendium.getStats(),
   ];
   let caught = 0;
@@ -74,6 +77,7 @@ function getTableRoster(tableId: ThreatIntelTableId): readonly ThreatIntelEntryS
   if (tableId === 'table1') return TABLE1_SPECIMEN_ROSTER;
   if (tableId === 'table2') return TABLE2_SPECIMEN_ROSTER;
   if (tableId === 'table3') return TABLE3_SPECIMEN_ROSTER;
+  if (tableId === 'table4') return TABLE4_SPECIMEN_ROSTER;
   return TABLE5_SPECIMEN_ROSTER;
 }
 
@@ -81,6 +85,7 @@ function getTableStats(state: GameState, tableId: ThreatIntelTableId) {
   if (tableId === 'table1') return state.table1Compendium.getStats();
   if (tableId === 'table2') return state.table2Compendium.getStats();
   if (tableId === 'table3') return state.table3Compendium.getStats();
+  if (tableId === 'table4') return state.table4Compendium.getStats();
   return state.table5Compendium.getStats();
 }
 
@@ -98,16 +103,25 @@ function getTableEntry(
   if (tableId === 'table3') {
     return state.table3Compendium.getEntry(id as Parameters<typeof state.table3Compendium.getEntry>[0]);
   }
+  if (tableId === 'table4') {
+    return state.table4Compendium.getEntry(id as Parameters<typeof state.table4Compendium.getEntry>[0]);
+  }
   return state.table5Compendium.getEntry(id as Parameters<typeof state.table5Compendium.getEntry>[0]);
 }
 
 function isActiveIntelTable(id?: TableSlotId): id is ThreatIntelTableId {
-  return id === 'table1' || id === 'table2' || id === 'table3' || id === 'table5';
+  return (
+    id === 'table1' ||
+    id === 'table2' ||
+    id === 'table3' ||
+    id === 'table4' ||
+    id === 'table5'
+  );
 }
 
 /**
- * THREAT INTEL modal: Capture Mechanic Compendium browsing all 111
- * Malware & APT encounters across the 4 active CPT mission tables.
+ * THREAT INTEL modal: Capture Mechanic Compendium browsing all 141
+ * Malware, OpFor & APT encounters across all 5 active CPT mission tables.
  */
 export class AchievementsModal {
   private readonly root: HTMLElement;

@@ -6,7 +6,7 @@ import type { GameState } from './GameState';
 import { TABLE1_SPECIMEN_BY_ID } from './Table1CompendiumData';
 import { TABLE2_SPECIMEN_BY_ID, type Table2SpecimenId } from './Table2CompendiumData';
 import { TABLE3_SPECIMEN_BY_ID, type Table3SpecimenId } from './Table3CompendiumData';
-import type { Table4SpecimenId } from './Table4CompendiumData';
+import { TABLE4_SPECIMEN_BY_ID, type Table4SpecimenId } from './Table4CompendiumData';
 import { TABLE5_SPECIMEN_BY_ID, type Table5SpecimenId } from './Table5CompendiumData';
 import type { Table1SpecimenId, Vec2 } from './types';
 
@@ -37,6 +37,10 @@ function t2Link(fromId: Table2SpecimenId, toId: Table2SpecimenId): UpgradeLink {
 
 function t3Link(fromId: Table3SpecimenId, toId: Table3SpecimenId): UpgradeLink {
   return makeLazyLink(fromId, toId, () => TABLE3_SPECIMEN_BY_ID);
+}
+
+function t4Link(fromId: Table4SpecimenId, toId: Table4SpecimenId): UpgradeLink {
+  return makeLazyLink(fromId, toId, () => TABLE4_SPECIMEN_BY_ID);
 }
 
 function t5Link(fromId: Table5SpecimenId, toId: Table5SpecimenId): UpgradeLink {
@@ -114,20 +118,20 @@ export const UPGRADE_CHAINS: Record<TableSlotId, readonly UpgradeLink[]> = {
     t3Link('t3_20', 't3_21'),
   ],
   table4: [
-    { fromId: 't4_01', fromName: 'SPECIMEN 4-01', toId: 't4_02', toName: 'SPECIMEN 4-02' },
-    { fromId: 't4_02', fromName: 'SPECIMEN 4-02', toId: 't4_03', toName: 'SPECIMEN 4-03' },
-    { fromId: 't4_04', fromName: 'SPECIMEN 4-04', toId: 't4_05', toName: 'SPECIMEN 4-05' },
-    { fromId: 't4_05', fromName: 'SPECIMEN 4-05', toId: 't4_06', toName: 'SPECIMEN 4-06' },
-    { fromId: 't4_05', fromName: 'SPECIMEN 4-05', toId: 't4_18', toName: 'SPECIMEN 4-18' },
-    { fromId: 't4_07', fromName: 'SPECIMEN 4-07', toId: 't4_08', toName: 'SPECIMEN 4-08' },
-    { fromId: 't4_09', fromName: 'SPECIMEN 4-09', toId: 't4_10', toName: 'SPECIMEN 4-10' },
-    { fromId: 't4_10', fromName: 'SPECIMEN 4-10', toId: 't4_11', toName: 'SPECIMEN 4-11' },
-    { fromId: 't4_12', fromName: 'SPECIMEN 4-12', toId: 't4_13', toName: 'SPECIMEN 4-13' },
-    { fromId: 't4_15', fromName: 'SPECIMEN 4-15', toId: 't4_16', toName: 'SPECIMEN 4-16' },
-    { fromId: 't4_16', fromName: 'SPECIMEN 4-16', toId: 't4_17', toName: 'SPECIMEN 4-17' },
-    { fromId: 't4_19', fromName: 'SPECIMEN 4-19', toId: 't4_20', toName: 'SPECIMEN 4-20' },
-    { fromId: 't4_20', fromName: 'SPECIMEN 4-20', toId: 't4_21', toName: 'SPECIMEN 4-21' },
-    { fromId: 't4_22', fromName: 'SPECIMEN 4-22', toId: 't4_23', toName: 'SPECIMEN 4-23' },
+    t4Link('t4_01', 't4_02'),
+    t4Link('t4_02', 't4_03'),
+    t4Link('t4_04', 't4_05'),
+    t4Link('t4_05', 't4_06'),
+    t4Link('t4_05', 't4_18'),
+    t4Link('t4_07', 't4_08'),
+    t4Link('t4_09', 't4_10'),
+    t4Link('t4_10', 't4_11'),
+    t4Link('t4_12', 't4_13'),
+    t4Link('t4_15', 't4_16'),
+    t4Link('t4_16', 't4_17'),
+    t4Link('t4_19', 't4_20'),
+    t4Link('t4_20', 't4_21'),
+    t4Link('t4_22', 't4_23'),
   ],
   table5: [
     t5Link('t5_01', 't5_02'),

@@ -1,4 +1,4 @@
-import { CANVAS_WIDTH, HUD_HEIGHT, PLAYFIELD_VIEW_HEIGHT, WORLD_HEIGHT } from '../../config/constants';
+import { CANVAS_WIDTH, HUD_HEIGHT, PLAYFIELD_VIEW_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from '../../config/constants';
 import { PALETTE, TABLE_THEMES } from '../../config/palette';
 import { TABLE4_SPECIMEN_BY_ID } from '../../game/Table4CompendiumData';
 import type { Camera } from '../../game/Camera';
@@ -14,6 +14,12 @@ import { drawSpecimenSprite } from '../SpecimenSpriteRenderer';
 import { drawEmblemBallSaver } from '../EmblemSaverRenderer';
 import { drawPixelText, formatTimerClock } from '../PixelFont';
 import { drawArcLetterPanel } from '../ArcLetterRenderer';
+import {
+  drawTable4ApronOverlay,
+  drawTable4BackdropOverlay,
+  preloadTable4Overlays,
+} from './Table4OverlayAssets';
+import { drawTable4ScenarioSelector } from './Table4ScenarioSelectorRenderer';
 import { drawTable4SpriteFrame, resolveTable4FrameIndex } from './Table4SpriteSheets';
 
 /** Deterministic pseudo-random helper for cached conservatory stonework/moss. */
@@ -27,6 +33,10 @@ export class Table4Renderer {
   private sunCompassCache: HTMLCanvasElement | null = null;
   private railwayShadowStiltsCache: HTMLCanvasElement | null = null;
   private railwayTrackCache: HTMLCanvasElement | null = null;
+
+  constructor() {
+    preloadTable4Overlays();
+  }
 
   render(
     ctx: CanvasRenderingContext2D,
@@ -45,6 +55,8 @@ export class Table4Renderer {
     ctx.translate(camera.shakeX, HUD_HEIGHT - camera.cameraY + camera.shakeY);
 
     ctx.drawImage(this.getStaticBackdropCanvas(t), 0, 0);
+    // Layer 0: 16-bit SNES Tactical Cyber Range playfield floor overlay (crisp, non-occluding)
+    drawTable4BackdropOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT, 0.78);
     this.drawRootTunnelPath(ctx, engine, timeSec);
     this.drawSunbeamsAndFloorMedallions(ctx, engine, state, timeSec);
     this.drawRootTunnelPortalsAndOrb(ctx, engine, timeSec);
@@ -65,9 +77,23 @@ export class Table4Renderer {
     this.drawSkywayBossAndCatch(ctx, engine, state, timeSec);
     this.drawWireforms(ctx, engine, state, timeSec);
     this.drawElevatedBalls(ctx, engine, state);
+    // Layer 4: Strictly alpha-masked lower tactical armor apron wedges
+    drawTable4ApronOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
     this.drawSporeEffectsAndPopups(ctx, engine, state, timeSec);
 
     ctx.restore();
+
+    // Screen-space Ball 1 pre-launch retro CRT exercise selector
+    if (engine.isScenarioSelectorOpen()) {
+      drawTable4ScenarioSelector(
+        ctx,
+        state,
+        engine.elapsedMs,
+        engine.mockSelectorSwitchFlashMs,
+        engine.mockSelectorLeftHeld,
+        engine.mockSelectorRightHeld,
+      );
+    }
   }
 
   private getStaticBackdropCanvas(t: typeof TABLE_THEMES.table4): HTMLCanvasElement {
@@ -738,16 +764,16 @@ export class Table4Renderer {
     });
 
     // Subtle table emblem inscription cleanly below the lower Framing Embrace Vine Bridge arc
-    drawPixelText(ctx, 'TABLE 4', cx, cy + 100, 'rgba(232, 214, 152, 0.72)', 1, 'center');
+    drawPixelText(ctx, 'MOCK MISSION', cx, cy + 100, 'rgba(140, 230, 115, 0.78)', 1, 'center');
 
-    // Solar Frenzy floor glow when active
+    // Sim Frenzy floor glow when active
     if (state.frenzyRemainingMs > 0) {
       const fPulse = 0.14 + 0.08 * Math.sin(timeSec * 9);
       ctx.fillStyle = `rgba(242, 201, 76, ${fPulse.toFixed(2)})`;
       ctx.fillRect(14, 140, 296, 660);
       drawPixelText(
         ctx,
-        `2X SOLAR FRENZY ${formatTimerClock(state.frenzyRemainingMs, 0)}`,
+        `2X SIM FRENZY ${formatTimerClock(state.frenzyRemainingMs, 0)}`,
         cx,
         cy - 66,
         '#F2C94C',
@@ -758,7 +784,7 @@ export class Table4Renderer {
 
     // Multi-ball indicator
     if (engine.balls.length > 1) {
-      drawPixelText(ctx, 'VINE MULTIBALL!', cx, cy - 58, '#8CE673', 1, 'center');
+      drawPixelText(ctx, 'RED-CELL MULTIBALL!', cx, cy - 58, '#8CE673', 1, 'center');
     }
   }
 
@@ -983,7 +1009,7 @@ export class Table4Renderer {
     ctx.lineTo(1.5, 1.5);
     ctx.stroke();
 
-    drawPixelText(ctx, 'ROOT', 0, entry.radius + 7, entryFlash > 0.1 ? '#FFF6B8' : '#8CE673', 1, 'center');
+    drawPixelText(ctx, 'FIBER', 0, entry.radius + 7, entryFlash > 0.1 ? '#FFF6B8' : '#8CE673', 1, 'center');
     ctx.restore();
 
     // 3. Tangled Sprouting Woody Root Exit at rootTunnelExitPos
@@ -1763,7 +1789,7 @@ export class Table4Renderer {
     }
     drawPixelText(
       ctx,
-      nearBoss ? 'BOSS!' : 'HOLLOW',
+      nearBoss ? 'BOSS!' : 'OPFOR',
       -23.6,
       24.5,
       nearBoss ? '#E85D75' : '#8CE673',

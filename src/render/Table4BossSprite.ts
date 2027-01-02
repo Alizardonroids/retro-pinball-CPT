@@ -1,4 +1,4 @@
-import table4BossSheetUrl from '../assets/sprites/table4-boss-sheet.png';
+import table4BossSheetUrl from '../assets/sprites/table4-opfor-boss-sheet.png';
 import type { BossArenaPhase, VineGrabPhase } from '../game/BossArenaEngine';
 
 export const TABLE4_BOSS_COLS = 4;

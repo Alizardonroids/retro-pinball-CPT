@@ -365,6 +365,19 @@ const TABLES = [
     ],
   },
   {
+    id: 'table4',
+    file: 'table4-compendium-atlas.png',
+    width: 896,
+    height: 640,
+    totalSprites: 30,
+    sheets: [
+      { file: 't4_sheet1.png', startIdx: 0, count: 8 },
+      { file: 't4_sheet2.png', startIdx: 8, count: 8 },
+      { file: 't4_sheet3.png', startIdx: 16, count: 8 },
+      { file: 't4_sheet4.png', startIdx: 24, count: 6 },
+    ],
+  },
+  {
     id: 'table5',
     file: 'table5-compendium-atlas.png',
     width: 896,

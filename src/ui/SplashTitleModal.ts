@@ -21,7 +21,7 @@ const ELEM_SHORT_LABEL: Record<string, string> = {
   table1: 'HUNT',
   table2: 'PENT',
   table3: 'IR',
-  table4: 'SOON',
+  table4: 'MOCK',
   table5: 'OT',
 };
 

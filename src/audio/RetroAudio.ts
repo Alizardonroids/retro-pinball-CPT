@@ -97,7 +97,7 @@ const TITLE_MEDLEY_SLOTS: readonly TitleMedleySlot[] = [
   { tableId: 'table1', tableLabel: 'TABLE 1', trackName: 'SIGNAL HORIZON', accent: '#3EC4D4', stepMs: 139 },
   { tableId: 'table2', tableLabel: 'TABLE 2', trackName: 'REDLINE PROTOCOL', accent: '#F2643B', stepMs: 136 },
   { tableId: 'table3', tableLabel: 'TABLE 3', trackName: 'VOLT CONTAINMENT', accent: '#F2C94C', stepMs: 134 },
-  { tableId: 'table4', tableLabel: 'TABLE 4', trackName: 'EMERALD CITADEL', accent: '#48C26A', stepMs: 144 },
+  { tableId: 'table4', tableLabel: 'TABLE 4', trackName: 'RANGE PROTOCOL', accent: '#48C26A', stepMs: 144 },
   { tableId: 'table5', tableLabel: 'TABLE 5', trackName: 'CHROME TURBINE', accent: '#9BB0C9', stepMs: 142 },
 ] as const;
 

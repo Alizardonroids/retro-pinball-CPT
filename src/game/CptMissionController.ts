@@ -1,12 +1,15 @@
 import {
   buildMissionQueue,
+  DEFAULT_MOCK_SCENARIO_ID,
   isActiveCptTable,
+  isMockScenarioId,
   isRoeEnforcedTable,
   type ActiveCptTableId,
   type LogGrade,
   type MissionObjectiveSpec,
   type MissionPhaseId,
   type MitreTCodeId,
+  type MockScenarioId,
   type OtIcsSiteId,
   type PinballTargetKind,
   type ToolsetPerkId,
@@ -25,6 +28,7 @@ export interface AarTallies {
 export interface CptMissionRunState {
   tableId: ActiveCptTableId;
   otSiteId: OtIcsSiteId;
+  mockScenarioId: MockScenarioId;
   roeEnforced: boolean;
   phase: MissionPhaseId;
   objectiveIndex: number; // 0..15 across Prep(7) + Exec(5) + Post(4)
@@ -46,6 +50,7 @@ export interface CptMissionRunState {
 export interface AarReportSnapshot {
   readonly tableId: ActiveCptTableId;
   readonly otSiteId: OtIcsSiteId;
+  readonly mockScenarioId: MockScenarioId;
   readonly roeEnforced: boolean;
   readonly completedFullMission: boolean;
   readonly prepDone: number;
@@ -64,6 +69,7 @@ export interface AarReportSnapshot {
 export interface SerializedCptMission {
   tableId: ActiveCptTableId;
   otSiteId: OtIcsSiteId;
+  mockScenarioId?: MockScenarioId;
   phase: MissionPhaseId;
   objectiveIndex: number;
   objectiveProgress: number;
@@ -142,10 +148,12 @@ export class CptMissionController {
   private createInitialState(
     tableId: ActiveCptTableId,
     otSiteId: OtIcsSiteId,
+    mockScenarioId: MockScenarioId = DEFAULT_MOCK_SCENARIO_ID,
   ): CptMissionRunState {
     return {
       tableId,
       otSiteId,
+      mockScenarioId,
       roeEnforced: isRoeEnforcedTable(tableId),
       phase: 'PREP',
       objectiveIndex: 0,
@@ -175,10 +183,14 @@ export class CptMissionController {
     return base + bonus;
   }
 
-  resetForTable(tableId: string, otSiteId: OtIcsSiteId = 'power_plant'): void {
+  resetForTable(
+    tableId: string,
+    otSiteId: OtIcsSiteId = 'power_plant',
+    mockScenarioId: MockScenarioId = DEFAULT_MOCK_SCENARIO_ID,
+  ): void {
     const activeId: ActiveCptTableId = isActiveCptTable(tableId) ? tableId : 'table1';
-    this.queue = buildMissionQueue(activeId, otSiteId);
-    this.run = this.createInitialState(activeId, otSiteId);
+    this.queue = buildMissionQueue(activeId, otSiteId, mockScenarioId);
+    this.run = this.createInitialState(activeId, otSiteId, mockScenarioId);
     this.lastWarningSec = -1;
 
     // Fly-Away Kit perk auto-completes Prep Step 1 (Kit Prep) on mission start
@@ -501,6 +513,7 @@ export class CptMissionController {
     return {
       tableId: this.run.tableId,
       otSiteId: this.run.otSiteId,
+      mockScenarioId: this.run.mockScenarioId,
       roeEnforced: this.run.roeEnforced,
       completedFullMission,
       prepDone,
@@ -528,6 +541,7 @@ export class CptMissionController {
     return {
       tableId: this.run.tableId,
       otSiteId: this.run.otSiteId,
+      mockScenarioId: this.run.mockScenarioId,
       phase: this.run.phase,
       objectiveIndex: this.run.objectiveIndex,
       objectiveProgress: this.run.objectiveProgress,
@@ -554,7 +568,10 @@ export class CptMissionController {
     if (!isPlainObject(raw)) return false;
     const tid = isActiveCptTable(String(raw.tableId)) ? (raw.tableId as ActiveCptTableId) : this.run.tableId;
     const siteId = typeof raw.otSiteId === 'string' ? (raw.otSiteId as OtIcsSiteId) : this.run.otSiteId;
-    this.queue = buildMissionQueue(tid, siteId);
+    const mockScenarioId = isMockScenarioId(raw.mockScenarioId)
+      ? raw.mockScenarioId
+      : this.run.mockScenarioId;
+    this.queue = buildMissionQueue(tid, siteId, mockScenarioId);
 
     const phaseRaw = raw.phase;
     const phase: MissionPhaseId =
@@ -569,6 +586,7 @@ export class CptMissionController {
     this.run = {
       tableId: tid,
       otSiteId: siteId,
+      mockScenarioId,
       roeEnforced: isRoeEnforcedTable(tid),
       phase,
       objectiveIndex: safeInt(raw.objectiveIndex, 0, this.queue.length, 0),

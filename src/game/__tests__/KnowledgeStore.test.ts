@@ -37,7 +37,7 @@ describe('KnowledgeStore', () => {
 
     const sum = ks.getSummary();
     expect(sum.masteredCount).toBe(0);
-    expect(sum.totalCount).toBe(80);
+    expect(sum.totalCount).toBe(96);
     expect(sum.percent).toBe(0);
     expect(sum.certRank).toBe('TRAINEE');
     expect(sum.missedCount).toBe(0);

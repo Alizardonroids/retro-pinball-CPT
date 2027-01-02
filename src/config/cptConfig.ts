@@ -1,4 +1,6 @@
-export type ActiveCptTableId = 'table1' | 'table2' | 'table3' | 'table5';
+export type ActiveCptTableId = 'table1' | 'table2' | 'table3' | 'table4' | 'table5';
+
+export type MockScenarioId = 'mock_hunt' | 'mock_pentest' | 'mock_ir' | 'mock_ot';
 
 export type OtIcsSiteId =
   | 'power_plant'
@@ -61,6 +63,17 @@ export const TABLE_FEATURE_LABELS: Record<
     armory_door: 'LAB ARMORY',
     capture_or_boss: 'CATCH / LAZARUS',
   },
+  table4: {
+    rollovers: 'CREW LANES',
+    drop_targets: 'INJECT DROP BANK',
+    spinner_orbit: 'TELEMETRY SPINNER',
+    ramp: 'RED-TEAM RAILWAY',
+    skyway_ramp: 'BLUE-TEAM RAILWAY',
+    bumpers: 'SIM NODE BUMPERS',
+    center_pocket: 'OPFOR CORE SCOOP',
+    armory_door: 'RANGE ARMORY',
+    capture_or_boss: 'CATCH / OVERLORD',
+  },
   table5: {
     rollovers: 'CREW LANES',
     drop_targets: 'PLC BREAKER BANK',
@@ -95,6 +108,10 @@ export type FieldConsumableId =
   | 'ir_disk_cloner'
   | 'ir_host_isolation'
   | 'ir_ram_dump'
+  // Table 4 Mock Mission (3)
+  | 'sim_white_cell'
+  | 'sim_snapshot'
+  | 'sim_roe_pass'
   // Table 5 OT / ICS (3)
   | 'ot_network_tap'
   | 'ot_golden_plc'
@@ -286,6 +303,45 @@ export const FIELD_CONSUMABLE_CATALOG: readonly FieldConsumableSpec[] = [
     accentColor: '#FFE066',
     advancesMissionTask: true,
   },
+  // Table 4 Mock Mission (3)
+  {
+    id: 'sim_white_cell',
+    name: 'WHITE-CELL INJECT',
+    hudTag: 'INJ',
+    scope: 'table4',
+    trigger: 'pocket',
+    cost: 280,
+    icon: '🎯',
+    shortEffect: '+1 TASK · +2.5K',
+    description: 'Pocket [C]: Fires a white-cell inject to advance active task +1 pip & +2.5K pts.',
+    accentColor: '#48C26A',
+    advancesMissionTask: true,
+  },
+  {
+    id: 'sim_snapshot',
+    name: 'RANGE SNAPSHOT',
+    hudTag: 'SNAP',
+    scope: 'table4',
+    trigger: 'pocket',
+    cost: 330,
+    icon: '📸',
+    shortEffect: '15S SAVE · CLR',
+    description: 'Pocket [C]: 15s Ball Saver, clears nudge heat & advances active task +1 pip.',
+    accentColor: '#8CE673',
+    advancesMissionTask: true,
+  },
+  {
+    id: 'sim_roe_pass',
+    name: 'ROE OBSERVER PASS',
+    hudTag: 'PASS',
+    scope: 'table4',
+    trigger: 'instant',
+    cost: 260,
+    icon: '🛡',
+    shortEffect: 'ROE+1 · +1X',
+    description: 'Instant: Adds +1 ROE Waiver charge & grants +1x table score multiplier.',
+    accentColor: '#F2C94C',
+  },
   // Table 5 OT / ICS (3)
   {
     id: 'ot_network_tap',
@@ -372,6 +428,15 @@ export type MitreTCodeId =
   | 'T1490'
   | 'T1070'
   | 'T1567'
+  // Mock Mission / Cyber Range (table4)
+  | 'T1087'
+  | 'T1018'
+  | 'T1110'
+  | 'T1558'
+  | 'T1547'
+  | 'T1027'
+  | 'T0846'
+  | 'T0801'
   // OT / ICS (table5)
   | 'T0855'
   | 'T0836'
@@ -448,13 +513,24 @@ export const ACTIVE_CPT_TABLES: readonly ActiveCptTableId[] = [
   'table1',
   'table2',
   'table3',
+  'table4',
   'table5',
 ] as const;
 
-export const ROE_ENFORCED_TABLES: ReadonlySet<string> = new Set<string>(['table2', 'table5']);
+export const ROE_ENFORCED_TABLES: ReadonlySet<string> = new Set<string>([
+  'table2',
+  'table4',
+  'table5',
+]);
 
 export function isActiveCptTable(tableId: string): tableId is ActiveCptTableId {
-  return tableId === 'table1' || tableId === 'table2' || tableId === 'table3' || tableId === 'table5';
+  return (
+    tableId === 'table1' ||
+    tableId === 'table2' ||
+    tableId === 'table3' ||
+    tableId === 'table4' ||
+    tableId === 'table5'
+  );
 }
 
 export function isRoeEnforcedTable(tableId: string): boolean {
@@ -784,6 +860,187 @@ export function getOtIcsSiteSpec(siteId: OtIcsSiteId): OtIcsSiteSpec {
   return OT_ICS_SITES.find((s) => s.id === siteId) ?? OT_ICS_SITES[0];
 }
 
+export interface MockScenarioSpec {
+  readonly id: MockScenarioId;
+  readonly icon: string;
+  readonly name: string;
+  readonly shortName: string;
+  readonly domainLabel: string;
+  readonly hudTag: string;
+  readonly marqueeLabel: string;
+  readonly tagline: string;
+  readonly accentColor: string;
+  readonly accentDark: string;
+  readonly mitreCodes: readonly [MitreTCodeId, MitreTCodeId];
+  readonly missionProfile: OtIcsMissionProfile;
+}
+
+export const DEFAULT_MOCK_SCENARIO_ID: MockScenarioId = 'mock_hunt';
+
+export const MOCK_MISSION_SCENARIOS: readonly MockScenarioSpec[] = [
+  {
+    id: 'mock_hunt',
+    icon: '◎',
+    name: 'MOCK HUNT',
+    shortName: 'MOCK HUNT',
+    domainLabel: 'PROACTIVE THREAT HUNTING',
+    hudTag: 'SIM HUNT',
+    marqueeLabel: 'SIM 01 // MOCK HUNT',
+    tagline: 'Dress-rehearsal beacon & discovery hunt with purple-team injects.',
+    accentColor: '#3EC4D4',
+    accentDark: '#1A6875',
+    mitreCodes: ['T1087', 'T1018'],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'Range Telemetry Kit', shortLabel: 'RANGE KIT', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+        { id: 'prep_travel', label: 'Cyber Range Check-In', shortLabel: 'RANGE IN', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_intro_call', label: 'White-Cell Kickoff Brief', shortLabel: 'CELL BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Hunt Hypothesis Scope', shortLabel: 'HUNT SCOPE', primaryTarget: 'bumpers', requiredHits: 4, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'OpFor Beacon Intel', shortLabel: 'INTEL BRIEF', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'prep_som', label: 'Hunt Maneuver Plan', shortLabel: 'MANEUVER', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'prep_risk', label: 'Range ROE Safety Check', shortLabel: 'ROE CHECK', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'SIEM Sim Feed Uplink', shortLabel: 'FEED LINK', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'exec_onsite_kit', label: 'Sensor Replay Calibration', shortLabel: 'REPLAY CAL', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT' },
+        { id: 'exec_mitre_list', label: 'MOCK HUNT: Account Discovery Sweep', shortLabel: 'TTP T1087', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN', mitreCode: 'T1087' },
+        { id: 'exec_task_complete', label: 'Remote System Discovery Drill', shortLabel: 'TASK T1018', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T1018' },
+        { id: 'exec_doc_findings', label: 'Doc T1087/T1018 Hunt Notes', shortLabel: 'DOC T1087', primaryTarget: 'center_pocket', requiredHits: 2, actionVerb: 'ENTER', mitreCode: 'T1087' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'White-Cell Hunt Outbrief', shortLabel: 'OUT BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Hunt Telemetry Report', shortLabel: 'DRAFT RPT', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Sigma Rule Tuning Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'RIDE', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Submit Hunt AAR Sign-Off', shortLabel: 'SUBMIT AAR', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
+  },
+  {
+    id: 'mock_pentest',
+    icon: '⚔',
+    name: 'MOCK PENTEST',
+    shortName: 'MOCK PENTEST',
+    domainLabel: 'OFFENSIVE OPS REHEARSAL',
+    hudTag: 'SIM RED',
+    marqueeLabel: 'SIM 02 // MOCK PENTEST',
+    tagline: 'Red-cell AD attack path, spray & Kerberos ticket validation drill.',
+    accentColor: '#F2643B',
+    accentDark: '#8F3219',
+    mitreCodes: ['T1110', 'T1558'],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'Red-Cell Staging Rig', shortLabel: 'RED RIG', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+        { id: 'prep_travel', label: 'Target Range VPN Pivot', shortLabel: 'VPN PIVOT', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'RIDE' },
+        { id: 'prep_intro_call', label: 'Deconfliction Kickoff', shortLabel: 'DECONFLICT', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Attack Surface Scope', shortLabel: 'OP SCOPE', primaryTarget: 'bumpers', requiredHits: 4, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'AD Graph Intel Review', shortLabel: 'AD INTEL', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_som', label: 'Exploit Chain Plan', shortLabel: 'CHAIN PLAN', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'prep_risk', label: 'Lockout Threshold ROE', shortLabel: 'LOCK ROE', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'C2 Redirector Range Link', shortLabel: 'C2 UPLINK', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'RIDE' },
+        { id: 'exec_onsite_kit', label: 'Caldera / Atomic Inject', shortLabel: 'INJECT RUN', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'exec_mitre_list', label: 'MOCK PENTEST: Brute Force Spray Drill', shortLabel: 'TTP T1110', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT', mitreCode: 'T1110' },
+        { id: 'exec_task_complete', label: 'Kerberos Ticket Abuse Sim', shortLabel: 'TASK T1558', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T1558' },
+        { id: 'exec_doc_findings', label: 'Doc T1110/T1558 Proof', shortLabel: 'DOC T1558', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE', mitreCode: 'T1558' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Purple-Team Outbrief', shortLabel: 'OUT BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Attack Path Report', shortLabel: 'DRAFT RPT', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'RIDE', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Identity Hardening Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Submit Pentest AAR', shortLabel: 'SUBMIT AAR', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
+  },
+  {
+    id: 'mock_ir',
+    icon: '⚡',
+    name: 'MOCK IR',
+    shortName: 'MOCK IR',
+    domainLabel: 'INCIDENT RESPONSE DRILL',
+    hudTag: 'SIM IR',
+    marqueeLabel: 'SIM 03 // MOCK IR',
+    tagline: 'Live-fire tabletop & containment drill targeting persistence & evasion.',
+    accentColor: '#F2C94C',
+    accentDark: '#997A1A',
+    mitreCodes: ['T1547', 'T1027'],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'DFIR Fly-Away Sim Kit', shortLabel: 'DFIR KIT', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_travel', label: 'War-Room Comms Check', shortLabel: 'COMMS IN', primaryTarget: 'bumpers', requiredHits: 3, actionVerb: 'HIT' },
+        { id: 'prep_intro_call', label: 'Incident Commander Brief', shortLabel: 'IC BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Blast Radius Triage', shortLabel: 'TRIAGE', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'Payload IOC Briefing', shortLabel: 'IOC INTEL', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'prep_som', label: 'Containment Playbook', shortLabel: 'CONTAIN', primaryTarget: 'ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'prep_risk', label: 'Evidence Handling ROE', shortLabel: 'CUSTODY', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'EDR Quarantine Sim Link', shortLabel: 'EDR LINK', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'exec_onsite_kit', label: 'Volatile Triage Capture', shortLabel: 'RAM TRIAGE', primaryTarget: 'bumpers', requiredHits: 5, actionVerb: 'HIT' },
+        { id: 'exec_mitre_list', label: 'MOCK IR: Boot Persistence Drill', shortLabel: 'TTP T1547', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT', mitreCode: 'T1547' },
+        { id: 'exec_task_complete', label: 'Deobfuscate Payload Sim', shortLabel: 'TASK T1027', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T1027' },
+        { id: 'exec_doc_findings', label: 'Doc T1547/T1027 Timeline', shortLabel: 'DOC T1027', primaryTarget: 'center_pocket', requiredHits: 2, actionVerb: 'ENTER', mitreCode: 'T1027' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Exec Tabletop Outbrief', shortLabel: 'OUT BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Incident Timeline', shortLabel: 'TIMELINE', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Playbook Gap Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'bumpers', requiredHits: 4, actionVerb: 'HIT', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Seal IR Drill AAR', shortLabel: 'SEAL AAR', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
+  },
+  {
+    id: 'mock_ot',
+    icon: '⊞',
+    name: 'MOCK OT / ICS',
+    shortName: 'MOCK OT/ICS',
+    domainLabel: 'SCADA / ICS SIM RANGE',
+    hudTag: 'SIM OT',
+    marqueeLabel: 'SIM 04 // MOCK OT/ICS',
+    tagline: 'Digital-twin SCADA range validating passive discovery & safety.',
+    accentColor: '#72D9E6',
+    accentDark: '#266B7A',
+    mitreCodes: ['T0846', 'T0801'],
+    missionProfile: {
+      prep: [
+        { id: 'prep_kit', label: 'Digital-Twin TAP Kit', shortLabel: 'TAP KIT', primaryTarget: 'bumpers', requiredHits: 3, actionVerb: 'HIT' },
+        { id: 'prep_travel', label: 'Lab DMZ Jump Check', shortLabel: 'DMZ JUMP', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE' },
+        { id: 'prep_intro_call', label: 'Safety Officer Brief', shortLabel: 'SAFE BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR' },
+        { id: 'prep_scoping', label: 'Purdue Level 1-2 Scope', shortLabel: 'ICS SCOPE', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT' },
+        { id: 'prep_intel', label: 'ICS Twin Baseline Intel', shortLabel: 'ICS INTEL', primaryTarget: 'spinner_orbit', requiredHits: 2, actionVerb: 'SPIN' },
+        { id: 'prep_som', label: 'Safe-State Fallback Plan', shortLabel: 'FAILSAFE', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'ENTER' },
+        { id: 'prep_risk', label: 'Zero-Disruption ROE', shortLabel: 'OT ROE', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+      ],
+      exec: [
+        { id: 'exec_connect', label: 'Twin Historian Bus Link', shortLabel: 'BUS LINK', primaryTarget: 'ramp', requiredHits: 2, actionVerb: 'RIDE' },
+        { id: 'exec_onsite_kit', label: 'Modbus Sim Frame Tap', shortLabel: 'FRAME TAP', primaryTarget: 'armory_door', requiredHits: 1, actionVerb: 'CHECK' },
+        { id: 'exec_mitre_list', label: 'MOCK OT: Remote ICS Discovery', shortLabel: 'TTP T0846', primaryTarget: 'spinner_orbit', requiredHits: 3, actionVerb: 'SPIN', mitreCode: 'T0846' },
+        { id: 'exec_task_complete', label: 'Monitor Process State Sim', shortLabel: 'TASK T0801', primaryTarget: 'capture_or_boss', requiredHits: 2, actionVerb: 'PLAY', mitreCode: 'T0801' },
+        { id: 'exec_doc_findings', label: 'Doc T0846/T0801 Twin Log', shortLabel: 'DOC T0801', primaryTarget: 'drop_targets', requiredHits: 3, actionVerb: 'HIT', mitreCode: 'T0801' },
+      ],
+      post: [
+        { id: 'post_outbrief', label: 'Plant Sim Outbrief', shortLabel: 'OUT BRIEF', primaryTarget: 'rollovers', requiredHits: 1, actionVerb: 'CLEAR', timeLimitMs: 28_000 },
+        { id: 'post_draft_report', label: 'Draft Twin Safety Report', shortLabel: 'DRAFT RPT', primaryTarget: 'skyway_ramp', requiredHits: 1, actionVerb: 'RIDE', timeLimitMs: 28_000 },
+        { id: 'post_recommendations', label: 'Diode & Monitor Recs', shortLabel: 'RECOMMENDATIONS', primaryTarget: 'drop_targets', requiredHits: 2, actionVerb: 'HIT', timeLimitMs: 26_000 },
+        { id: 'post_submit_final', label: 'Submit OT Range AAR', shortLabel: 'SUBMIT AAR', primaryTarget: 'center_pocket', requiredHits: 1, actionVerb: 'LOCK', timeLimitMs: 26_000 },
+      ],
+    },
+  },
+] as const;
+
+export function isMockScenarioId(value: unknown): value is MockScenarioId {
+  return (
+    value === 'mock_hunt' ||
+    value === 'mock_pentest' ||
+    value === 'mock_ir' ||
+    value === 'mock_ot'
+  );
+}
+
+export function getMockScenarioSpec(scenarioId: MockScenarioId): MockScenarioSpec {
+  return MOCK_MISSION_SCENARIOS.find((s) => s.id === scenarioId) ?? MOCK_MISSION_SCENARIOS[0];
+}
+
 export interface MissionObjectiveSpec {
   readonly id: string;
   readonly phase: 'PREP' | 'EXEC' | 'POST_MISSION';
@@ -817,7 +1074,7 @@ export function getMaxPossibleEquipSlots(tableId: string): number {
 }
 
 export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
-  // Core 4 — available on all 4 active missions
+  // Core 4 — available on all 5 active missions
   {
     id: 'fly_away_kit',
     name: 'FLY-AWAY KIT',
@@ -825,7 +1082,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'CORE',
     cost: 700,
     description: 'Pre-completes Prep 1 (Kit Prep) on launch & +5s Ball Saver',
-    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+    allowedTables: ['table1', 'table2', 'table3', 'table4', 'table5'],
   },
   {
     id: 'nodes',
@@ -834,7 +1091,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'CORE',
     cost: 900,
     description: '+35% spinner/orbit energy charge rate for Kickbacks',
-    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+    allowedTables: ['table1', 'table2', 'table3', 'table4', 'table5'],
   },
   {
     id: 'laptops',
@@ -843,7 +1100,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'CORE',
     cost: 1050,
     description: '+5s extra time on every Timed Post-Mission stage',
-    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+    allowedTables: ['table1', 'table2', 'table3', 'table4', 'table5'],
   },
   {
     id: 'wireguard_keys',
@@ -852,9 +1109,9 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'CORE',
     cost: 1400,
     description: 'Auto-primes Kickback shield to 60% & widens Center Pin (+2px)',
-    allowedTables: ['table1', 'table2', 'table3', 'table5'],
+    allowedTables: ['table1', 'table2', 'table3', 'table4', 'table5'],
   },
-  // Threat Hunting (table1) + IR (table3) + OT (table5)
+  // Threat Hunting (table1) + IR (table3) + Mock Mission (table4) + OT (table5)
   {
     id: 'sensors',
     name: 'SENSORS',
@@ -862,7 +1119,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'DEFENSIVE',
     cost: 950,
     description: '+1.5s Combo window & +1 bonus pip on Exec detection steps',
-    allowedTables: ['table1', 'table3', 'table5'],
+    allowedTables: ['table1', 'table3', 'table4', 'table5'],
   },
   {
     id: 'siem',
@@ -871,9 +1128,9 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'DEFENSIVE',
     cost: 1600,
     description: '+8s Capture/TTP encounter timer & +25% primary-shot bonus',
-    allowedTables: ['table1', 'table3', 'table5'],
+    allowedTables: ['table1', 'table3', 'table4', 'table5'],
   },
-  // Incident Response (table3) + OT (table5)
+  // Incident Response (table3) + Mock Mission (table4) + OT (table5)
   {
     id: 'disk_imaging',
     name: 'WRITE-BLOCKER RIG',
@@ -881,7 +1138,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'FORENSIC',
     cost: 1500,
     description: '+20% evidence/capture pts, +1 Doc Findings pip & save pulse',
-    allowedTables: ['table3', 'table5'],
+    allowedTables: ['table3', 'table4', 'table5'],
   },
   {
     id: 'forensic_node',
@@ -890,9 +1147,9 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'FORENSIC',
     cost: 1950,
     description: '+1 AAR Positive Outcome after Exec & +5s Draft Report timer',
-    allowedTables: ['table3', 'table5'],
+    allowedTables: ['table3', 'table4', 'table5'],
   },
-  // Pentesting (table2) + OT (table5)
+  // Pentesting (table2) + Mock Mission (table4) + OT (table5)
   {
     id: 'kali',
     name: 'KALI',
@@ -900,7 +1157,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'OFFENSIVE',
     cost: 1300,
     description: '1.25x Mission Credits earned across shots & objectives',
-    allowedTables: ['table2', 'table5'],
+    allowedTables: ['table2', 'table4', 'table5'],
   },
   {
     id: 'nmap',
@@ -909,7 +1166,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'OFFENSIVE',
     cost: 1650,
     description: 'Full Crew Rollover sync grants +1 bonus pip to active objective',
-    allowedTables: ['table2', 'table5'],
+    allowedTables: ['table2', 'table4', 'table5'],
   },
   {
     id: 'metasploit',
@@ -918,7 +1175,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'OFFENSIVE',
     cost: 2100,
     description: '+1 Boss Arena hit damage & 1.35x bumper/drop-target pts',
-    allowedTables: ['table2', 'table5'],
+    allowedTables: ['table2', 'table4', 'table5'],
   },
   {
     id: 'c2_framework',
@@ -927,7 +1184,7 @@ export const TOOLSET_PERK_CATALOG: readonly ToolsetPerkSpec[] = [
     category: 'OFFENSIVE',
     cost: 2650,
     description: '+1 ROE nudge buffer pip & +15% all-score bonus',
-    allowedTables: ['table2', 'table5'],
+    allowedTables: ['table2', 'table4', 'table5'],
   },
 ] as const;
 
@@ -950,7 +1207,10 @@ interface TableExecTaskDef {
   readonly docLabel: string;
 }
 
-const EXEC_TASKS_BY_TABLE: Record<Exclude<ActiveCptTableId, 'table5'>, TableExecTaskDef> = {
+const EXEC_TASKS_BY_TABLE: Record<
+  Exclude<ActiveCptTableId, 'table4' | 'table5'>,
+  TableExecTaskDef
+> = {
   table1: {
     listCode: 'T1071',
     listLabel: 'MITRE TTP List: C2 Beacons',
@@ -980,6 +1240,7 @@ const EXEC_TASKS_BY_TABLE: Record<Exclude<ActiveCptTableId, 'table5'>, TableExec
 export function buildMissionQueue(
   tableId: ActiveCptTableId,
   otSiteId: OtIcsSiteId = 'power_plant',
+  mockScenarioId: MockScenarioId = DEFAULT_MOCK_SCENARIO_ID,
 ): MissionObjectiveSpec[] {
   const labels = TABLE_FEATURE_LABELS[tableId];
   const makeStep = (
@@ -994,9 +1255,8 @@ export function buildMissionQueue(
     };
   };
 
-  if (tableId === 'table5') {
-    const site = getOtIcsSiteSpec(otSiteId);
-    const buildOtPhase = (
+  const buildProfiledQueue = (profile: OtIcsMissionProfile): MissionObjectiveSpec[] => {
+    const buildPhase = (
       templates: readonly OtMissionStepTemplate[],
       phase: 'PREP' | 'EXEC' | 'POST_MISSION',
       startIndex: number,
@@ -1023,10 +1283,18 @@ export function buildMissionQueue(
       });
 
     return [
-      ...buildOtPhase(site.missionProfile.prep, 'PREP', 0),
-      ...buildOtPhase(site.missionProfile.exec, 'EXEC', 7),
-      ...buildOtPhase(site.missionProfile.post, 'POST_MISSION', 12),
+      ...buildPhase(profile.prep, 'PREP', 0),
+      ...buildPhase(profile.exec, 'EXEC', 7),
+      ...buildPhase(profile.post, 'POST_MISSION', 12),
     ];
+  };
+
+  if (tableId === 'table4') {
+    return buildProfiledQueue(getMockScenarioSpec(mockScenarioId).missionProfile);
+  }
+
+  if (tableId === 'table5') {
+    return buildProfiledQueue(getOtIcsSiteSpec(otSiteId).missionProfile);
   }
 
   const prepSteps: MissionObjectiveSpec[] = [

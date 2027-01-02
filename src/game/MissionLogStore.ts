@@ -2,10 +2,14 @@ import { GAME_RULES } from '../config/constants';
 import {
   ACTIVE_CPT_TABLES,
   compareGrades,
+  DEFAULT_MOCK_SCENARIO_ID,
+  isMockScenarioId,
+  MOCK_MISSION_SCENARIOS,
   OT_ICS_SITES,
   type ActiveCptTableId,
   type LogGrade,
   type MitreTCodeId,
+  type MockScenarioId,
   type OtIcsSiteId,
 } from '../config/cptConfig';
 import { MITRE_TTP_CATALOG } from '../config/mitreCatalog';
@@ -25,6 +29,7 @@ export interface AarHistoryEntry {
   readonly id: string;
   readonly tableId: ActiveCptTableId;
   readonly otSiteId?: OtIcsSiteId;
+  readonly mockScenarioId?: MockScenarioId;
   readonly completedFullMission: boolean;
   readonly grade: LogGrade;
   readonly gradePercent: number;
@@ -39,6 +44,7 @@ export interface AarHistoryEntry {
 interface PersistedMissionLog {
   byTable: Record<ActiveCptTableId, MissionGradeRecord>;
   byOtSite: Record<OtIcsSiteId, MissionGradeRecord>;
+  byMockScenario: Record<MockScenarioId, MissionGradeRecord>;
   recentAars: AarHistoryEntry[];
   mitreCounts: Partial<Record<MitreTCodeId, number>>;
 }
@@ -63,6 +69,7 @@ function defaultLog(): PersistedMissionLog {
       table1: emptyGradeRecord(),
       table2: emptyGradeRecord(),
       table3: emptyGradeRecord(),
+      table4: emptyGradeRecord(),
       table5: emptyGradeRecord(),
     },
     byOtSite: {
@@ -71,6 +78,12 @@ function defaultLog(): PersistedMissionLog {
       airport_baggage: emptyGradeRecord(),
       grain_production: emptyGradeRecord(),
       cargo_terminal: emptyGradeRecord(),
+    },
+    byMockScenario: {
+      mock_hunt: emptyGradeRecord(),
+      mock_pentest: emptyGradeRecord(),
+      mock_ir: emptyGradeRecord(),
+      mock_ot: emptyGradeRecord(),
     },
     recentAars: [],
     mitreCounts: {},
@@ -98,9 +111,14 @@ function sanitizeOtSiteId(raw: unknown): OtIcsSiteId {
   return OT_ICS_SITES.some((s) => s.id === raw) ? (raw as OtIcsSiteId) : 'power_plant';
 }
 
+function sanitizeMockScenarioId(raw: unknown): MockScenarioId {
+  return isMockScenarioId(raw) ? raw : DEFAULT_MOCK_SCENARIO_ID;
+}
+
 export interface RunResultToRecord {
   tableId: ActiveCptTableId;
   otSiteId?: OtIcsSiteId;
+  mockScenarioId?: MockScenarioId;
   completedFullMission: boolean;
   grade: LogGrade;
   gradePercent: number;
@@ -115,6 +133,7 @@ export interface RunResultToRecord {
 export class MissionLogStore {
   private data: PersistedMissionLog = defaultLog();
   private selectedOtSite: OtIcsSiteId = 'power_plant';
+  private selectedMockScenario: MockScenarioId = DEFAULT_MOCK_SCENARIO_ID;
 
   constructor() {
     this.load();
@@ -125,6 +144,10 @@ export class MissionLogStore {
       const siteRaw = window.localStorage.getItem(GAME_RULES.CPT_OT_SITE_STORAGE_KEY);
       if (siteRaw) {
         this.selectedOtSite = sanitizeOtSiteId(siteRaw);
+      }
+      const mockRaw = window.localStorage.getItem(GAME_RULES.CPT_MOCK_SCENARIO_STORAGE_KEY);
+      if (mockRaw) {
+        this.selectedMockScenario = sanitizeMockScenarioId(mockRaw);
       }
       const raw = window.localStorage.getItem(GAME_RULES.CPT_MISSION_LOG_STORAGE_KEY);
       if (!raw) return;
@@ -142,6 +165,11 @@ export class MissionLogStore {
           next.byOtSite[site.id] = sanitizeGradeRecord(parsed.byOtSite[site.id]);
         }
       }
+      if (isPlainObject(parsed.byMockScenario)) {
+        for (const scenario of MOCK_MISSION_SCENARIOS) {
+          next.byMockScenario[scenario.id] = sanitizeGradeRecord(parsed.byMockScenario[scenario.id]);
+        }
+      }
       if (Array.isArray(parsed.recentAars)) {
         next.recentAars = parsed.recentAars
           .filter(isPlainObject)
@@ -155,6 +183,7 @@ export class MissionLogStore {
               id: typeof item.id === 'string' ? item.id : `aar-${idx}`,
               tableId: tid,
               otSiteId: tid === 'table5' ? sanitizeOtSiteId(item.otSiteId) : undefined,
+              mockScenarioId: tid === 'table4' ? sanitizeMockScenarioId(item.mockScenarioId) : undefined,
               completedFullMission: Boolean(item.completedFullMission),
               grade,
               gradePercent: safeInt(item.gradePercent, 0, 100, 0),
@@ -204,6 +233,22 @@ export class MissionLogStore {
     }
   }
 
+  getSelectedMockScenario(): MockScenarioId {
+    return this.selectedMockScenario;
+  }
+
+  setSelectedMockScenario(scenarioId: MockScenarioId): void {
+    this.selectedMockScenario = sanitizeMockScenarioId(scenarioId);
+    try {
+      window.localStorage.setItem(
+        GAME_RULES.CPT_MOCK_SCENARIO_STORAGE_KEY,
+        this.selectedMockScenario,
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
   getTableGradeRecord(tableId: string): MissionGradeRecord {
     if (ACTIVE_CPT_TABLES.includes(tableId as ActiveCptTableId)) {
       return { ...this.data.byTable[tableId as ActiveCptTableId] };
@@ -213,6 +258,10 @@ export class MissionLogStore {
 
   getOtSiteGradeRecord(siteId: OtIcsSiteId): MissionGradeRecord {
     return { ...this.data.byOtSite[siteId] };
+  }
+
+  getMockScenarioGradeRecord(scenarioId: MockScenarioId): MissionGradeRecord {
+    return { ...this.data.byMockScenario[scenarioId] };
   }
 
   getRecentAars(): readonly AarHistoryEntry[] {
@@ -270,11 +319,19 @@ export class MissionLogStore {
       const siteId = result.otSiteId ?? this.selectedOtSite;
       this.applyRecordUpdate(this.data.byOtSite[siteId], result, now);
     }
+    if (result.tableId === 'table4') {
+      const scenarioId = result.mockScenarioId ?? this.selectedMockScenario;
+      this.applyRecordUpdate(this.data.byMockScenario[scenarioId], result, now);
+    }
 
     const entry: AarHistoryEntry = {
       id: `${result.tableId}-${now}-${Math.floor(Math.random() * 1000)}`,
       tableId: result.tableId,
       otSiteId: result.tableId === 'table5' ? (result.otSiteId ?? this.selectedOtSite) : undefined,
+      mockScenarioId:
+        result.tableId === 'table4'
+          ? (result.mockScenarioId ?? this.selectedMockScenario)
+          : undefined,
       completedFullMission: result.completedFullMission,
       grade: result.grade,
       gradePercent: result.gradePercent,

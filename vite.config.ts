@@ -220,7 +220,14 @@ export default defineConfig({
           ) {
             return 'table-3';
           }
-          if (norm.includes('/Table4Engine') || norm.includes('/Table4Renderer') || norm.includes('/Table4SpriteSheets')) {
+          if (
+            norm.includes('/Table4Engine') ||
+            norm.includes('/Table4Renderer') ||
+            norm.includes('/Table4SpriteSheets') ||
+            norm.includes('/Table4OverlayAssets') ||
+            norm.includes('/Table4ScenarioAssets') ||
+            norm.includes('/Table4ScenarioSelectorRenderer')
+          ) {
             return 'table-4';
           }
           if (
