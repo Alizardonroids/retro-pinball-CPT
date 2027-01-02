@@ -460,17 +460,26 @@ export class Table4Renderer {
     ctx.fill();
 
     // Octagonal armored gunmetal bezel
-    const traceOctagon = (rad: number): void => {
+    const traceOctagon = (rad: number, oxOff = 0, oyOff = 0): void => {
       ctx.beginPath();
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI) / 4 + Math.PI / 8;
-        const ox = cx + Math.cos(a) * rad;
-        const oy = cy + Math.sin(a) * rad;
+        const ox = cx + oxOff + Math.cos(a) * rad;
+        const oy = cy + oyOff + Math.sin(a) * rad;
         if (i === 0) ctx.moveTo(ox, oy);
         else ctx.lineTo(ox, oy);
       }
       ctx.closePath();
     };
+    // Grounded offset deck drop-shadow & dark gunmetal floor mounting flange
+    ctx.fillStyle = 'rgba(2, 8, 5, 0.45)';
+    traceOctagon(62, 2, 3);
+    ctx.fill();
+    ctx.strokeStyle = '#264234';
+    ctx.lineWidth = 2.0;
+    traceOctagon(60);
+    ctx.stroke();
+
     ctx.fillStyle = '#07110C';
     traceOctagon(57);
     ctx.fill();
@@ -810,6 +819,31 @@ export class Table4Renderer {
     engine: Table4Engine,
     timeSec: number,
   ): void {
+    // 0. Recessed curved gunmetal channel housing the 4 M-O-C-K lanes & 5 dividers
+    const chCx = 180;
+    const chCy = 180;
+    const chStart = (228 * Math.PI) / 180;
+    const chEnd = (300 * Math.PI) / 180;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(chCx, chCy, 131, chStart, chEnd);
+    ctx.arc(chCx, chCy, 99, chEnd, chStart, true);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(6, 14, 10, 0.72)';
+    ctx.fill();
+    ctx.strokeStyle = '#2A4738';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // 6 subtle steel rivets along outer channel lip
+    for (let i = 0; i < 6; i++) {
+      const a = chStart + ((chEnd - chStart) * (i + 0.5)) / 6;
+      const rx = chCx + Math.cos(a) * 127;
+      const ry = chCy + Math.sin(a) * 127;
+      ctx.fillStyle = '#3E5E4D';
+      ctx.fillRect(rx - 1, ry - 1, 2, 2);
+    }
+    ctx.restore();
+
     // 1. Tactical Range Crown Beacon at (180, 44)
     const beaconPulse = 0.65 + 0.35 * Math.sin(timeSec * 3.8);
     ctx.save();
@@ -1083,6 +1117,24 @@ export class Table4Renderer {
     ctx.save();
     ctx.translate(mx, my);
 
+    // Grounded offset deck drop-shadow & bolted gunmetal mounting baseplate
+    ctx.fillStyle = 'rgba(2, 8, 5, 0.55)';
+    ctx.beginPath();
+    ctx.arc(2, 3, mr + 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#122019';
+    ctx.strokeStyle = '#314A3D';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, mr + 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const ra = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.fillStyle = '#4A6958';
+      ctx.fillRect(Math.cos(ra) * (mr + 1.8) - 1, Math.sin(ra) * (mr + 1.8) - 1, 2, 2);
+    }
+
     ctx.fillStyle = 'rgba(4, 10, 7, 0.55)';
     ctx.beginPath();
     ctx.ellipse(0, 6, mr + 4, mr * 0.72, 0, 0, Math.PI * 2);
@@ -1166,6 +1218,24 @@ export class Table4Renderer {
     const nearBoss = engine.hollowHits === 4;
     ctx.save();
     ctx.translate(hx, hy);
+
+    // Recessed dark floor shadow & bolted gunmetal deck collar
+    ctx.fillStyle = 'rgba(2, 8, 5, 0.6)';
+    ctx.beginPath();
+    ctx.arc(1.5, 2.5, hr + 4.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111E17';
+    ctx.strokeStyle = '#335040';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, hr + 4.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const ra = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.fillStyle = '#4D6D5B';
+      ctx.fillRect(Math.cos(ra) * (hr + 1.6) - 1, Math.sin(ra) * (hr + 1.6) - 1, 2, 2);
+    }
 
     const ringPulse = nearBoss ? 0.65 + 0.35 * Math.sin(timeSec * 8) : 0.4 + 0.18 * Math.sin(timeSec * 3);
     ctx.strokeStyle = nearBoss
@@ -1584,6 +1654,24 @@ export class Table4Renderer {
       const scale = flash ? 1.12 : 1;
       ctx.save();
       ctx.translate(b.x, b.y);
+      // Fixed floor-bolted shadow & riveted gunmetal mounting collar beneath bumper cap
+      ctx.fillStyle = 'rgba(2, 8, 5, 0.55)';
+      ctx.beginPath();
+      ctx.arc(2, 3, b.radius + 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#122019';
+      ctx.strokeStyle = '#335040';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.radius + 4.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const ra = (i * Math.PI) / 2 + Math.PI / 4;
+        ctx.fillStyle = '#537360';
+        ctx.fillRect(Math.cos(ra) * (b.radius + 2.8) - 1, Math.sin(ra) * (b.radius + 2.8) - 1, 2, 2);
+      }
+
       ctx.scale(scale, scale);
 
       if (flash) {
@@ -1626,6 +1714,18 @@ export class Table4Renderer {
     const kFlash = engine.vineKickerFlashMs > 0;
     ctx.save();
     ctx.translate(kx, ky);
+    // Floor-bolted shadow & riveted gunmetal mounting collar
+    ctx.fillStyle = 'rgba(2, 8, 5, 0.55)';
+    ctx.beginPath();
+    ctx.arc(1.5, 2.5, kr + 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#122019';
+    ctx.strokeStyle = '#335040';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, 0, kr + 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
     ctx.scale(kFlash ? 1.14 : 1, kFlash ? 1.14 : 1);
 
     if (kFlash) {
@@ -1684,12 +1784,27 @@ export class Table4Renderer {
       const cx = (v0.x + v1.x + v2.x) / 3;
       const cy = (v0.y + v1.y + v2.y) / 3;
       ctx.save();
+      // Grounded dark deck drop-shadow & beveled gunmetal floor mounting flange
+      ctx.save();
+      ctx.translate(2, 4);
+      ctx.beginPath();
+      ctx.moveTo(v0.x, v0.y);
+      ctx.lineTo(v1.x, v1.y);
+      ctx.lineTo(v2.x, v2.y);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(2, 8, 5, 0.58)';
+      ctx.fill();
+      ctx.restore();
 
       ctx.beginPath();
       ctx.moveTo(v0.x, v0.y);
       ctx.lineTo(v1.x, v1.y);
       ctx.lineTo(v2.x, v2.y);
       ctx.closePath();
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 9.5;
+      ctx.strokeStyle = '#294436';
+      ctx.stroke();
       ctx.lineWidth = 6;
       ctx.strokeStyle = '#060C09';
       ctx.stroke();
@@ -1744,6 +1859,19 @@ export class Table4Renderer {
       const lit = lane.lit || lane.flashMs > 0;
       ctx.save();
       ctx.translate(lane.x, lane.y);
+      // Recessed dark steel backing bezel & offset shadow
+      ctx.fillStyle = 'rgba(2, 8, 5, 0.5)';
+      ctx.beginPath();
+      ctx.arc(1.5, 2, 12.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0E1A14';
+      ctx.strokeStyle = '#294436';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.fillStyle = '#060C09';
       ctx.beginPath();
       ctx.arc(0, 0, 10.6, 0, Math.PI * 2);
@@ -1791,6 +1919,19 @@ export class Table4Renderer {
     const drawKickback = (x: number, y: number, flashMs: number): void => {
       ctx.save();
       ctx.translate(x, y);
+
+      // Offset dark floor shadow & mounting plate
+      ctx.fillStyle = 'rgba(2, 8, 5, 0.55)';
+      ctx.beginPath();
+      ctx.roundRect(-12, -13.5, 27, 31, 5);
+      ctx.fill();
+      ctx.fillStyle = '#0D1913';
+      ctx.strokeStyle = '#274234';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-13.5, -15.5, 27, 31, 5);
+      ctx.fill();
+      ctx.stroke();
 
       ctx.fillStyle = armed ? '#1F4D34' : '#14241C';
       ctx.strokeStyle = armed ? '#48C26A' : '#324C3E';

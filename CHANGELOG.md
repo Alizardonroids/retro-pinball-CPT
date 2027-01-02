@@ -2,6 +2,12 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [2.0.2] - 2027-01-02
+
+### Changed
+- <!-- badge: TABLE4 --> **Table 4 Clean-Deck Full-Playfield Alignment** — Regenerated Table 4's NORAD Tactical Holodeck playfield backdrop via a native 2-tile (`3:4` top + `3:4` bottom) stitch at exact `720×1760` aspect ratio with zero vertical distortion, eliminating duplicate painted toy sockets and vertical drift across bumpers, slingshots, scoops, telemetry hub, `S-Y-N-C` arc, and plunger chute.
+- <!-- badge: TABLE4 --> **1:1 Procedural Mounting Hardware** — Added grounded gunmetal mounting collars, recessed lane/pad bezels, and crisp floor drop-shadows (zero `shadowBlur`) directly at live engine coordinates in `Table4Renderer.ts` so every bumper, scoop, slingshot, kickback, and hub bolts cleanly onto the clean holodeck deck.
+
 ## [2.0.1] - 2027-01-02
 
 ### Changed
