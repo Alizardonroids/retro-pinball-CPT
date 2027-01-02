@@ -1,4 +1,5 @@
 import { CANVAS_WIDTH, HUD_HEIGHT, PLAYFIELD_VIEW_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from '../../config/constants';
+import { getMockScenarioSpec } from '../../config/cptConfig';
 import { PALETTE, TABLE_THEMES } from '../../config/palette';
 import { TABLE4_SPECIMEN_BY_ID } from '../../game/Table4CompendiumData';
 import type { Camera } from '../../game/Camera';
@@ -22,7 +23,7 @@ import {
 import { drawTable4ScenarioSelector } from './Table4ScenarioSelectorRenderer';
 import { drawTable4SpriteFrame, resolveTable4FrameIndex } from './Table4SpriteSheets';
 
-/** Deterministic pseudo-random helper for cached conservatory stonework/moss. */
+/** Deterministic pseudo-random helper for cached cyber-range deck plating. */
 function hash2d(a: number, b: number): number {
   const n = Math.sin(a * 127.1 + b * 311.7) * 43758.5453123;
   return n - Math.floor(n);
@@ -54,9 +55,11 @@ export class Table4Renderer {
 
     ctx.translate(camera.shakeX, HUD_HEIGHT - camera.cameraY + camera.shakeY);
 
-    ctx.drawImage(this.getStaticBackdropCanvas(t), 0, 0);
-    // Layer 0: 16-bit SNES Tactical Cyber Range playfield floor overlay (crisp, non-occluding)
-    drawTable4BackdropOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT, 0.78);
+    // Layer 0: 16-bit SNES NORAD Tactical Holodeck playfield backdrop overlay (procedural fallback)
+    const drewBackdrop = drawTable4BackdropOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
+    if (!drewBackdrop) {
+      ctx.drawImage(this.getStaticBackdropCanvas(t), 0, 0);
+    }
     this.drawRootTunnelPath(ctx, engine, timeSec);
     this.drawSunbeamsAndFloorMedallions(ctx, engine, state, timeSec);
     this.drawRootTunnelPortalsAndOrb(ctx, engine, timeSec);
@@ -77,11 +80,17 @@ export class Table4Renderer {
     this.drawSkywayBossAndCatch(ctx, engine, state, timeSec);
     this.drawWireforms(ctx, engine, state, timeSec);
     this.drawElevatedBalls(ctx, engine, state);
-    // Layer 4: Strictly alpha-masked lower tactical armor apron wedges
-    drawTable4ApronOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
+    // Layer 4: Strictly alpha-masked dual green-CRT lower tactical armor apron wedges
+    const drewApron = drawTable4ApronOverlay(ctx, WORLD_WIDTH, WORLD_HEIGHT);
+    if (!drewApron) {
+      this.drawApronFallback(ctx);
+    }
     this.drawSporeEffectsAndPopups(ctx, engine, state, timeSec);
 
     ctx.restore();
+
+    // Screen-space active Mock Mission scenario accent stripes & nameplate
+    this.drawMockScenarioOverlay(ctx, state);
 
     // Screen-space Ball 1 pre-launch retro CRT exercise selector
     if (engine.isScenarioSelectorOpen()) {
@@ -96,7 +105,46 @@ export class Table4Renderer {
     }
   }
 
-  private getStaticBackdropCanvas(t: typeof TABLE_THEMES.table4): HTMLCanvasElement {
+  private drawMockScenarioOverlay(ctx: CanvasRenderingContext2D, state: GameState): void {
+    const scenario = getMockScenarioSpec(state.getActiveMockScenarioId());
+    ctx.save();
+    // Subtle scenario-colored rail accent stripes on left & right screen edges
+    ctx.fillStyle = scenario.accentColor;
+    ctx.globalAlpha = 0.48;
+    ctx.fillRect(0, HUD_HEIGHT + 18, 2.5, PLAYFIELD_VIEW_HEIGHT - 18);
+    ctx.fillRect(CANVAS_WIDTH - 2.5, HUD_HEIGHT + 18, 2.5, PLAYFIELD_VIEW_HEIGHT - 18);
+    ctx.globalAlpha = 1;
+
+    // Compact olive-gunmetal scenario nameplate centered above NUDGE bar (y = 587)
+    const w = 178;
+    const h = 15;
+    const x = Math.round((CANVAS_WIDTH - w) / 2);
+    const y = 587;
+    ctx.fillStyle = 'rgba(13, 24, 18, 0.94)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = scenario.accentColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    ctx.strokeStyle = 'rgba(72, 194, 106, 0.28)';
+    ctx.lineWidth = 0.75;
+    ctx.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+    // Active scenario LED beacon dots flanking label
+    ctx.fillStyle = scenario.accentColor;
+    ctx.fillRect(x + 5, y + 5.5, 4, 4);
+    ctx.fillRect(x + w - 9, y + 5.5, 4, 4);
+    drawPixelText(
+      ctx,
+      scenario.marqueeLabel,
+      CANVAS_WIDTH / 2,
+      y + 5,
+      '#DDF5E2',
+      1,
+      'center',
+    );
+    ctx.restore();
+  }
+
+  private getStaticBackdropCanvas(_t: typeof TABLE_THEMES.table4): HTMLCanvasElement {
     if (this.staticBackdrop) return this.staticBackdrop;
 
     const off = document.createElement('canvas');
@@ -105,19 +153,19 @@ export class Table4Renderer {
     const g = off.getContext('2d');
     if (!g) return off;
 
-    // 1. Deep mossy emerald stone base gradient
+    // 1. NORAD dark olive-gunmetal & deep emerald armor deck gradient
     const bg = g.createLinearGradient(0, 0, 0, WORLD_HEIGHT);
-    bg.addColorStop(0, '#0A1F13');
-    bg.addColorStop(0.28, '#163B25');
-    bg.addColorStop(0.62, t.base);
-    bg.addColorStop(1, '#091A10');
+    bg.addColorStop(0, '#0D1713');
+    bg.addColorStop(0.28, '#14241C');
+    bg.addColorStop(0.62, '#101F18');
+    bg.addColorStop(1, '#09120E');
     g.fillStyle = bg;
     g.fillRect(0, 0, CANVAS_WIDTH, WORLD_HEIGHT);
 
-    // 2. Beveled rectangular flagstone masonry courses (x=14..310, y=126..858)
-    const rowH = 30;
-    const tileW = 42;
-    for (let row = 0; row < 25; row++) {
+    // 2. Staggered olive-gunmetal riveted steel floor plates (x=14..310, y=126..858)
+    const rowH = 32;
+    const tileW = 44;
+    for (let row = 0; row < 24; row++) {
       const y = 126 + row * rowH;
       const offset = (row % 2) * (tileW * 0.5);
       for (let col = -1; col < 8; col++) {
@@ -130,82 +178,56 @@ export class Table4Renderer {
         const cw = Math.min(312, x + w) - cx0;
         if (cw <= 2) continue;
 
-        // Natural stone tone variation
-        const tone = r < 0.28 ? '#11301E' : r < 0.62 ? '#153A24' : r < 0.86 ? '#194229' : '#1E4C30';
+        const tone = r < 0.28 ? '#13221B' : r < 0.62 ? '#16271F' : r < 0.86 ? '#1A2D24' : '#1E3329';
         g.fillStyle = tone;
         g.fillRect(cx0, y, cw, h);
 
-        // Soft top-left bevel highlight & bottom-right shadow edge
-        g.fillStyle = 'rgba(140, 230, 115, 0.08)';
-        g.fillRect(cx0, y, cw, 2);
-        g.fillRect(cx0, y, 2, h);
+        // Brushed armor bevel highlight & dark seam shadow
+        g.fillStyle = 'rgba(130, 214, 154, 0.06)';
+        g.fillRect(cx0, y, cw, 1.5);
+        g.fillRect(cx0, y, 1.5, h);
+        g.fillStyle = 'rgba(3, 8, 6, 0.52)';
+        g.fillRect(cx0, y + h - 1.5, cw, 1.5);
+        g.fillRect(cx0 + cw - 1.5, y, 1.5, h);
 
-        g.fillStyle = 'rgba(4, 14, 8, 0.42)';
-        g.fillRect(cx0, y + h - 2, cw, 2);
-        g.fillRect(cx0 + cw - 2, y, 2, h);
-
-        // Occasional weathered crack
-        if (r > 0.78) {
-          g.strokeStyle = 'rgba(5, 16, 10, 0.55)';
-          g.lineWidth = 1;
-          g.beginPath();
-          g.moveTo(cx0 + cw * 0.25, y + 2);
-          g.lineTo(cx0 + cw * 0.42, y + h * 0.48);
-          g.lineTo(cx0 + cw * 0.34, y + h - 3);
-          g.stroke();
-        }
-
-        // Subtle moss crevice flecks along mortar joints
-        if (r < 0.38 || r > 0.82) {
-          g.fillStyle = r > 0.82 ? 'rgba(116, 178, 72, 0.32)' : 'rgba(72, 148, 66, 0.26)';
-          g.fillRect(cx0 + 3, y - 1, Math.min(cw - 6, 8 + Math.floor(r * 7)), 3);
-          g.fillRect(cx0 + Math.floor(cw * 0.6), y + h - 1, 6, 2);
+        // Corner rivets
+        if (cw > 12) {
+          g.fillStyle = 'rgba(72, 194, 106, 0.14)';
+          g.fillRect(cx0 + 3, y + 3, 1.5, 1.5);
+          g.fillRect(cx0 + cw - 5, y + 3, 1.5, 1.5);
+          g.fillRect(cx0 + 3, y + h - 5, 1.5, 1.5);
+          g.fillRect(cx0 + cw - 5, y + h - 5, 1.5, 1.5);
         }
       }
     }
 
-    // 3. Lower-mid concentric circular flagstone courtyard patio centered at (161, 626)
+    // Subtle phosphor-emerald holographic grid lines
+    g.strokeStyle = 'rgba(72, 194, 106, 0.09)';
+    g.lineWidth = 1;
+    for (let gx = 24; gx < 310; gx += 24) {
+      g.beginPath();
+      g.moveTo(gx, 126);
+      g.lineTo(gx, 860);
+      g.stroke();
+    }
+    for (let gy = 140; gy < 860; gy += 24) {
+      g.beginPath();
+      g.moveTo(14, gy);
+      g.lineTo(310, gy);
+      g.stroke();
+    }
+
+    // 3. Lower-mid octagonal radar pad centered at (161, 626)
     const patX = 161;
     const patY = 626;
     g.save();
-    g.fillStyle = 'rgba(6, 20, 12, 0.38)';
+    g.fillStyle = 'rgba(6, 14, 10, 0.45)';
     g.beginPath();
-    g.arc(patX, patY, 88, 0, Math.PI * 2);
+    g.arc(patX, patY, 86, 0, Math.PI * 2);
     g.fill();
-
-    // Outer stone patio slab ring
-    g.fillStyle = '#1C482E';
-    g.beginPath();
-    g.arc(patX, patY, 85, 0, Math.PI * 2);
-    g.fill();
-
-    // Alternate wedge tones inside outer ring
-    for (let i = 0; i < 8; i++) {
-      const a0 = (i * Math.PI) / 4;
-      const a1 = a0 + Math.PI / 4;
-      g.fillStyle = i % 2 === 0 ? '#1F4F32' : '#184028';
-      g.beginPath();
-      g.moveTo(patX, patY);
-      g.arc(patX, patY, 83, a0, a1);
-      g.closePath();
-      g.fill();
-    }
-
-    // Inner circular stone ring & central keystone
-    g.fillStyle = '#235838';
-    g.beginPath();
-    g.arc(patX, patY, 44, 0, Math.PI * 2);
-    g.fill();
-
-    g.fillStyle = '#1B462D';
-    g.beginPath();
-    g.arc(patX, patY, 20, 0, Math.PI * 2);
-    g.fill();
-
-    // Crisp mortar rings & radial stone joints
-    g.strokeStyle = '#0A1F13';
-    g.lineWidth = 2.2;
-    for (const r of [85, 64, 44, 20]) {
+    g.strokeStyle = 'rgba(72, 194, 106, 0.28)';
+    g.lineWidth = 1.6;
+    for (const r of [84, 62, 42, 20]) {
       g.beginPath();
       g.arc(patX, patY, r, 0, Math.PI * 2);
       g.stroke();
@@ -213,54 +235,25 @@ export class Table4Renderer {
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       g.beginPath();
-      g.moveTo(patX + Math.cos(a) * (i % 2 === 0 ? 20 : 44), patY + Math.sin(a) * (i % 2 === 0 ? 20 : 44));
-      g.lineTo(patX + Math.cos(a) * 85, patY + Math.sin(a) * 85);
+      g.moveTo(patX + Math.cos(a) * 20, patY + Math.sin(a) * 20);
+      g.lineTo(patX + Math.cos(a) * 84, patY + Math.sin(a) * 84);
       g.stroke();
-    }
-
-    // Top bevel arcs on circular patio
-    g.strokeStyle = 'rgba(140, 230, 115, 0.14)';
-    g.lineWidth = 1.4;
-    for (const r of [83, 42]) {
-      g.beginPath();
-      g.arc(patX, patY, r, Math.PI * 1.1, Math.PI * 1.9);
-      g.stroke();
-    }
-
-    // Patio moss accents along weathered rim
-    const mossPts: Array<[number, number, number]> = [
-      [-62, -58, 7],
-      [68, -48, 6],
-      [-74, 44, 6],
-      [78, 32, 5],
-      [-26, 80, 6],
-      [34, 76, 5],
-    ];
-    for (const [mx, my, mr] of mossPts) {
-      g.fillStyle = 'rgba(98, 168, 64, 0.36)';
-      g.beginPath();
-      g.ellipse(patX + mx, patY + my, mr, mr * 0.55, mx * 0.02, 0, Math.PI * 2);
-      g.fill();
     }
     g.restore();
 
-    // 5. Victorian stained-glass conservatory arched upper dome (y = 0..190)
+    // 4. Armored upper bunker dome arch (y = 0..194)
     g.save();
     g.beginPath();
     g.rect(0, 0, CANVAS_WIDTH, 194);
     g.clip();
-
-    // Sunlit pale-aqua/cream skylight glass backdrop outside the cabinet dome
-    const skyGrad = g.createRadialGradient(180, 32, 24, 180, 120, 210);
-    skyGrad.addColorStop(0, '#EBFCE8');
-    skyGrad.addColorStop(0.45, '#9CE3D8');
-    skyGrad.addColorStop(0.85, '#5EAFA8');
-    skyGrad.addColorStop(1, '#2B6E68');
+    const skyGrad = g.createRadialGradient(180, 32, 20, 180, 120, 210);
+    skyGrad.addColorStop(0, '#1D3A2A');
+    skyGrad.addColorStop(0.55, '#11241A');
+    skyGrad.addColorStop(1, '#09120E');
     g.fillStyle = skyGrad;
     g.fillRect(0, 0, CANVAS_WIDTH, 194);
 
-    // Inner darker green-slate canopy shadow inside the playfield dome arch
-    g.fillStyle = '#0F2E1D';
+    g.fillStyle = '#0D1C15';
     g.beginPath();
     g.ellipse(180, 180, 168, 166, 0, Math.PI, 0, false);
     g.lineTo(348, 194);
@@ -268,150 +261,59 @@ export class Table4Renderer {
     g.closePath();
     g.fill();
 
-    // Translucent sunlit stained-glass wash curving around the top dome rim
-    const domeRimGrad = g.createRadialGradient(180, 38, 12, 180, 160, 178);
-    domeRimGrad.addColorStop(0, 'rgba(255, 246, 184, 0.34)');
-    domeRimGrad.addColorStop(0.45, 'rgba(140, 230, 190, 0.14)');
-    domeRimGrad.addColorStop(1, 'rgba(13, 38, 23, 0)');
-    g.fillStyle = domeRimGrad;
-    g.beginPath();
-    g.ellipse(180, 180, 168, 166, 0, Math.PI, 0, false);
-    g.lineTo(348, 194);
-    g.lineTo(12, 194);
-    g.closePath();
-    g.fill();
-
-    // Curved transom rings across the stained-glass spandrels (outside the inner arch)
-    g.save();
-    g.beginPath();
-    g.rect(0, 0, CANVAS_WIDTH, 194);
-    g.ellipse(180, 180, 168, 166, 0, Math.PI, 0, false);
-    g.lineTo(348, 194);
-    g.lineTo(12, 194);
-    g.closePath();
-    g.clip('evenodd');
-
-    g.strokeStyle = '#4A381B';
-    g.lineWidth = 3.2;
-    for (const rScale of [1.06, 1.18, 1.32, 1.48]) {
+    // Subtle radar sector arcs around upper spandrel
+    g.strokeStyle = 'rgba(72, 194, 106, 0.25)';
+    g.lineWidth = 1.6;
+    for (let i = 0; i <= 12; i++) {
+      const a = Math.PI + (Math.PI * i) / 12;
       g.beginPath();
-      g.ellipse(180, 180, 168 * rScale, 166 * rScale, 0, Math.PI, 0, false);
-      g.stroke();
-    }
-    // Radial brass mullions
-    for (let i = 0; i <= 14; i++) {
-      const a = Math.PI + (Math.PI * i) / 14;
-      g.strokeStyle = '#07170D';
-      g.lineWidth = 5;
-      g.beginPath();
-      g.moveTo(180 + Math.cos(a) * 165, 180 + Math.sin(a) * 163);
-      g.lineTo(180 + Math.cos(a) * 280, 180 + Math.sin(a) * 280);
-      g.stroke();
-
-      g.strokeStyle = '#8F6F30';
-      g.lineWidth = 2.2;
-      g.beginPath();
-      g.moveTo(180 + Math.cos(a) * 165, 180 + Math.sin(a) * 163);
-      g.lineTo(180 + Math.cos(a) * 280, 180 + Math.sin(a) * 280);
+      g.moveTo(180 + Math.cos(a) * 168, 180 + Math.sin(a) * 166);
+      g.lineTo(180 + Math.cos(a) * 260, 180 + Math.sin(a) * 260);
       g.stroke();
     }
     g.restore();
 
-    // Soft glass highlight bands curving across upper dome glass panes
-    g.strokeStyle = 'rgba(255, 255, 240, 0.28)';
-    g.lineWidth = 6;
-    g.beginPath();
-    g.ellipse(180, 180, 190, 188, 0, Math.PI * 1.12, Math.PI * 1.32);
-    g.stroke();
-    g.beginPath();
-    g.ellipse(180, 180, 190, 188, 0, Math.PI * 1.66, Math.PI * 1.88);
-    g.stroke();
-    g.restore();
-
-    // 6. Segmented bamboo-stalk right plunger chute backdrop (x=320..348, y=196..856)
+    // 5. Dark brushed-steel right plunger chute (x=320..348, y=196..856)
     g.save();
-    g.fillStyle = '#0C2415';
+    g.fillStyle = '#0B1310';
     g.fillRect(320, 196, 28, 660);
-
-    // Subtle brass vertical trim along chute inner/outer edges
-    g.fillStyle = '#7D5E24';
+    g.fillStyle = '#33483C';
     g.fillRect(320, 196, 2, 660);
     g.fillRect(346, 196, 2, 660);
-
-    // Twin vertical segmented green bamboo stalks
-    const drawBambooStalk = (sx: number, sw: number, seed: number): void => {
-      const segH = 44;
-      for (let y = 196; y < 856; y += segH) {
-        const h = Math.min(segH, 856 - y);
-        const shade = hash2d(sx, y + seed);
-        // Bamboo culm cylinder gradient
-        const grad = g.createLinearGradient(sx, y, sx + sw, y);
-        grad.addColorStop(0, shade > 0.5 ? '#265E32' : '#1E4F29');
-        grad.addColorStop(0.35, '#59B05C');
-        grad.addColorStop(0.65, '#3D8C46');
-        grad.addColorStop(1, '#163B1F');
-        g.fillStyle = grad;
-        g.fillRect(sx, y + 1, sw, h - 2);
-
-        // Dark bamboo node ring
-        g.fillStyle = '#091A0D';
-        g.fillRect(sx - 1, y, sw + 2, 2);
-        g.fillStyle = '#8FD67C';
-        g.fillRect(sx - 1, y + 2, sw + 2, 1.5);
-
-        // Occasional tiny bamboo side leaf
-        if (shade > 0.68 && y > 220 && y < 780) {
-          const dir = shade > 0.84 ? 1 : -1;
-          g.fillStyle = '#6BC45E';
-          g.strokeStyle = '#07170D';
-          g.lineWidth = 1;
-          g.beginPath();
-          g.ellipse(sx + (dir > 0 ? sw + 2 : -2), y + 4, 4.5, 1.8, dir * -0.45, 0, Math.PI * 2);
-          g.fill();
-          g.stroke();
-        }
-      }
-    };
-    drawBambooStalk(324, 8, 1);
-    drawBambooStalk(336, 7, 9);
+    // Steel hazard lane tick bars
+    for (let y = 212; y < 840; y += 28) {
+      g.fillStyle = 'rgba(72, 194, 106, 0.16)';
+      g.fillRect(324, y, 20, 2);
+      g.fillStyle = 'rgba(242, 154, 76, 0.14)';
+      g.fillRect(328, y + 12, 12, 1);
+    }
     g.restore();
 
-    // 7. Riveted mahogany-and-brass outer cabinet pilasters (x=0..14 & x=346..360)
+    // 6. Riveted olive-gunmetal outer pilasters (x=0..14 & x=346..360)
     const drawPilaster = (px: number, pw: number): void => {
       const pGrad = g.createLinearGradient(px, 0, px + pw, 0);
-      pGrad.addColorStop(0, '#362112');
-      pGrad.addColorStop(0.35, '#734B26');
-      pGrad.addColorStop(0.7, '#59371A');
-      pGrad.addColorStop(1, '#26160B');
+      pGrad.addColorStop(0, '#101A16');
+      pGrad.addColorStop(0.4, '#24352C');
+      pGrad.addColorStop(0.75, '#1B2822');
+      pGrad.addColorStop(1, '#0B120F');
       g.fillStyle = pGrad;
       g.fillRect(px, 180, pw, 700);
-
-      // Vertical brass inlay stripe
-      g.fillStyle = '#C9A84C';
-      g.fillRect(px + (px === 0 ? pw - 3 : 1), 180, 2, 700);
-
-      // Top capital & periodic brass rivets
-      g.fillStyle = '#C9A84C';
-      g.strokeStyle = '#07170D';
-      g.lineWidth = 1.2;
-      g.fillRect(px, 178, pw, 8);
-      g.strokeRect(px, 178, pw, 8);
-
-      for (let ry = 230; ry < 860; ry += 76) {
-        g.fillStyle = '#E8C560';
+      g.fillStyle = '#48C26A';
+      g.globalAlpha = 0.65;
+      g.fillRect(px + (px === 0 ? pw - 2.5 : 0.5), 180, 1.5, 700);
+      g.globalAlpha = 1;
+      for (let ry = 220; ry < 860; ry += 64) {
+        g.fillStyle = '#F29A4C';
         g.beginPath();
-        g.arc(px + pw * 0.5, ry, 2, 0, Math.PI * 2);
+        g.arc(px + pw * 0.5, ry, 1.6, 0, Math.PI * 2);
         g.fill();
-        g.strokeStyle = '#07170D';
-        g.lineWidth = 0.8;
-        g.stroke();
       }
     };
     drawPilaster(0, 14);
     drawPilaster(346, 14);
 
-    // Outer conservatory brass & dark-timber dome frame arch
-    g.strokeStyle = '#07170D';
+    // Outer gunmetal steel frame arch
+    g.strokeStyle = '#060C09';
     g.lineWidth = 8.5;
     g.beginPath();
     g.moveTo(12, 850);
@@ -420,12 +322,12 @@ export class Table4Renderer {
     g.lineTo(348, 864);
     g.stroke();
 
-    g.strokeStyle = '#734B26';
+    g.strokeStyle = '#2B3E34';
     g.lineWidth = 5;
     g.stroke();
 
-    g.strokeStyle = '#C9A84C';
-    g.lineWidth = 1.8;
+    g.strokeStyle = '#48C26A';
+    g.lineWidth = 1.5;
     g.beginPath();
     g.moveTo(14, 846);
     g.lineTo(14, 180);
@@ -433,85 +335,16 @@ export class Table4Renderer {
     g.lineTo(346, 862);
     g.stroke();
 
-    // Plunger Divider Rail (warm mahogany/brass matching cabinet pilasters)
+    // Plunger Divider Rail (armored gunmetal + emerald trim)
     const divGrad = g.createLinearGradient(310, 0, 320, 0);
-    divGrad.addColorStop(0, '#362112');
-    divGrad.addColorStop(0.45, '#7A5128');
-    divGrad.addColorStop(1, '#26160B');
+    divGrad.addColorStop(0, '#101A16');
+    divGrad.addColorStop(0.5, '#2E4237');
+    divGrad.addColorStop(1, '#0C1410');
     g.fillStyle = divGrad;
     g.fillRect(310, 194, 10, 680);
-    g.strokeStyle = '#C9A84C';
-    g.lineWidth = 1.4;
+    g.strokeStyle = '#48C26A';
+    g.lineWidth = 1.2;
     g.strokeRect(310, 194, 10, 680);
-
-    // 8. Lush botanical fern fronds & creeping ivy clusters in 3 corners
-    const drawFernCluster = (fx: number, fy: number, baseAngle: number, scale: number): void => {
-      g.save();
-      g.translate(fx, fy);
-      g.scale(scale, scale);
-      for (const [dAng, len, shade] of [
-        [-0.45, 44, '#1F6E38'],
-        [-0.1, 52, '#2E8E49'],
-        [0.25, 46, '#3FA857'],
-        [0.62, 34, '#24733D'],
-      ] as const) {
-        g.save();
-        g.rotate(baseAngle + dAng);
-        // Stem
-        g.strokeStyle = '#07170D';
-        g.lineWidth = 2.6;
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(len, 0);
-        g.stroke();
-        g.strokeStyle = '#6AD16E';
-        g.lineWidth = 1.1;
-        g.stroke();
-        // Paired fern pinnae leaflets
-        for (let d = 8; d < len - 2; d += 6) {
-          const w = (1 - d / len) * 9 + 2.5;
-          g.fillStyle = shade;
-          g.strokeStyle = '#07170D';
-          g.lineWidth = 0.8;
-          for (const s of [-1, 1]) {
-            g.beginPath();
-            g.ellipse(d, s * w * 0.55, 4.2, w * 0.45, s * 0.55, 0, Math.PI * 2);
-            g.fill();
-            g.stroke();
-          }
-        }
-        g.restore();
-      }
-      g.restore();
-    };
-    // Upper-left corner (above Greenhouse Mart)
-    drawFernCluster(20, 186, 0.55, 0.86);
-    drawFernCluster(66, 128, 1.15, 0.72);
-    // Upper-right corner (above Skyway/Root exit)
-    drawFernCluster(296, 118, 2.05, 0.78);
-    drawFernCluster(314, 152, 2.55, 0.62);
-    // Lower-left corner behind VineNode Kicker
-    drawFernCluster(16, 616, -0.82, 0.68);
-
-    // Subtle creeping ivy leaves peeking along top arch edge
-    for (const [ix, iy, ia] of [
-      [112, 72, 0.6],
-      [252, 74, 2.4],
-      [22, 232, 0.9],
-      [20, 624, -0.4],
-    ] as const) {
-      g.save();
-      g.translate(ix, iy);
-      g.rotate(ia);
-      g.fillStyle = '#3DA354';
-      g.strokeStyle = '#07170D';
-      g.lineWidth = 1;
-      g.beginPath();
-      g.ellipse(0, 0, 5.5, 3, 0, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-      g.restore();
-    }
 
     this.staticBackdrop = off;
     return off;
@@ -529,36 +362,29 @@ export class Table4Renderer {
     g.save();
     g.translate(110, 110);
 
-    // Subtle darkened marble disc backing
-    const discGrad = g.createRadialGradient(0, 0, 8, 0, 0, 96);
-    discGrad.addColorStop(0, 'rgba(201, 168, 76, 0.14)');
-    discGrad.addColorStop(0.6, 'rgba(15, 42, 26, 0.36)');
-    discGrad.addColorStop(1, 'rgba(10, 31, 19, 0)');
+    // Recessed dark holo-radar deck backing
+    const discGrad = g.createRadialGradient(0, 0, 10, 0, 0, 96);
+    discGrad.addColorStop(0, 'rgba(72, 194, 106, 0.16)');
+    discGrad.addColorStop(0.6, 'rgba(12, 26, 20, 0.42)');
+    discGrad.addColorStop(1, 'rgba(9, 18, 14, 0)');
     g.fillStyle = discGrad;
     g.beginPath();
     g.arc(0, 0, 96, 0, Math.PI * 2);
     g.fill();
 
-    // Solidifying dark-emerald stone backing disc inside inner compass core (r=46)
-    // so the underground Root Tunnel trench cleanly disappears beneath the compass centerpiece
-    g.fillStyle = 'rgba(14, 38, 24, 0.88)';
+    // Solid core recess masking fiber conduit underneath holo-core
+    g.fillStyle = 'rgba(10, 22, 17, 0.92)';
     g.beginPath();
     g.arc(0, 0, 46, 0, Math.PI * 2);
     g.fill();
 
-    // Concentric engraved brass rings (r = 26, 46, 70, 92)
+    // Concentric tactical radar range rings
     for (const [r, w, col] of [
-      [92, 2.2, 'rgba(201, 168, 76, 0.48)'],
-      [70, 1.8, 'rgba(201, 168, 76, 0.58)'],
-      [46, 2.2, 'rgba(242, 201, 76, 0.62)'],
-      [26, 2.0, 'rgba(242, 201, 76, 0.72)'],
+      [92, 1.8, 'rgba(72, 194, 106, 0.45)'],
+      [70, 1.5, 'rgba(92, 225, 230, 0.42)'],
+      [46, 2.0, 'rgba(72, 194, 106, 0.72)'],
+      [26, 1.6, 'rgba(242, 154, 76, 0.65)'],
     ] as const) {
-      g.strokeStyle = '#07170D';
-      g.lineWidth = w + 1.8;
-      g.beginPath();
-      g.arc(0, 0, r, 0, Math.PI * 2);
-      g.stroke();
-
       g.strokeStyle = col;
       g.lineWidth = w;
       g.beginPath();
@@ -566,52 +392,27 @@ export class Table4Renderer {
       g.stroke();
     }
 
-    // Engraved degree tick marks between r=70..75
-    g.strokeStyle = 'rgba(201, 168, 76, 0.38)';
-    g.lineWidth = 1.1;
-    for (let i = 0; i < 32; i++) {
-      const a = (i * Math.PI * 2) / 32;
+    // Azimuth degree ticks & crosshair axes
+    g.strokeStyle = 'rgba(72, 194, 106, 0.42)';
+    g.lineWidth = 1.0;
+    for (let i = 0; i < 36; i++) {
+      const a = (i * Math.PI * 2) / 36;
+      const major = i % 3 === 0;
       g.beginPath();
-      g.moveTo(Math.cos(a) * 67, Math.sin(a) * 67);
-      g.lineTo(Math.cos(a) * (i % 4 === 0 ? 77 : 73), Math.sin(a) * (i % 4 === 0 ? 77 : 73));
+      g.moveTo(Math.cos(a) * (major ? 66 : 69), Math.sin(a) * (major ? 66 : 69));
+      g.lineTo(Math.cos(a) * (major ? 78 : 74), Math.sin(a) * (major ? 78 : 74));
       g.stroke();
     }
-
-    // 8 Tapered Brass Compass Points (two-tone light/dark beveled halves)
+    // 8 crisp tactical bracket crosshairs
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
-      const isCardinal = i % 2 === 0;
-      const tipR = isCardinal ? 90 : 72;
-      const wingW = isCardinal ? 10 : 7;
-      g.save();
-      g.rotate(a);
-
-      g.fillStyle = isCardinal ? 'rgba(242, 201, 76, 0.78)' : 'rgba(218, 178, 72, 0.58)';
+      const isCard = i % 2 === 0;
+      g.strokeStyle = isCard ? 'rgba(242, 154, 76, 0.6)' : 'rgba(92, 225, 230, 0.42)';
+      g.lineWidth = isCard ? 1.8 : 1.1;
       g.beginPath();
-      g.moveTo(22, 0);
-      g.lineTo(tipR, 0);
-      g.lineTo(28, -wingW);
-      g.closePath();
-      g.fill();
-
-      g.fillStyle = isCardinal ? 'rgba(138, 106, 40, 0.85)' : 'rgba(112, 84, 30, 0.65)';
-      g.beginPath();
-      g.moveTo(22, 0);
-      g.lineTo(tipR, 0);
-      g.lineTo(28, wingW);
-      g.closePath();
-      g.fill();
-
-      g.strokeStyle = '#07170D';
-      g.lineWidth = 1.2;
-      g.beginPath();
-      g.moveTo(22, 0);
-      g.lineTo(28, -wingW);
-      g.lineTo(tipR, 0);
-      g.lineTo(28, wingW);
-      g.closePath();
+      g.moveTo(Math.cos(a) * 28, Math.sin(a) * 28);
+      g.lineTo(Math.cos(a) * (isCard ? 90 : 72), Math.sin(a) * (isCard ? 90 : 72));
       g.stroke();
-      g.restore();
     }
     g.restore();
 
@@ -625,158 +426,132 @@ export class Table4Renderer {
     state: GameState,
     timeSec: number,
   ): void {
-    // 0. Engraved Brass Sun-Compass Medallion layered ABOVE Root Tunnel path
+    // 0. Tactical Holo-Radar Reticle centered at Holo-Scenario Core (161, 356)
     ctx.drawImage(this.getSunCompassCanvas(), 161 - 110, 356 - 110);
 
-    // 1. Multi-shaft diagonal golden sunbeams gently breathing down from upper skylight
+    // 1. Subtle rotating radar sweep sector over holo-core (zero shadowBlur)
     ctx.save();
-    const beamBreath = 0.82 + 0.18 * Math.sin(timeSec * 1.45);
-    const shafts: Array<[number, number, number, number, number]> = [
-      [108, 44, 56, 360, 0.08],
-      [148, 44, 162, 420, 0.11],
-      [182, 44, 236, 440, 0.09],
-      [216, 44, 304, 380, 0.06],
-    ];
-    for (const [tx, ty, bx, by, baseA] of shafts) {
-      const a = baseA * beamBreath;
-      const sg = ctx.createLinearGradient(tx, ty, bx, by);
-      sg.addColorStop(0, `rgba(255, 244, 178, ${(a * 1.8).toFixed(3)})`);
-      sg.addColorStop(0.55, `rgba(196, 238, 134, ${a.toFixed(3)})`);
-      sg.addColorStop(1, 'rgba(13, 38, 23, 0)');
-      ctx.fillStyle = sg;
-      ctx.beginPath();
-      ctx.moveTo(tx - 14, ty);
-      ctx.lineTo(tx + 18, ty);
-      ctx.lineTo(bx + 36, by);
-      ctx.lineTo(bx - 22, by);
-      ctx.closePath();
-      ctx.fill();
-    }
+    ctx.translate(161, 356);
+    const sweepAng = timeSec * 1.1;
+    ctx.fillStyle = 'rgba(72, 194, 106, 0.08)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 88, sweepAng - 0.38, sweepAng);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(140, 240, 170, 0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(sweepAng) * 88, Math.sin(sweepAng) * 88);
+    ctx.stroke();
     ctx.restore();
 
-    // 2. Center TABLE 4 EMBLEM 04 Stained-Glass Medallion at (161, 466)
+    // 2. Center TABLE 4 Octagonal Tactical Telemetry Ring at (161, 466)
     const cx = 161;
     const cy = 466;
-    const radial = ctx.createRadialGradient(cx, cy, 10, cx, cy, 80);
-    radial.addColorStop(0, 'rgba(140, 230, 115, 0.24)');
-    radial.addColorStop(0.6, 'rgba(242, 201, 76, 0.1)');
-    radial.addColorStop(1, 'rgba(13, 38, 23, 0)');
+    const radial = ctx.createRadialGradient(cx, cy, 10, cx, cy, 78);
+    radial.addColorStop(0, 'rgba(72, 194, 106, 0.22)');
+    radial.addColorStop(0.6, 'rgba(92, 225, 230, 0.08)');
+    radial.addColorStop(1, 'rgba(9, 18, 14, 0)');
     ctx.fillStyle = radial;
     ctx.beginPath();
-    ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 78, 0, Math.PI * 2);
     ctx.fill();
 
-    // Outer riveted brass bezel framing the 8-petal stained-glass Prism flower
-    ctx.fillStyle = '#07170D';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+    // Octagonal armored gunmetal bezel
+    const traceOctagon = (rad: number): void => {
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + Math.PI / 8;
+        const ox = cx + Math.cos(a) * rad;
+        const oy = cy + Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(ox, oy);
+        else ctx.lineTo(ox, oy);
+      }
+      ctx.closePath();
+    };
+    ctx.fillStyle = '#07110C';
+    traceOctagon(57);
+    ctx.fill();
+    ctx.fillStyle = '#2A3D33';
+    traceOctagon(54);
+    ctx.fill();
+    ctx.strokeStyle = '#48C26A';
+    ctx.lineWidth = 1.8;
+    traceOctagon(54);
+    ctx.stroke();
+    ctx.fillStyle = '#0D1B14';
+    traceOctagon(49);
     ctx.fill();
 
-    ctx.fillStyle = '#C9A84C';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 54, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#0E2417';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 50.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 8 Stained-glass Prism petals with dark leading lines & bright inner facets
-    const petalColors = [
+    // 8 Alternating Red-Team / Blue-Team / Cyber-Range telemetry segments
+    const segColors = [
       '#E85D75',
       '#F29A4C',
-      '#F2C94C',
-      '#8CE673',
       '#48C26A',
-      '#4FB3BF',
-      '#738ADB',
-      '#C473DB',
+      '#5CE1E6',
+      '#48C26A',
+      '#5CE1E6',
+      '#F29A4C',
+      '#E85D75',
     ];
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(timeSec * 0.05);
+    ctx.rotate(timeSec * 0.06);
     for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      ctx.save();
-      ctx.rotate(a);
-
-      // Tapered stained-glass petal body
-      ctx.fillStyle = petalColors[i];
-      ctx.globalAlpha = 0.72;
+      const a0 = (i * Math.PI) / 4 - 0.24;
+      const a1 = (i * Math.PI) / 4 + 0.24;
+      ctx.strokeStyle = segColors[i];
+      ctx.globalAlpha = 0.68;
+      ctx.lineWidth = 7.5;
       ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.quadraticCurveTo(30, -11.5, 48.5, 0);
-      ctx.quadraticCurveTo(30, 11.5, 14, 0);
-      ctx.closePath();
-      ctx.fill();
+      ctx.arc(0, 0, 34, a0, a1);
+      ctx.stroke();
 
-      // Inner bright glass highlight sliver
-      ctx.fillStyle = '#FFFFFF';
-      ctx.globalAlpha = 0.24;
-      ctx.beginPath();
-      ctx.moveTo(18, -1);
-      ctx.quadraticCurveTo(31, -6.5, 43, -1);
-      ctx.quadraticCurveTo(31, -1.5, 18, -1);
-      ctx.closePath();
-      ctx.fill();
+      ctx.strokeStyle = '#07110C';
       ctx.globalAlpha = 1;
-
-      // Dark leading line outline
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(14, 0);
-      ctx.quadraticCurveTo(30, -11.5, 48.5, 0);
-      ctx.quadraticCurveTo(30, 11.5, 14, 0);
-      ctx.closePath();
+      ctx.arc(0, 0, 38, a0, a1);
       ctx.stroke();
-
-      // Inner mid-rib vein
-      ctx.strokeStyle = 'rgba(255, 248, 220, 0.35)';
-      ctx.lineWidth = 0.9;
       ctx.beginPath();
-      ctx.moveTo(17, 0);
-      ctx.lineTo(44, 0);
+      ctx.arc(0, 0, 30, a0, a1);
       ctx.stroke();
-      ctx.restore();
     }
-
-    // Small brass bezel rivets around outer rim
+    // Corner hex bolts around octagonal bezel
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4 + Math.PI / 8;
-      ctx.fillStyle = '#FFF0B8';
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * 52.3, Math.sin(a) * 52.3, 1.3, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = i % 2 === 0 ? '#F29A4C' : '#48C26A';
+      ctx.fillRect(Math.cos(a) * 51.5 - 1.2, Math.sin(a) * 51.5 - 1.2, 2.4, 2.4);
     }
     ctx.restore();
 
-    // Shared center-stage Pinball nestled cleanly inside the Prism flower
+    // Shared center-stage Pinball nestled cleanly inside the tactical ring
     drawCenterStageOrb(ctx, {
       cx,
       cy,
       radius: 17,
       theme: state.getBallColorTheme(),
-      recessColor: '#0B2416',
-      rimColor: '#F2C94C',
-      outlineColor: '#07170D',
+      recessColor: '#0A1A12',
+      rimColor: '#48C26A',
+      outlineColor: '#060D09',
     });
 
-    // Subtle table emblem inscription cleanly below the lower Framing Embrace Vine Bridge arc
-    drawPixelText(ctx, 'MOCK MISSION', cx, cy + 100, 'rgba(140, 230, 115, 0.78)', 1, 'center');
+    // Subtle table emblem inscription cleanly below lower rail arc
+    drawPixelText(ctx, 'MOCK MISSION', cx, cy + 100, 'rgba(72, 194, 106, 0.85)', 1, 'center');
 
     // Sim Frenzy floor glow when active
     if (state.frenzyRemainingMs > 0) {
       const fPulse = 0.14 + 0.08 * Math.sin(timeSec * 9);
-      ctx.fillStyle = `rgba(242, 201, 76, ${fPulse.toFixed(2)})`;
+      ctx.fillStyle = `rgba(242, 154, 76, ${fPulse.toFixed(2)})`;
       ctx.fillRect(14, 140, 296, 660);
       drawPixelText(
         ctx,
         `2X SIM FRENZY ${formatTimerClock(state.frenzyRemainingMs, 0)}`,
         cx,
         cy - 66,
-        '#F2C94C',
+        '#F29A4C',
         1,
         'center',
       );
@@ -784,7 +559,7 @@ export class Table4Renderer {
 
     // Multi-ball indicator
     if (engine.balls.length > 1) {
-      drawPixelText(ctx, 'RED-CELL MULTIBALL!', cx, cy - 58, '#8CE673', 1, 'center');
+      drawPixelText(ctx, 'RED-CELL MULTIBALL!', cx, cy - 58, '#48C26A', 1, 'center');
     }
   }
 
@@ -797,67 +572,44 @@ export class Table4Renderer {
     const rt = engine.rootTunnel;
 
     ctx.save();
-    // 1. Dark earthen trench + bioluminescent braided sap veins + drifting golden spores
+    // Sub-floor Dark-Fiber Conduit: recessed steel duct, braided emerald/cyan optical lines & data packets
     if (pts.length >= 2) {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // Dark recessed earthen trench beneath stone cracks
       ctx.beginPath();
       pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.strokeStyle = 'rgba(4, 14, 10, 0.72)';
-      ctx.lineWidth = 15;
+      ctx.strokeStyle = 'rgba(5, 11, 8, 0.85)';
+      ctx.lineWidth = 14;
       ctx.stroke();
 
-      // Soft breathing emerald-moss underglow
-      const glowA = rt.active
-        ? 0.46 + 0.16 * Math.sin(timeSec * 8)
-        : 0.22 + 0.08 * Math.sin(timeSec * 2.6);
-      ctx.strokeStyle = `rgba(72, 194, 106, ${glowA.toFixed(2)})`;
+      ctx.strokeStyle = '#1E2E26';
       ctx.lineWidth = 10.5;
       ctx.stroke();
 
-      // Static earthy woody side-roots extending subtly into neighboring flagstone joints
-      for (let i = 3; i < pts.length - 3; i += 5) {
+      const glowA = rt.active
+        ? 0.55 + 0.2 * Math.sin(timeSec * 8)
+        : 0.24 + 0.08 * Math.sin(timeSec * 2.6);
+      ctx.strokeStyle = `rgba(72, 194, 106, ${glowA.toFixed(2)})`;
+      ctx.lineWidth = 7.5;
+      ctx.stroke();
+
+      // Steel conduit mounting clamps perpendicular to duct
+      ctx.strokeStyle = '#364F42';
+      ctx.lineWidth = 2.2;
+      for (let i = 3; i < pts.length - 3; i += 6) {
         const a = pts[i - 1];
         const b = pts[i];
-        const segLen = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-        const tx = (b.x - a.x) / segLen;
-        const ty = (b.y - a.y) / segLen;
-        const nx = -ty;
-        const ny = tx;
-        const side = i % 10 === 3 ? 1 : -1;
-        const rootLen = 11 + hash2d(i, 7) * 6;
-        const midX = b.x + nx * side * rootLen * 0.55 + tx * 2.5;
-        const midY = b.y + ny * side * rootLen * 0.55 + ty * 2.5;
-        const endX = b.x + nx * side * rootLen + tx * 6;
-        const endY = b.y + ny * side * rootLen + ty * 6;
-
-        ctx.strokeStyle = '#07170D';
-        ctx.lineWidth = 3.6;
+        const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        const nx = -(b.y - a.y) / len;
+        const ny = (b.x - a.x) / len;
         ctx.beginPath();
-        ctx.moveTo(b.x + nx * side * 3, b.y + ny * side * 3);
-        ctx.quadraticCurveTo(midX, midY, endX, endY);
+        ctx.moveTo(b.x - nx * 7.5, b.y - ny * 7.5);
+        ctx.lineTo(b.x + nx * 7.5, b.y + ny * 7.5);
         ctx.stroke();
-
-        ctx.strokeStyle = '#5E3E24';
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
-
-        ctx.fillStyle = '#6BD66B';
-        ctx.beginPath();
-        ctx.arc(endX, endY, 1.5, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      // Helper for smooth braided sinusoidal sap vein (zero jagged flicker)
-      const drawBraidedSapVein = (
-        phaseOffset: number,
-        amp: number,
-        width: number,
-        color: string,
-        freq = 0.55,
-      ): void => {
+      const drawFiberStrand = (phaseOffset: number, amp: number, width: number, color: string): void => {
         ctx.beginPath();
         for (let i = 0; i < pts.length; i++) {
           const p = pts[i];
@@ -874,7 +626,7 @@ export class Table4Renderer {
           const nx = -dy / len;
           const ny = dx / len;
           const env = Math.sin((i / (pts.length - 1)) * Math.PI);
-          const off = Math.sin(i * freq + phaseOffset - timeSec * (rt.active ? 5.2 : 1.4)) * amp * env;
+          const off = Math.sin(i * 0.52 + phaseOffset - timeSec * (rt.active ? 5.2 : 1.5)) * amp * env;
           ctx.lineTo(p.x + nx * off, p.y + ny * off);
         }
         ctx.strokeStyle = color;
@@ -882,45 +634,24 @@ export class Table4Renderer {
         ctx.stroke();
       };
 
-      // Bioluminescent emerald braided vein
-      drawBraidedSapVein(Math.PI, 3.0, rt.active ? 3.8 : 2.6, rt.active ? '#8CE673' : '#6BE07C');
-      // Warm amber-gold braided vein + bright sunlit core highlight
-      drawBraidedSapVein(0, 3.2, rt.active ? 3.2 : 2.2, rt.active ? '#F2C94C' : '#E6B83A');
-      drawBraidedSapVein(0, 3.2, rt.active ? 1.4 : 1.0, rt.active ? '#FFF6B8' : '#FFF0A8');
+      drawFiberStrand(Math.PI, 2.5, rt.active ? 3.2 : 2.1, rt.active ? '#8CE6A8' : '#48C26A');
+      drawFiberStrand(0, 2.5, rt.active ? 2.8 : 1.9, rt.active ? '#A8F5FF' : '#5CE1E6');
 
-      // Continuous drifting golden spore motes gliding from entry -> exit
-      const sporeCount = rt.active ? 11 : 7;
-      const sporeSpeed = rt.active ? 0.68 : 0.19;
-      for (let i = 0; i < sporeCount; i++) {
-        const u = (timeSec * sporeSpeed + i / sporeCount) % 1;
+      // Gliding optical data packets along fiber conduit
+      const pktCount = rt.active ? 10 : 6;
+      const pktSpeed = rt.active ? 0.72 : 0.22;
+      for (let i = 0; i < pktCount; i++) {
+        const u = (timeSec * pktSpeed + i / pktCount) % 1;
         const fIdx = u * (pts.length - 1);
         const i0 = Math.floor(fIdx);
         const i1 = Math.min(pts.length - 1, i0 + 1);
         const frac = fIdx - i0;
         const px = pts[i0].x + (pts[i1].x - pts[i0].x) * frac;
         const py = pts[i0].y + (pts[i1].y - pts[i0].y) * frac;
-        const dx = pts[i1].x - pts[i0].x;
-        const dy = pts[i1].y - pts[i0].y;
-        const len = Math.hypot(dx, dy) || 1;
-        const nx = -dy / len;
-        const ny = dx / len;
-        const sway = Math.sin(u * Math.PI * 4 + i * 1.9 + timeSec * 2.1) * 3.8;
-        const env = Math.sin(u * Math.PI);
-        const sx = px + nx * sway;
-        const sy = py + ny * sway;
-
-        ctx.fillStyle = `rgba(242, 201, 76, ${((rt.active ? 0.42 : 0.25) * env).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rt.active ? 4.0 : 3.1, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = `rgba(255, 246, 184, ${((rt.active ? 0.96 : 0.72) * env).toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(sx, sy, rt.active ? 1.8 : 1.4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = i % 2 === 0 ? '#5CE1E6' : '#48C26A';
+        ctx.fillRect(Math.round(px - 1.5), Math.round(py - 1.5), 3, 3);
       }
     }
-
     ctx.restore();
   }
 
@@ -935,71 +666,52 @@ export class Table4Renderer {
     const exit = engine.rootTunnelExitPos;
 
     ctx.save();
-    // 2. Mossy Hollow Tree-Log Entrance at rootTunnelEntryPos
+    // Bolted steel Dark-Fiber Conduit Entry Port
     const entryFlash = Math.max(0, Math.min(1, rt.entryFlashMs / 240));
     const entryPulse = 0.45 + 0.35 * Math.sin(timeSec * 4.5);
     ctx.save();
     ctx.translate(entry.x, entry.y);
 
-    // Outer ambient emerald / sunlit amber-gold ring
     ctx.strokeStyle =
       entryFlash > 0.1 || rt.active
-        ? `rgba(255, 246, 184, ${(0.58 + entryFlash * 0.38).toFixed(2)})`
-        : `rgba(140, 230, 115, ${(0.34 + entryPulse * 0.34).toFixed(2)})`;
-    ctx.lineWidth = 2.2;
+        ? `rgba(168, 245, 255, ${(0.62 + entryFlash * 0.35).toFixed(2)})`
+        : `rgba(92, 225, 230, ${(0.36 + entryPulse * 0.34).toFixed(2)})`;
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
     ctx.arc(0, 0, entry.radius + 3.4, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Woody root spurs anchored into soil
-    ctx.fillStyle = '#4A311D';
-    ctx.strokeStyle = '#07170D';
-    ctx.lineWidth = 1.2;
-    for (const ang of [1.2, 2.3, 3.6, 5.2]) {
-      ctx.save();
-      ctx.rotate(ang);
-      ctx.beginPath();
-      ctx.ellipse(entry.radius + 1, 0, 5.2, 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Bark hollow-log cylinder body
-    ctx.fillStyle = '#5E3E24';
-    ctx.strokeStyle = '#07170D';
+    ctx.fillStyle = '#24352C';
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(0, 0, entry.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Inner cut wood ring highlight
-    ctx.strokeStyle = '#8F633C';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#5CE1E6';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(0, 0, entry.radius - 2.3, 0, Math.PI * 2);
+    ctx.arc(0, 0, entry.radius - 2.4, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Mossy green crown hugging upper log lip
-    ctx.fillStyle = '#48C26A';
-    ctx.beginPath();
-    ctx.arc(-5, -entry.radius + 3, 4.5, 0, Math.PI * 2);
-    ctx.arc(2, -entry.radius + 2, 5.2, 0, Math.PI * 2);
-    ctx.arc(8, -entry.radius + 4, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Deep underground warm emerald-amber lit burrow pit
     const pitG = ctx.createRadialGradient(0, 0, 1, 0, 0, entry.radius - 4);
-    pitG.addColorStop(0, entryFlash > 0.2 ? '#FFF6B8' : '#2C4A22');
-    pitG.addColorStop(1, '#040E09');
+    pitG.addColorStop(0, entryFlash > 0.2 ? '#E8FCFF' : '#133C42');
+    pitG.addColorStop(1, '#040B0D');
     ctx.fillStyle = pitG;
     ctx.beginPath();
     ctx.arc(0, 0, entry.radius - 4.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle up-right chevron pointing into root burrow
-    ctx.strokeStyle = entryFlash > 0.1 ? '#FFF6B8' : '#F2C94C';
+    // 4 Corner flange bolts
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.fillStyle = '#F29A4C';
+      ctx.fillRect(Math.cos(a) * (entry.radius - 1) - 1, Math.sin(a) * (entry.radius - 1) - 1, 2, 2);
+    }
+
+    // Up-right directional chevron into conduit
+    ctx.strokeStyle = entryFlash > 0.1 ? '#FFFFFF' : '#5CE1E6';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-3.5, 2.5);
@@ -1009,84 +721,46 @@ export class Table4Renderer {
     ctx.lineTo(1.5, 1.5);
     ctx.stroke();
 
-    drawPixelText(ctx, 'FIBER', 0, entry.radius + 7, entryFlash > 0.1 ? '#FFF6B8' : '#8CE673', 1, 'center');
+    drawPixelText(ctx, 'FIBER', 0, entry.radius + 7, entryFlash > 0.1 ? '#E8FCFF' : '#5CE1E6', 1, 'center');
     ctx.restore();
 
-    // 3. Tangled Sprouting Woody Root Exit at rootTunnelExitPos
+    // Bolted steel Dark-Fiber Conduit Exit Port
     const exitFlash = Math.max(0, Math.min(1, rt.exitFlashMs / 260));
     const exitPulse = 0.4 + 0.35 * Math.sin(timeSec * 4.2 + 1.4);
     ctx.save();
     ctx.translate(exit.x, exit.y);
 
-    // Tangled woody roots fanning outward from exit burrow
-    ctx.strokeStyle = '#07170D';
-    ctx.lineWidth = 4.2;
-    for (const [rx, ry] of [
-      [-16, 10],
-      [-18, -4],
-      [16, 10],
-      [18, -2],
-      [-6, 18],
-      [8, 17],
-    ] as const) {
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(rx * 0.45, ry * 0.7, rx, ry);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = '#6B4828';
-    ctx.lineWidth = 2;
-    for (const [rx, ry] of [
-      [-16, 10],
-      [-18, -4],
-      [16, 10],
-      [18, -2],
-      [-6, 18],
-      [8, 17],
-    ] as const) {
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(rx * 0.45, ry * 0.7, rx, ry);
-      ctx.stroke();
-    }
-
     ctx.strokeStyle =
       exitFlash > 0.1
-        ? `rgba(255, 246, 184, ${(0.58 + exitFlash * 0.4).toFixed(2)})`
-        : `rgba(242, 201, 76, ${(0.34 + exitPulse * 0.32).toFixed(2)})`;
+        ? `rgba(168, 245, 255, ${(0.62 + exitFlash * 0.35).toFixed(2)})`
+        : `rgba(72, 194, 106, ${(0.34 + exitPulse * 0.32).toFixed(2)})`;
     ctx.lineWidth = 2.0;
     ctx.beginPath();
     ctx.arc(0, 0, exit.radius + 3, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = '#11301D';
-    ctx.strokeStyle = '#C9A84C';
+    ctx.fillStyle = '#1E2E26';
+    ctx.strokeStyle = '#48C26A';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(0, 0, exit.radius, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = exitFlash > 0.2 ? '#F2C94C' : '#05120A';
+    ctx.fillStyle = exitFlash > 0.2 ? '#5CE1E6' : '#06110D';
     ctx.beginPath();
     ctx.arc(0, 0, exit.radius - 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Bright sprouting twin leaves emerging from the root hole
-    ctx.fillStyle = exitFlash > 0.15 ? '#FFF6B8' : '#8CE673';
-    ctx.strokeStyle = '#07170D';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.ellipse(-5, -2.5, 4.8, 2.5, -0.55, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(4.8, -1.5, 4.5, 2.4, 0.45, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // Corner rivets
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.fillStyle = '#F29A4C';
+      ctx.fillRect(Math.cos(a) * (exit.radius - 1.5) - 1, Math.sin(a) * (exit.radius - 1.5) - 1, 2, 2);
+    }
 
-    // Ejection direction chevron (down-left toward BloomCap Spore Bumpers)
-    ctx.strokeStyle = `rgba(242, 201, 76, ${(0.52 + exitPulse * 0.4).toFixed(2)})`;
+    // Ejection direction chevron (down-left toward Sim Node Bumpers)
+    ctx.strokeStyle = `rgba(92, 225, 230, ${(0.58 + exitPulse * 0.38).toFixed(2)})`;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(-9, 8);
@@ -1097,7 +771,7 @@ export class Table4Renderer {
     ctx.stroke();
     ctx.restore();
 
-    // 4. Traveling warm golden-emerald sap/pollen orb while ball rides underground
+    // Traveling optical data pulse while ball rides sub-floor conduit
     if (rt.active) {
       if (pts.length >= 2) {
         const count = 5;
@@ -1105,29 +779,22 @@ export class Table4Renderer {
           const tp = Math.max(0, rt.progress - i * 0.05);
           const idx = Math.min(pts.length - 1, Math.floor(tp * (pts.length - 1)));
           const pt = pts[idx];
-          const alpha = (1 - i / (count + 1)) * 0.78;
+          const alpha = (1 - i / (count + 1)) * 0.8;
           ctx.fillStyle =
             i % 2 === 0
-              ? `rgba(242, 201, 76, ${alpha.toFixed(2)})`
-              : `rgba(140, 230, 115, ${alpha.toFixed(2)})`;
+              ? `rgba(92, 225, 230, ${alpha.toFixed(2)})`
+              : `rgba(72, 194, 106, ${alpha.toFixed(2)})`;
           ctx.beginPath();
-          ctx.arc(pt.x, pt.y, Math.max(2, 6.4 - i * 1.0), 0, Math.PI * 2);
+          ctx.arc(pt.x, pt.y, Math.max(2, 6.2 - i * 1.0), 0, Math.PI * 2);
           ctx.fill();
         }
       }
-
-      ctx.fillStyle = 'rgba(140, 230, 115, 0.34)';
+      ctx.fillStyle = 'rgba(92, 225, 230, 0.36)';
       ctx.beginPath();
-      ctx.arc(rt.orbX, rt.orbY, 13.5 + Math.sin(timeSec * 20) * 1.6, 0, Math.PI * 2);
+      ctx.arc(rt.orbX, rt.orbY, 13 + Math.sin(timeSec * 20) * 1.4, 0, Math.PI * 2);
       ctx.fill();
-
-      ctx.fillStyle = 'rgba(242, 201, 76, 0.72)';
-      ctx.beginPath();
-      ctx.arc(rt.orbX, rt.orbY, 8.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#FFF6B8';
-      ctx.strokeStyle = '#07170D';
+      ctx.fillStyle = '#E8FCFF';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(rt.orbX, rt.orbY, 4.6, 0, Math.PI * 2);
@@ -1143,56 +810,44 @@ export class Table4Renderer {
     engine: Table4Engine,
     timeSec: number,
   ): void {
-    // 1. Arched amber-gold sunburst skylight crown at (180, 44) with riveted brass bezel
-    const sunPulse = 0.65 + 0.35 * Math.sin(timeSec * 3.8);
+    // 1. Tactical Range Crown Beacon at (180, 44)
+    const beaconPulse = 0.65 + 0.35 * Math.sin(timeSec * 3.8);
     ctx.save();
-    const glow = ctx.createRadialGradient(180, 44, 6, 180, 44, 46);
-    glow.addColorStop(0, `rgba(255, 242, 166, ${(0.58 * sunPulse).toFixed(2)})`);
-    glow.addColorStop(0.55, 'rgba(242, 201, 76, 0.22)');
-    glow.addColorStop(1, 'rgba(13, 38, 23, 0)');
+    const glow = ctx.createRadialGradient(180, 44, 4, 180, 44, 44);
+    glow.addColorStop(0, `rgba(72, 194, 106, ${(0.45 * beaconPulse).toFixed(2)})`);
+    glow.addColorStop(0.55, 'rgba(242, 154, 76, 0.16)');
+    glow.addColorStop(1, 'rgba(9, 18, 14, 0)');
     ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.arc(180, 44, 46, 0, Math.PI * 2);
+    ctx.arc(180, 44, 44, 0, Math.PI * 2);
     ctx.fill();
 
-    // Sunburst semi-disc crown behind L-E-A-F
-    ctx.fillStyle = '#07170D';
+    // Gunmetal semi-octagonal beacon housing
+    ctx.fillStyle = '#060C09';
     ctx.beginPath();
     ctx.arc(180, 44, 24, 0, Math.PI, true);
     ctx.closePath();
     ctx.fill();
 
-    const sunGrad = ctx.createRadialGradient(180, 44, 3, 180, 44, 22);
-    sunGrad.addColorStop(0, engine.sunbeamLaunch.active ? '#FFFFFF' : '#FFF6B8');
-    sunGrad.addColorStop(0.6, '#F2C94C');
-    sunGrad.addColorStop(1, '#C98F28');
-    ctx.fillStyle = sunGrad;
+    const coreGrad = ctx.createRadialGradient(180, 44, 2, 180, 44, 22);
+    coreGrad.addColorStop(0, engine.sunbeamLaunch.active ? '#E8FCFF' : '#8CE6A8');
+    coreGrad.addColorStop(0.6, '#48C26A');
+    coreGrad.addColorStop(1, '#1B4A2E');
+    ctx.fillStyle = coreGrad;
     ctx.beginPath();
-    ctx.arc(180, 44, 21.5, 0, Math.PI, true);
+    ctx.arc(180, 44, 21, 0, Math.PI, true);
     ctx.closePath();
     ctx.fill();
 
-    // Carved sunburst rays
-    ctx.strokeStyle = 'rgba(138, 92, 24, 0.52)';
-    ctx.lineWidth = 1.2;
-    for (let i = 1; i <= 5; i++) {
-      const a = Math.PI + (Math.PI * i) / 6;
-      ctx.beginPath();
-      ctx.moveTo(180 + Math.cos(a) * 6, 44 + Math.sin(a) * 6);
-      ctx.lineTo(180 + Math.cos(a) * 21, 44 + Math.sin(a) * 21);
-      ctx.stroke();
-    }
-
-    // Riveted brass bezel rim
-    ctx.strokeStyle = '#C9A84C';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#F29A4C';
+    ctx.lineWidth = 2.0;
     ctx.beginPath();
     ctx.arc(180, 44, 22, 0, Math.PI, true);
     ctx.closePath();
     ctx.stroke();
     ctx.restore();
 
-    // 2. Canopy Vine Garland arching along r=128 across 232°..296° connecting outer divider tips
+    // 2. Armored Range Bus Rail arching along r=128 across 232°..296°
     const crownCx = 180;
     const crownCy = 180;
     const garlandStart = (232 * Math.PI) / 180;
@@ -1201,105 +856,55 @@ export class Table4Renderer {
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(crownCx, crownCy, 128, garlandStart, garlandEnd);
-    ctx.strokeStyle = '#07170D';
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 4.6;
     ctx.stroke();
-    ctx.strokeStyle = '#2B7D3E';
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#2B3E34';
+    ctx.lineWidth = 2.8;
     ctx.stroke();
-    ctx.strokeStyle = '#6AD16E';
+    ctx.strokeStyle = '#48C26A';
     ctx.lineWidth = 1.0;
     ctx.stroke();
-
-    // Small alternating pixel leaves along garland
-    for (let i = 0; i < 9; i++) {
-      const a = garlandStart + ((garlandEnd - garlandStart) * (i + 0.5)) / 9;
-      const side = i % 2 === 0 ? 1 : -1;
-      const lx = crownCx + Math.cos(a) * (128 + side * 3.5);
-      const ly = crownCy + Math.sin(a) * (128 + side * 3.5);
-      ctx.save();
-      ctx.translate(lx, ly);
-      ctx.rotate(a + Math.PI * 0.5 + side * 0.55);
-      ctx.fillStyle = side > 0 ? '#6AD16E' : '#48C26A';
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 3.6, 1.9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+    // Amber LED marker nodes along arch
+    for (let i = 0; i < 5; i++) {
+      const a = garlandStart + ((garlandEnd - garlandStart) * i) / 4;
+      ctx.fillStyle = '#F29A4C';
+      ctx.fillRect(crownCx + Math.cos(a) * 128 - 1.5, crownCy + Math.sin(a) * 128 - 1.5, 3, 3);
     }
     ctx.restore();
 
-    // 3. 5 Sprouting Mossy Vine-Post Dividers
+    // 3. 5 Gunmetal Steel Lane Dividers with amber LED tips
     for (const d of engine.topLaneDividers) {
       ctx.save();
       ctx.lineCap = 'round';
-
-      // Sculpted woody-moss stalk
       ctx.beginPath();
       ctx.moveTo(d.a.x, d.a.y);
       ctx.lineTo(d.b.x, d.b.y);
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 7.6;
+      ctx.strokeStyle = '#060C09';
+      ctx.lineWidth = 7.4;
       ctx.stroke();
-      ctx.strokeStyle = '#5E3E24';
-      ctx.lineWidth = 4.6;
+      ctx.strokeStyle = '#2D4237';
+      ctx.lineWidth = 4.4;
       ctx.stroke();
-
-      // Twisted emerald vine highlight weaving along stalk
-      const dx = d.b.x - d.a.x;
-      const dy = d.b.y - d.a.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
       ctx.strokeStyle = '#48C26A';
-      ctx.lineWidth = 1.9;
-      ctx.beginPath();
-      ctx.moveTo(d.a.x, d.a.y);
-      ctx.quadraticCurveTo(
-        (d.a.x + d.b.x) * 0.5 + nx * 2.2,
-        (d.a.y + d.b.y) * 0.5 + ny * 2.2,
-        d.b.x,
-        d.b.y,
-      );
-      ctx.stroke();
-
-      // Rounded mossy bud cap on outer (a) tip
-      ctx.fillStyle = '#48C26A';
-      ctx.strokeStyle = '#07170D';
       ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(d.a.x, d.a.y, 3.8, 0, Math.PI * 2);
-      ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#8CE673';
-      ctx.beginPath();
-      ctx.arc(d.a.x - 1, d.a.y - 1, 1.5, 0, Math.PI * 2);
-      ctx.fill();
 
-      // Pointed twin-leaf emerald sprout finial on inner (b) tip facing BloomCap bumpers
-      const tipAng = Math.atan2(dy, dx);
-      ctx.save();
-      ctx.translate(d.b.x, d.b.y);
-      ctx.rotate(tipAng);
-      for (const side of [-1, 1] as const) {
-        ctx.fillStyle = side > 0 ? '#6AD16E' : '#48C26A';
-        ctx.strokeStyle = '#07170D';
-        ctx.lineWidth = 1.0;
+      // Amber cap LEDs on outer & inner tips
+      for (const tip of [d.a, d.b]) {
+        ctx.fillStyle = '#060C09';
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(4.5, side * 5.2, 8.2, side * 2.2);
-        ctx.quadraticCurveTo(4.2, side * 0.4, 0, 0);
-        ctx.closePath();
+        ctx.arc(tip.x, tip.y, 3.6, 0, Math.PI * 2);
         ctx.fill();
-        ctx.stroke();
+        ctx.fillStyle = '#F29A4C';
+        ctx.beginPath();
+        ctx.arc(tip.x, tip.y, 2.0, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.restore();
       ctx.restore();
     }
 
-    // 4. 4 Pointed Botanical Emerald Leaf Emblems (L-E-A-F) oriented radially with upright letters
+    // 4. 4 Hexagonal Cyber-Range Rollover Pads (M-O-C-K)
     for (const lane of engine.topLanes) {
       const isSkill = engine.skillShotActive && lane.index === engine.skillShotLane;
       const blink = isSkill && Math.floor(timeSec * 6) % 2 === 0;
@@ -1308,96 +913,41 @@ export class Table4Renderer {
       ctx.save();
       ctx.translate(lane.x, lane.y);
 
-      // Radiant pollen tick rays during skill-shot blink
       if (blink) {
-        ctx.strokeStyle = '#FFF6B8';
-        ctx.lineWidth = 1.4;
-        for (let r = 0; r < 6; r++) {
-          const ra = (r * Math.PI) / 3 + timeSec * 4;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(ra) * 11, Math.sin(ra) * 11);
-          ctx.lineTo(Math.cos(ra) * 14.5, Math.sin(ra) * 14.5);
-          ctx.stroke();
-        }
+        ctx.strokeStyle = '#F29A4C';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+        ctx.stroke();
       }
 
-      // Oriented leaf shape (local -y points radially outward along arch)
       ctx.save();
       ctx.rotate(lane.angleRad);
-
-      // Tiny curved stem base
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(0, 8.5);
-      ctx.quadraticCurveTo(1.2, 11.2, 0.5, 13.0);
-      ctx.stroke();
-      ctx.strokeStyle = '#5E3E24';
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      // Pointed botanical leaf fill gradient
-      const leafG = ctx.createLinearGradient(0, -12, 0, 10);
-      if (blink) {
-        leafG.addColorStop(0, '#FFFFFF');
-        leafG.addColorStop(0.5, '#F2C94C');
-        leafG.addColorStop(1, '#B8841E');
-      } else if (lit) {
-        leafG.addColorStop(0, '#EBFFD6');
-        leafG.addColorStop(0.5, '#68EB88');
-        leafG.addColorStop(1, '#269447');
-      } else {
-        leafG.addColorStop(0, '#2D6E42');
-        leafG.addColorStop(0.55, '#133A22');
-        leafG.addColorStop(1, '#091E12');
-      }
-
-      ctx.fillStyle = leafG;
-      ctx.strokeStyle = '#07170D';
+      const traceHex = (rad: number): void => {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3 - Math.PI / 6;
+          const hx = Math.cos(a) * rad;
+          const hy = Math.sin(a) * rad;
+          if (i === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+      };
+      ctx.fillStyle = blink ? '#F29A4C' : lit ? '#48C26A' : '#14261D';
+      ctx.strokeStyle = blink ? '#FFF0D6' : lit ? '#8CE6A8' : '#335942';
       ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(0, -12.0);
-      ctx.bezierCurveTo(9.8, -5.5, 9.6, 5.8, 0, 9.5);
-      ctx.bezierCurveTo(-9.6, 5.8, -9.8, -5.5, 0, -12.0);
-      ctx.closePath();
+      traceHex(10);
       ctx.fill();
       ctx.stroke();
-
-      // Subtle center mid-rib & lateral leaf veins
-      ctx.strokeStyle = blink
-        ? 'rgba(255, 250, 214, 0.72)'
-        : lit
-          ? 'rgba(235, 255, 214, 0.58)'
-          : 'rgba(140, 230, 115, 0.28)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(0, -10);
-      ctx.lineTo(0, 7.8);
-      ctx.moveTo(0, -3.5);
-      ctx.lineTo(-4.8, -6.2);
-      ctx.moveTo(0, -3.5);
-      ctx.lineTo(4.8, -6.2);
-      ctx.moveTo(0, 2.2);
-      ctx.lineTo(-5.0, -0.4);
-      ctx.moveTo(0, 2.2);
-      ctx.lineTo(5.0, -0.4);
-      ctx.stroke();
-
-      // Golden pollen sparkle dots flanking tip when lit
-      if (lit && !blink) {
-        ctx.fillStyle = '#FFF6B8';
-        ctx.fillRect(-4.6, -12.5, 1.8, 1.8);
-        ctx.fillRect(2.8, -12.5, 1.8, 1.8);
-      }
       ctx.restore();
 
-      // Crisp upright (unrotated) pixel letter
       drawPixelText(
         ctx,
         lane.label,
         0,
         -3,
-        blink || lit ? '#07170D' : '#D4EDD9',
+        blink || lit ? '#060C09' : '#BFE8CA',
         1,
         'center',
       );
@@ -1411,26 +961,26 @@ export class Table4Renderer {
     _timeSec: number,
   ): void {
     ctx.save();
-    // 1. Live One-Way Spring-Hinged Leaf Shooter Gate at (315, 194) -> (348, 146)
+    // 1. Armored Gunmetal One-Way Spring Shooter Gate at (315, 194) -> (348, 146)
     const openAngle = -engine.plungerGateAnim * 0.72;
     ctx.save();
     ctx.translate(315, 194);
     ctx.rotate(openAngle);
-    ctx.strokeStyle = '#07170D';
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(33, -48);
     ctx.stroke();
-    ctx.strokeStyle = engine.plungerGateOpen ? '#8CE673' : '#F2C94C';
-    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = engine.plungerGateOpen ? '#48C26A' : '#F29A4C';
+    ctx.lineWidth = 3.0;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(33, -48);
     ctx.stroke();
-    // Brass & emerald leaf finial at hinge
-    ctx.fillStyle = '#C9A84C';
-    ctx.strokeStyle = '#07170D';
+    // Steel hinge bolt
+    ctx.fillStyle = '#2B3E34';
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(0, 0, 5, 0, Math.PI * 2);
@@ -1438,26 +988,24 @@ export class Table4Renderer {
     ctx.stroke();
     ctx.fillStyle = '#48C26A';
     ctx.beginPath();
-    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // 2. Warm mahogany/brass moss-draped inlane guide rails & brass dividers
+    // 2. Brushed-steel armored inlane guide rails & dividers
     const drawRail = (pts: ReadonlyArray<[number, number]>): void => {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.beginPath();
       pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      ctx.strokeStyle = '#07170D';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 8;
       ctx.stroke();
-
-      ctx.strokeStyle = '#754B24';
+      ctx.strokeStyle = '#2A3D33';
       ctx.lineWidth = 5;
       ctx.stroke();
-
-      ctx.strokeStyle = '#D9B150';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#48C26A';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
     };
     drawRail([
@@ -1471,102 +1019,51 @@ export class Table4Renderer {
       [226, 790],
     ]);
 
-    // Brass post caps on top of lane dividers
+    // Steel post caps with amber indicator pips on lane dividers
     for (const [px, py] of [
       [40, 629],
       [282, 629],
     ] as const) {
-      ctx.fillStyle = '#F2C94C';
-      ctx.strokeStyle = '#07170D';
+      ctx.fillStyle = '#F29A4C';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(px, py, 4.4, 0, Math.PI * 2);
+      ctx.arc(px, py, 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
 
-    // Small moss cushions draping the inlane rails
-    for (const [mx, my] of [
-      [42, 712],
-      [64, 769],
-      [280, 698],
-      [258, 769],
-    ] as const) {
-      ctx.fillStyle = '#4CA652';
-      ctx.beginPath();
-      ctx.ellipse(mx, my, 5.5, 2.8, mx < 161 ? 0.45 : -0.45, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 3. Lower conservatory mahogany-emerald wood aprons with inset antique-brass bevel
+  private drawApronFallback(ctx: CanvasRenderingContext2D): void {
+    // Sleek olive-gunmetal console apron fallback drawn only before PNG overlay finishes decoding
     const drawApron = (
       pts: ReadonlyArray<[number, number]>,
       rimStart: [number, number],
       rimEnd: [number, number],
-      insetStart: [number, number],
-      insetMid: [number, number],
-      insetEnd: [number, number],
     ): void => {
       const aGrad = ctx.createLinearGradient(rimStart[0], rimStart[1], rimEnd[0], 880);
-      aGrad.addColorStop(0, '#15281C');
-      aGrad.addColorStop(1, '#09150E');
+      aGrad.addColorStop(0, '#16261E');
+      aGrad.addColorStop(1, '#09120E');
       ctx.fillStyle = aGrad;
       ctx.beginPath();
       pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
       ctx.closePath();
       ctx.fill();
 
-      // Subtle inset antique-brass paneling bevel line
-      ctx.strokeStyle = '#8E6E30';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(insetStart[0], insetStart[1]);
-      ctx.lineTo(insetMid[0], insetMid[1]);
-      ctx.lineTo(insetEnd[0], insetEnd[1]);
-      ctx.stroke();
-
-      // Outer bevelled brass apron rail
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 6.5;
+      ctx.strokeStyle = '#060C09';
+      ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(rimStart[0], rimStart[1]);
       ctx.lineTo(rimEnd[0], rimEnd[1]);
       ctx.stroke();
-
-      ctx.strokeStyle = '#C9A84C';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      ctx.strokeStyle = '#FFF0B8';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#48C26A';
+      ctx.lineWidth = 2.0;
       ctx.stroke();
     };
-    drawApron(
-      [
-        [12, 794],
-        [118, 856],
-        [118, 880],
-        [12, 880],
-      ],
-      [12, 794],
-      [118, 856],
-      [19, 811],
-      [110, 863],
-      [110, 876],
-    );
-    drawApron(
-      [
-        [310, 794],
-        [204, 856],
-        [204, 880],
-        [310, 880],
-      ],
-      [310, 794],
-      [204, 856],
-      [303, 811],
-      [212, 863],
-      [212, 876],
-    );
+    ctx.save();
+    drawApron([[12, 794], [118, 856], [118, 880], [12, 880]], [12, 794], [118, 856]);
+    drawApron([[310, 794], [204, 856], [204, 880], [310, 880]], [310, 794], [204, 856]);
     ctx.restore();
   }
 
@@ -1575,7 +1072,7 @@ export class Table4Renderer {
     engine: Table4Engine,
     timeSec: number,
   ): void {
-    // 1. Arched Victorian Glass-and-Brass Gazebo Greenhouse Mart
+    // 1. Tactical Range Armory Bunker
     const mx = engine.greenhouseMartPos.x;
     const my = engine.greenhouseMartPos.y;
     const mr = engine.greenhouseMartPos.radius;
@@ -1586,112 +1083,50 @@ export class Table4Renderer {
     ctx.save();
     ctx.translate(mx, my);
 
-    // Subtle ground drop shadow
-    ctx.fillStyle = 'rgba(4, 14, 8, 0.45)';
+    ctx.fillStyle = 'rgba(4, 10, 7, 0.55)';
     ctx.beginPath();
     ctx.ellipse(0, 6, mr + 4, mr * 0.72, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Warm interior amber lantern glow base
-    const lanternPulse = martUnlocked ? 0.7 + 0.3 * Math.sin(timeSec * 5.2) : 0.25;
-    const baseG = ctx.createRadialGradient(0, 3, 2, 0, 0, mr + 2);
-    baseG.addColorStop(
-      0,
-      martFlash
-        ? '#FFFFFF'
-        : martUnlocked
-          ? `rgba(255, 224, 130, ${(0.95 * lanternPulse).toFixed(2)})`
-          : 'rgba(110, 140, 120, 0.4)',
-    );
-    baseG.addColorStop(0.55, martOpen ? '#D99E2B' : martUnlocked ? '#9C732C' : '#2E4536');
-    baseG.addColorStop(1, '#1E3D29');
-    ctx.fillStyle = baseG;
-    ctx.strokeStyle = '#07170D';
+    // Armored steel housing base
+    ctx.fillStyle = martFlash ? '#E8FCFF' : '#1A2B22';
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(0, 0, mr + 1.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Glowing front-facing entry arc indicator when unlocked (down-right doorway cone)
+    // Status beacon ring when unlocked
     if (martUnlocked) {
-      ctx.save();
-      ctx.strokeStyle = martOpen ? '#FFF0A6' : `rgba(242, 201, 76, ${(0.55 + 0.45 * Math.sin(timeSec * 7.5)).toFixed(2)})`;
-      ctx.lineWidth = 2.6;
-      ctx.lineCap = 'round';
+      ctx.strokeStyle = martOpen ? '#F29A4C' : `rgba(72, 194, 106, ${(0.55 + 0.45 * Math.sin(timeSec * 7.5)).toFixed(2)})`;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.arc(0, 0, mr + 4.5, 0.45, 1.85);
+      ctx.arc(0, 0, mr + 4.4, 0.45, 1.85);
       ctx.stroke();
-      ctx.restore();
     }
 
-    // Brass gazebo ring & glowing arched storefront windows
-    ctx.fillStyle = '#5B3D1F';
+    // Bunker armor cap & recessed illuminated phosphor CRT window slits
+    ctx.fillStyle = '#2B3F34';
+    ctx.strokeStyle = martOpen ? '#F29A4C' : '#48C26A';
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.arc(0, 6, mr - 2, 0.15, Math.PI - 0.15);
-    ctx.fill();
-
-    // Warm cozy amber interior lantern panes below roof rim (visible & bright)
-    for (const [lx, ly] of [
-      [-8, 6.5],
-      [0, 8],
-      [8, 6.5],
-    ] as const) {
-      ctx.fillStyle = martFlash ? 'rgba(255, 255, 255, 0.55)' : 'rgba(242, 201, 76, 0.32)';
-      ctx.beginPath();
-      ctx.arc(lx, ly, 4.6, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = martFlash ? '#FFFFFF' : '#F2C94C';
-      ctx.strokeStyle = '#5B3D1F';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.roundRect(lx - 2.3, ly - 3.6, 4.6, 6.8, [2.2, 2.2, 0.8, 0.8]);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#FFF0A6';
-      ctx.fillRect(lx - 1.1, ly - 2.2, 2.2, 3.6);
-    }
-
-    // Curved mint-green Victorian glass conservatory roof dome
-    const roofG = ctx.createLinearGradient(0, -mr - 3, 0, 1);
-    roofG.addColorStop(0, martFlash ? '#FFFFFF' : '#B5F0D2');
-    roofG.addColorStop(0.55, '#5BB88E');
-    roofG.addColorStop(1, '#266E4C');
-    ctx.fillStyle = roofG;
-    ctx.strokeStyle = '#07170D';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(0, 0, mr + 1.5, Math.PI, 0, false);
-    ctx.quadraticCurveTo(0, 4, -(mr + 1.5), 0);
-    ctx.closePath();
+    ctx.roundRect(-mr + 3, -mr + 5, (mr - 3) * 2, mr + 3, 4);
     ctx.fill();
     ctx.stroke();
 
-    // Curved brass roof ribs & crown finial
-    ctx.strokeStyle = martOpen ? '#FFF0B8' : '#C9A84C';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(0, -mr - 1.5);
-    ctx.lineTo(0, 2);
-    ctx.ellipse(0, 1, mr * 0.55, mr + 2, 0, Math.PI, 0, false);
-    ctx.stroke();
-
-    ctx.fillStyle = '#F2C94C';
-    ctx.beginPath();
-    ctx.arc(0, -mr - 2, 2.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Tiny potted greens flanking gazebo base
-    for (const px of [-mr - 1, mr + 1]) {
-      ctx.fillStyle = '#8C522E';
-      ctx.fillRect(px - 2.5, 8, 5, 4);
-      ctx.fillStyle = '#48C26A';
-      ctx.beginPath();
-      ctx.arc(px, 6.5, 3.2, 0, Math.PI * 2);
-      ctx.fill();
+    for (const lx of [-8, 0, 8]) {
+      ctx.fillStyle = martFlash ? '#FFFFFF' : martOpen ? '#F29A4C' : martUnlocked ? '#48C26A' : '#183324';
+      ctx.fillRect(lx - 2.4, -2, 4.8, 7);
     }
+
+    // Roof vents & top status diode
+    ctx.fillStyle = '#111D17';
+    ctx.fillRect(-10, -10, 20, 4);
+    ctx.fillStyle = martOpen ? '#F29A4C' : martUnlocked ? '#48C26A' : '#3C5948';
+    ctx.beginPath();
+    ctx.arc(0, -mr - 1.5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
 
     drawPixelText(
       ctx,
@@ -1704,18 +1139,17 @@ export class Table4Renderer {
             : 'ARMORY',
       0,
       -mr - 11,
-      martOnCd ? '#95B5A2' : !martUnlocked ? '#6E9980' : martOpen ? '#F2C94C' : '#8CE673',
+      martOnCd ? '#8EA89A' : !martUnlocked ? '#5E806E' : martOpen ? '#F29A4C' : '#48C26A',
       1,
       'center',
     );
 
-    // 3 Glass Door Lock Pips below
     for (let i = 0; i < 3; i++) {
       const px = (i - 1) * 9;
       const py = mr + 7.5;
       const lit = martUnlocked && i < engine.martDoorHits;
-      ctx.fillStyle = lit ? '#F2C94C' : '#102F1C';
-      ctx.strokeStyle = lit ? '#FFF6B8' : martUnlocked ? '#6EBF86' : '#264F34';
+      ctx.fillStyle = lit ? '#F29A4C' : '#0E1F16';
+      ctx.strokeStyle = lit ? '#FFE6C2' : martUnlocked ? '#48C26A' : '#264432';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(px, py, 3.1, 0, Math.PI * 2);
@@ -1724,7 +1158,7 @@ export class Table4Renderer {
     }
     ctx.restore();
 
-    // 2. Table4Boss Pitcher-Plant Canopy Hollow with Baked 4-Frame Sprite
+    // 2. Armored OpFor Core Scoop
     const hx = engine.canopyHollowPos.x;
     const hy = engine.canopyHollowPos.y;
     const hr = engine.canopyHollowPos.radius;
@@ -1733,37 +1167,27 @@ export class Table4Renderer {
     ctx.save();
     ctx.translate(hx, hy);
 
-    // Pulsing outer canopy ring
-    const ringPulse = nearBoss ? 0.65 + 0.35 * Math.sin(timeSec * 8) : 0.35 + 0.15 * Math.sin(timeSec * 3);
+    const ringPulse = nearBoss ? 0.65 + 0.35 * Math.sin(timeSec * 8) : 0.4 + 0.18 * Math.sin(timeSec * 3);
     ctx.strokeStyle = nearBoss
       ? `rgba(232, 93, 117, ${ringPulse.toFixed(2)})`
-      : `rgba(140, 230, 115, ${ringPulse.toFixed(2)})`;
-    ctx.lineWidth = 2.8;
+      : `rgba(72, 194, 106, ${ringPulse.toFixed(2)})`;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.arc(0, 0, hr + 5.5, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Tangled woody vine cradle wrapping pitcher mouth
-    ctx.strokeStyle = '#5E3D20';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.arc(0, 2, hr + 2, 0.3, Math.PI - 0.3);
-    ctx.stroke();
-
-    // Deep hollow chartreuse/gold pitcher pit
     const pitGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, hr + 1.5);
-    pitGrad.addColorStop(0, '#040D07');
-    pitGrad.addColorStop(0.65, hollowFlash ? '#8CE673' : '#163B20');
-    pitGrad.addColorStop(1, '#9EBA3B');
+    pitGrad.addColorStop(0, '#040907');
+    pitGrad.addColorStop(0.68, hollowFlash ? '#E85D75' : '#26141A');
+    pitGrad.addColorStop(1, '#3D2A2E');
     ctx.fillStyle = pitGrad;
-    ctx.strokeStyle = '#07170D';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = nearBoss ? '#E85D75' : '#F29A4C';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(0, 0, hr + 1.2, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Baked 4-frame Table4Boss sprite (chomps on hollowFlashMs > 0 or near-boss pulse)
     const vicFrame = resolveTable4FrameIndex(
       engine.elapsedMs,
       engine.hollowFlashMs,
@@ -1772,16 +1196,15 @@ export class Table4Renderer {
     );
     drawTable4SpriteFrame(ctx, 'dropC', vicFrame, 0, -1, 0.72);
 
-    // 5 Crimson-Gold Diamond Boss Pips + BOSS!/HOLLOW label shifted upper-left cleanly above PondActor Pond rim (y=244)
     for (let i = 0; i < 5; i++) {
-      const px = -38 + i * 7.2;
-      const py = 18.5;
+      const px = -41 + i * 7.2;
+      const py = 14.5;
       const lit = i < engine.hollowHits;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = lit ? (nearBoss ? '#E85D75' : '#F2C94C') : '#102F1C';
-      ctx.strokeStyle = lit ? '#FFF6B8' : '#2E7346';
+      ctx.fillStyle = lit ? (nearBoss ? '#E85D75' : '#F29A4C') : '#0E1F16';
+      ctx.strokeStyle = lit ? '#FFE6C2' : '#2E6342';
       ctx.lineWidth = 1.1;
       ctx.fillRect(-2.3, -2.3, 4.6, 4.6);
       ctx.strokeRect(-2.3, -2.3, 4.6, 4.6);
@@ -1790,9 +1213,9 @@ export class Table4Renderer {
     drawPixelText(
       ctx,
       nearBoss ? 'BOSS!' : 'OPFOR',
-      -23.6,
-      24.5,
-      nearBoss ? '#E85D75' : '#8CE673',
+      -26.6,
+      20.5,
+      nearBoss ? '#E85D75' : '#48C26A',
       1,
       'center',
     );
@@ -1809,7 +1232,7 @@ export class Table4Renderer {
     const hitFlash = Math.max(0, Math.min(1, gp.flashMs / 180));
     const evoFlash = Math.max(0, Math.min(1, gp.upgradeFlashMs / 500));
 
-    // 1. Stage 2 Rotating 4-Frame Baked Leaf Stone Crystals
+    // 1. Stage 2 Drill Tokens
     if (gp.stage === 2) {
       const stoneFrame = resolveTable4FrameIndex(engine.elapsedMs, 0, 210, false, 'spin4');
       for (const stone of gp.leafStones) {
@@ -1818,24 +1241,22 @@ export class Table4Renderer {
         ctx.translate(stone.x, stone.y);
 
         if (stone.collected) {
-          ctx.fillStyle = '#091E12';
-          ctx.strokeStyle = sFlash > 0.1 ? '#FFF6B8' : 'rgba(72, 194, 106, 0.42)';
+          ctx.fillStyle = '#091610';
+          ctx.strokeStyle = sFlash > 0.1 ? '#FFE6C2' : 'rgba(72, 194, 106, 0.42)';
           ctx.lineWidth = sFlash > 0.1 ? 2.2 : 1.4;
           ctx.beginPath();
           ctx.arc(0, 0, 7.5 + sFlash * 6, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         } else {
-          // Pulsing beacon ring
           const beacon = 0.4 + 0.4 * Math.sin(timeSec * 6.5 + stone.id * 1.9);
-          ctx.strokeStyle = `rgba(140, 230, 115, ${beacon.toFixed(2)})`;
+          ctx.strokeStyle = `rgba(242, 154, 76, ${beacon.toFixed(2)})`;
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.arc(0, 0, 13 + Math.sin(timeSec * 4 + stone.id) * 1.8, 0, Math.PI * 2);
           ctx.stroke();
 
-          // Ground shadow ellipse
-          ctx.fillStyle = 'rgba(4, 14, 8, 0.5)';
+          ctx.fillStyle = 'rgba(4, 10, 7, 0.55)';
           ctx.beginPath();
           ctx.ellipse(0, 12, 7.5, 2.8, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -1848,8 +1269,7 @@ export class Table4Renderer {
       }
     }
 
-    // 2. Riveted Brass Base + Soil Bed + Glass Bell-Jar Growth Pedestal Terrarium
-    // (Tucked right-wall layout at (304, 386, r=11.5) clips strictly to x <= 310)
+    // 2. Armored Readiness Staging Rig Holo-Chamber
     const isTuckedRight = pos.x >= 285;
     ctx.save();
     if (isTuckedRight) {
@@ -1860,57 +1280,41 @@ export class Table4Renderer {
     ctx.translate(pos.x, pos.y);
 
     if (evoFlash > 0.05) {
-      ctx.strokeStyle = `rgba(255, 246, 184, ${evoFlash.toFixed(2)})`;
+      ctx.strokeStyle = `rgba(242, 154, 76, ${evoFlash.toFixed(2)})`;
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.arc(0, 0, pos.radius + 4 + (1 - evoFlash) * 14, 0, Math.PI * 2);
       ctx.stroke();
     } else if (gp.stage === 2) {
       const auraPulse = 0.45 + 0.35 * Math.sin(timeSec * 5.5);
-      ctx.strokeStyle = `rgba(140, 230, 115, ${auraPulse.toFixed(2)})`;
+      ctx.strokeStyle = `rgba(72, 194, 106, ${auraPulse.toFixed(2)})`;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(0, 0, pos.radius + 3.2, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Outer dark outline & riveted brass base collar
-    ctx.fillStyle = '#07170D';
+    // Gunmetal collar base
+    ctx.fillStyle = '#060C09';
     ctx.beginPath();
     ctx.arc(0, 0, pos.radius + 2.6, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = hitFlash > 0.2 ? '#FFF6B8' : '#C9A84C';
+    ctx.fillStyle = hitFlash > 0.2 ? '#FFE6C2' : '#2E4539';
     ctx.beginPath();
     ctx.arc(0, 0, pos.radius + 1.4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Base rivets
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      ctx.fillStyle = '#FFF0B8';
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * (pos.radius + 0.4), Math.sin(a) * (pos.radius + 0.4), 0.9, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Inner glass bell-jar conservatory bed
-    const domeGrad = ctx.createRadialGradient(-3, -5, 1.5, 0, 0, pos.radius);
-    domeGrad.addColorStop(0, hitFlash > 0.2 ? '#EBFFD6' : '#2E7354');
-    domeGrad.addColorStop(0.65, '#123824');
-    domeGrad.addColorStop(1, '#081C10');
+    // Inner recessed holo-pad
+    const domeGrad = ctx.createRadialGradient(-2, -3, 1.5, 0, 0, pos.radius);
+    domeGrad.addColorStop(0, hitFlash > 0.2 ? '#E8FCFF' : '#204A38');
+    domeGrad.addColorStop(0.7, '#0F261C');
+    domeGrad.addColorStop(1, '#07120D');
     ctx.fillStyle = domeGrad;
     ctx.beginPath();
     ctx.arc(0, 0, pos.radius - 1.1, 0, Math.PI * 2);
     ctx.fill();
 
-    // Rich dark soil bed along bottom interior
-    ctx.fillStyle = '#4A2F18';
-    ctx.beginPath();
-    ctx.ellipse(0, pos.radius - 4.4, pos.radius - 3.6, 3.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Baked 4-frame upgrade sprite scaled compactly for r=11.5 bell-jar
     const stageId = gp.stage === 2 ? 'pedestal3' : gp.stage === 1 ? 'pedestal2' : 't4_01';
     const stageScale = isTuckedRight
       ? gp.stage === 2
@@ -1930,41 +1334,32 @@ export class Table4Renderer {
     );
     drawTable4SpriteFrame(ctx, stageId, stageFrame, isTuckedRight ? -1 : 0, -1, stageScale);
 
-    // Crisp translucent glass bell-jar highlight arc over sprite
-    ctx.strokeStyle = 'rgba(235, 255, 240, 0.5)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(-1, -1, pos.radius - 2.4, Math.PI * 1.12, Math.PI * 1.62);
-    ctx.stroke();
-
-    ctx.strokeStyle = gp.stage === 2 || hitFlash > 0.2 ? '#FFF6B8' : '#F2C94C';
+    ctx.strokeStyle = gp.stage === 2 || hitFlash > 0.2 ? '#FFE6C2' : '#F29A4C';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.arc(0, 0, pos.radius - 1.1, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 3 Glowing Stage Pips & label shifted cleanly inward (x <= 308) when tucked against right wall
     const litCount = gp.stage === 2 ? gp.leafStones.filter((s) => s.collected).length : gp.hits;
     if (isTuckedRight) {
       for (let i = 0; i < 3; i++) {
         const px = -pos.radius - 6.5;
         const py = (i - 1) * 7.5;
         const lit = i < litCount;
-        ctx.fillStyle = lit ? (gp.stage === 2 ? '#8CE673' : '#F2C94C') : '#102F1C';
-        ctx.strokeStyle = lit ? '#FFF6B8' : '#2E7346';
+        ctx.fillStyle = lit ? (gp.stage === 2 ? '#48C26A' : '#F29A4C') : '#0E1F16';
+        ctx.strokeStyle = lit ? '#FFE6C2' : '#2E6342';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(px, py, 2.7, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
-
       drawPixelText(
         ctx,
-        gp.stage === 2 ? 'STONES' : `UPG ${gp.stage + 1}`,
+        gp.stage === 2 ? 'DRILL' : `UPG ${gp.stage + 1}`,
         4,
         -pos.radius - 14.5,
-        gp.stage === 2 ? '#8CE673' : '#F2C94C',
+        gp.stage === 2 ? '#48C26A' : '#F29A4C',
         1,
         'right',
       );
@@ -1973,21 +1368,20 @@ export class Table4Renderer {
         const px = (i - 1) * 9.5;
         const py = i === 1 ? -pos.radius - 7 : -pos.radius - 5.2;
         const lit = i < litCount;
-        ctx.fillStyle = lit ? (gp.stage === 2 ? '#8CE673' : '#F2C94C') : '#102F1C';
-        ctx.strokeStyle = lit ? '#FFF6B8' : '#2E7346';
+        ctx.fillStyle = lit ? (gp.stage === 2 ? '#48C26A' : '#F29A4C') : '#0E1F16';
+        ctx.strokeStyle = lit ? '#FFE6C2' : '#2E6342';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(px, py, 3.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
-
       drawPixelText(
         ctx,
-        gp.stage === 2 ? 'STONES' : `UPG ${gp.stage + 1}`,
+        gp.stage === 2 ? 'DRILL' : `UPG ${gp.stage + 1}`,
         0,
         -pos.radius - 15.5,
-        gp.stage === 2 ? '#8CE673' : '#F2C94C',
+        gp.stage === 2 ? '#48C26A' : '#F29A4C',
         1,
         'center',
       );
@@ -2001,410 +1395,180 @@ export class Table4Renderer {
     state: GameState,
     timeSec: number,
   ): void {
-    // 1. 360° Rounded Zero-Overlap PondActor Pond Cove (strictly inside x = 275..310, y = 243..341, zero bleed onto bamboo chute)
+    // 1. Recessed Tactical Inject Server Bay / Cooling Vent Housing (x = 275..310, y = 243..341)
     ctx.save();
     ctx.beginPath();
     ctx.rect(275, 243, 35, 98);
     ctx.clip();
 
-    // Helper: fully closed 360° rounded kidney/bean pond water shoreline strictly inside x=278..307.5, y=247..337
-    const tracePondWater = (): void => {
-      ctx.beginPath();
-      ctx.moveTo(294, 248.5);
-      // Rounded top semicircle -> right shoulder
-      ctx.bezierCurveTo(302.5, 248.5, 306.8, 254, 306.8, 263);
-      // Gently bowed right shoreline
-      ctx.bezierCurveTo(307.2, 279, 307.2, 305, 306.8, 321);
-      // Rounded bottom semicircle -> left lower bank
-      ctx.bezierCurveTo(306.8, 330, 302.5, 335.5, 294, 335.5);
-      ctx.bezierCurveTo(285.5, 335.5, 280.5, 330, 280.2, 321);
-      // Gentle S-curve left bank
-      ctx.bezierCurveTo(278.5, 308, 284.2, 300, 283.6, 292);
-      ctx.bezierCurveTo(284.2, 284, 278.5, 276, 280.2, 263);
-      ctx.bezierCurveTo(280.5, 254, 285.5, 248.5, 294, 248.5);
-      ctx.closePath();
-    };
+    // Outer recessed steel housing frame
+    ctx.fillStyle = '#070E0B';
+    ctx.fillRect(276, 245, 33, 94);
+    ctx.fillStyle = '#182620';
+    ctx.fillRect(277.5, 246.5, 30, 91);
+    ctx.strokeStyle = '#335243';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(277.5, 246.5, 30, 91);
 
-    // Soft dark mossy stone bed base under pebbles (360° rounded, strictly <= 309.5)
-    ctx.fillStyle = '#07170D';
-    ctx.beginPath();
-    ctx.moveTo(294, 244.5);
-    ctx.bezierCurveTo(304.5, 244.5, 309.5, 251, 309.5, 262);
-    ctx.bezierCurveTo(309.5, 279, 309.5, 305, 309.5, 322);
-    ctx.bezierCurveTo(309.5, 333, 304.5, 339.5, 294, 339.5);
-    ctx.bezierCurveTo(283.5, 339.5, 277.2, 333, 276.8, 322);
-    ctx.bezierCurveTo(274.8, 308, 280.5, 300, 279.8, 292);
-    ctx.bezierCurveTo(280.5, 284, 274.8, 276, 276.8, 262);
-    ctx.bezierCurveTo(277.2, 251, 283.5, 244.5, 294, 244.5);
-    ctx.closePath();
-    ctx.fill();
+    // Subtle amber hazard corner ticks
+    ctx.fillStyle = '#F29A4C';
+    ctx.fillRect(277, 246, 5, 2);
+    ctx.fillRect(303, 246, 5, 2);
+    ctx.fillRect(277, 336, 5, 2);
+    ctx.fillRect(303, 336, 5, 2);
 
-    // Turquoise / aqua pond water interior
-    const waterG = ctx.createLinearGradient(278, 248, 310, 336);
-    waterG.addColorStop(0, '#3AB4C8');
-    waterG.addColorStop(0.55, '#2E9FB4');
-    waterG.addColorStop(1, '#278FA3');
-    tracePondWater();
-    ctx.fillStyle = waterG;
-    ctx.fill();
-
-    // Gentle animated water shimmer streaks clipped inside pond
-    ctx.save();
-    tracePondWater();
-    ctx.clip();
-    ctx.strokeStyle = 'rgba(86, 212, 222, 0.55)';
-    ctx.lineWidth = 1.4;
-    for (let i = 0; i < 4; i++) {
-      const sy = 258 + i * 22 + Math.sin(timeSec * 1.9 + i * 1.5) * 1.2;
-      const sx = 286 + Math.sin(timeSec * 1.4 + i * 2.1) * 2.5;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + 10, sy);
-      ctx.stroke();
+    // Cooling vent louver lines inside bay
+    ctx.fillStyle = '#0D1713';
+    for (let vy = 250; vy <= 334; vy += 4) {
+      ctx.fillRect(280, vy, 25, 1.5);
     }
 
-    // Two tiny floating pixel lily pads in the gaps between the 3 PondActors
-    for (const [lx, ly, rot] of [
-      [287, 278, -0.4],
-      [299, 306, 0.9],
-    ] as const) {
-      ctx.save();
-      ctx.translate(lx, ly);
-      ctx.rotate(rot + Math.sin(timeSec * 2.2 + ly) * 0.08);
-      ctx.fillStyle = '#07170D';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 4.6, 3.0, 0, 0.35, Math.PI * 2 - 0.35);
-      ctx.lineTo(0, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#48C26A';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 3.8, 2.3, 0, 0.35, Math.PI * 2 - 0.35);
-      ctx.lineTo(0, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#8CE673';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 3 Floating PondActors inside the pond aligned with engine.dropTargets[0..2]
-    const pondActorXs = [292, 296, 292];
+    // 3 Server Rack Nodes aligned with engine.dropTargets[0..2]
     for (let i = 0; i < engine.dropTargets.length; i++) {
       const dt = engine.dropTargets[i];
-      const lx = pondActorXs[i] ?? 294;
-      const baseLy = dt.y;
-      const ripplePhase = (timeSec * 1.6 + i * 0.37) % 1;
+      const lx = 294;
+      const ly = dt.y;
 
       if (dt.isDown) {
-        // Knocked down: PondActor dives underwater — dive splash ripples + submerged silhouette
-        ctx.save();
-        ctx.strokeStyle = `rgba(220, 250, 255, ${(0.72 * (1 - ripplePhase)).toFixed(2)})`;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(lx, baseLy + 1, 5 + ripplePhase * 7, 2.5 + ripplePhase * 3.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(200, 245, 252, 0.4)';
-        ctx.beginPath();
-        ctx.ellipse(lx, baseLy + 1, 4.5, 2.2, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.globalAlpha = 0.32;
-        ctx.fillStyle = '#1C6E42';
-        ctx.beginPath();
-        ctx.ellipse(lx, baseLy + 2, 6.2, 3.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        ctx.fillStyle = '#0A130F';
+        ctx.strokeStyle = '#264234';
+        ctx.lineWidth = 1;
+        ctx.fillRect(lx - 9, ly - 8, 18, 16);
+        ctx.strokeRect(lx - 9, ly - 8, 18, 16);
+        ctx.fillStyle = '#48C26A';
+        ctx.fillRect(lx - 5, ly - 1, 10, 2);
       } else {
-        // Floating active PondActor with gentle vertical bob & concentric pale-aqua ripple ovals
-        const bobY = Math.sin(timeSec * 3.4 + dt.id * 2.1) * 1.1;
-        const ly = baseLy + bobY;
-
-        ctx.strokeStyle = 'rgba(220, 250, 255, 0.65)';
-        ctx.lineWidth = 1.0;
-        ctx.beginPath();
-        ctx.ellipse(lx, baseLy + 3.5, 8.2 + Math.sin(timeSec * 2.8 + i) * 1.1, 3.3, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(220, 250, 255, 0.35)';
-        ctx.beginPath();
-        ctx.ellipse(lx, baseLy + 3.5, 10.6 + Math.sin(timeSec * 2.8 + i + 0.9) * 1.0, 4.4, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        const pulse = 0.55 + 0.45 * Math.sin(timeSec * 5 + i * 1.4);
+        ctx.fillStyle = '#1E3329';
+        ctx.strokeStyle = `rgba(92, 225, 230, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(lx - 9.5, ly - 8.5, 19, 17);
+        ctx.strokeRect(lx - 9.5, ly - 8.5, 19, 17);
 
         const ltFrame = resolveTable4FrameIndex(engine.elapsedMs, dt.flashMs, 420);
-        drawTable4SpriteFrame(ctx, 'pondActor', ltFrame, lx, ly - 1.5, 0.72);
+        drawTable4SpriteFrame(ctx, 'pondActor', ltFrame, lx, ly - 0.5, 0.68);
       }
     }
     ctx.restore();
 
-    // 360° Mossy cobblestone rim pebbles wrapping top, right, bottom & left (every sx + rx <= 309.5)
-    const rimStones: ReadonlyArray<[number, number, number, number, string]> = [
-      // Top arc
-      [295, 247, 5.2, 3.3, '#93A096'],
-      [286, 249, 4.8, 3.3, '#5B6660'],
-      [302.5, 251, 4.6, 3.4, '#76827B'],
-      // Right bowed rim
-      [306.0, 259, 3.2, 4.4, '#93A096'],
-      [306.2, 269, 3.0, 4.6, '#5B6660'],
-      [306.2, 279, 3.0, 4.5, '#76827B'],
-      [306.0, 289, 3.1, 4.6, '#93A096'],
-      [306.0, 299, 3.1, 4.6, '#5B6660'],
-      [306.2, 309, 3.0, 4.5, '#76827B'],
-      [306.2, 319, 3.0, 4.5, '#93A096'],
-      [305.5, 327.5, 3.4, 4.0, '#5B6660'],
-      // Bottom arc
-      [301, 334, 4.8, 3.3, '#76827B'],
-      [292.5, 336.5, 5.4, 3.3, '#93A096'],
-      [284.5, 333.5, 4.8, 3.3, '#5B6660'],
-      // Left S-curve
-      [279.8, 326, 3.6, 4.0, '#76827B'],
-      [278.4, 317, 3.4, 4.5, '#93A096'],
-      [279.2, 308, 3.3, 4.3, '#76827B'],
-      [281.2, 299, 3.3, 4.4, '#5B6660'],
-      [281.5, 290, 3.3, 4.5, '#93A096'],
-      [280.4, 281, 3.3, 4.2, '#76827B'],
-      [278.8, 272, 3.3, 4.4, '#5B6660'],
-      [278.4, 263, 3.4, 4.5, '#93A096'],
-      [280.2, 254.5, 4.0, 3.6, '#76827B'],
-    ];
-    for (const [sx, sy, rx, ry, col] of rimStones) {
-      ctx.fillStyle = col;
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 1.0;
-      ctx.beginPath();
-      ctx.ellipse(sx, sy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Subtle pebble top glint
-      ctx.fillStyle = 'rgba(235, 250, 238, 0.25)';
-      ctx.fillRect(Math.round(sx - rx * 0.45), Math.round(sy - ry * 0.45), 2, 1.2);
-    }
-
-    // Bright moss tufts & tiny cattails/reeds nestled along both rounded ends & banks
-    for (const [mx, my, mr] of [
-      [289.5, 246.5, 2.7],
-      [304.5, 254.5, 2.4],
-      [278.5, 268, 2.3],
-      [306.0, 294, 2.2],
-      [281.5, 286, 2.2],
-      [278.5, 313, 2.4],
-      [304.0, 330.5, 2.4],
-      [297.5, 336.5, 2.8],
-    ] as const) {
-      ctx.fillStyle = '#48C26A';
-      ctx.beginPath();
-      ctx.arc(mx, my, mr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Tiny reeds/cattails peeking at both rounded ends
-    for (const [rx, ry, dir] of [
-      [283, 252, -1],
-      [302, 251, 1],
-      [281, 275, -1],
-      [282, 329, 1],
-      [301, 333, 1],
-    ] as const) {
-      ctx.strokeStyle = '#2E7D3E';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(rx, ry + 3);
-      ctx.lineTo(rx + dir * 2, ry - 4);
-      ctx.stroke();
-      ctx.fillStyle = '#6E4526';
-      ctx.fillRect(rx + dir * 2 - 1, ry - 5, 2, 3);
-    }
-    ctx.restore();
-
-    // 1b. 3 Beveled Emerald-Gold Lily-Pad Pip Squares at (dt.x, dt.y) (no PondActors on top of squares!)
+    // 1b. 3 Armored Drop-Target Blades at (dt.x, dt.y)
     ctx.save();
     for (const dt of engine.dropTargets) {
       ctx.save();
       ctx.translate(dt.x, dt.y);
       if (dt.isDown) {
-        // Hit (down): 10×20 dark mossy recessed socket with soft teal inner rim & unlit dark-teal center dot
-        ctx.fillStyle = '#081B11';
-        ctx.strokeStyle = '#07170D';
-        ctx.lineWidth = 1.4;
+        ctx.fillStyle = '#08120E';
+        ctx.strokeStyle = '#2A4A3A';
+        ctx.lineWidth = 1.2;
         ctx.fillRect(-5, -10, 10, 20);
         ctx.strokeRect(-5, -10, 10, 20);
-
-        ctx.strokeStyle = '#2C7F78';
-        ctx.lineWidth = 1.1;
-        ctx.strokeRect(-3.6, -8.6, 7.2, 17.2);
-
-        ctx.fillStyle = '#143A32';
-        ctx.beginPath();
-        ctx.arc(0, 0, 2.0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = '#1B3A2C';
+        ctx.fillRect(-2, -2, 4, 4);
       } else {
-        // Active (up): 10×21 beveled gold-brass frame, recessed emerald inner pad & faceted aqua water-gem pip
         const isFlash = dt.flashMs > 0;
-        ctx.fillStyle = isFlash ? '#FFF6B8' : '#C9A84C';
-        ctx.strokeStyle = '#07170D';
+        ctx.fillStyle = isFlash ? '#FFE6C2' : '#2C4237';
+        ctx.strokeStyle = '#060C09';
         ctx.lineWidth = 1.4;
         ctx.fillRect(-5, -10.5, 10, 21);
         ctx.strokeRect(-5, -10.5, 10, 21);
 
-        // Sunlit top/left brass bevel highlight
-        ctx.fillStyle = isFlash ? '#FFFFFF' : '#F2C94C';
-        ctx.fillRect(-4, -9.5, 8, 1.8);
-        ctx.fillRect(-4, -9.5, 1.6, 19);
+        ctx.fillStyle = isFlash ? '#FFFFFF' : '#F29A4C';
+        ctx.fillRect(-4, -9.5, 8, 2);
+        ctx.fillRect(-4, 7.5, 8, 2);
 
-        // Recessed emerald inner pad
-        const padG = ctx.createLinearGradient(0, -7, 0, 7);
-        padG.addColorStop(0, '#5AD168');
-        padG.addColorStop(1, '#2E8A4C');
-        ctx.fillStyle = padG;
-        ctx.fillRect(-3, -7.5, 6, 15);
-
-        // Centered faceted aqua water-gem pip with white top-left glint
-        ctx.fillStyle = '#07170D';
-        ctx.beginPath();
-        ctx.moveTo(0, -3.6);
-        ctx.lineTo(3.1, 0);
-        ctx.lineTo(0, 3.6);
-        ctx.lineTo(-3.1, 0);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#6BF0FF';
-        ctx.beginPath();
-        ctx.moveTo(0, -2.6);
-        ctx.lineTo(2.1, 0);
-        ctx.lineTo(0, 2.6);
-        ctx.lineTo(-2.1, 0);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(-1.1, -1.6, 1.3, 1.3);
+        ctx.fillStyle = isFlash ? '#E8FCFF' : '#5CE1E6';
+        ctx.fillRect(-2.5, -5.5, 5, 11);
+        ctx.fillStyle = '#0A1A16';
+        ctx.fillRect(-1, -3, 2, 6);
       }
       ctx.restore();
     }
     ctx.restore();
 
-    // 2. Left Pollen Spinner — ~1.4× Larger Double-Sided Emerald Razor-Leaf Vane
+    // 2. Left Telemetry Signal Rotor Vane Spinner
     const sx = engine.spinnerPos.x;
     const sy = engine.spinnerPos.y;
     const scaleY = Math.cos(engine.spinnerAngle);
     const frontFace = scaleY >= 0;
     const absY = Math.abs(scaleY);
-    const halfH = Math.max(1.8, absY * 8.8); // min edge height ~3.6px
+    const halfH = Math.max(1.8, absY * 8.4);
     const spinningFast = Math.abs(engine.spinnerAngVel) > 0.12;
     const charged = state.spinnerCharge >= 100;
 
     ctx.save();
     ctx.translate(sx, sy);
 
-    // Horizontal antique-brass crossbar axle behind blade
-    ctx.strokeStyle = '#07170D';
+    // Steel crossbar axle
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 4.0;
     ctx.beginPath();
     ctx.moveTo(-19.5, 0);
     ctx.lineTo(18.5, 0);
     ctx.stroke();
-    ctx.strokeStyle = '#C9A84C';
+    ctx.strokeStyle = '#6A8276';
     ctx.lineWidth = 1.8;
     ctx.stroke();
 
-    // Antique brass side-arm mounting brackets + end rivets
+    // Gunmetal side-arm mounting brackets + amber bolts
     for (const [bx, bw, rx] of [
       [-21.0, 6.2, -17.9],
       [14.2, 6.0, 17.2],
     ] as const) {
-      ctx.fillStyle = '#C9A84C';
-      ctx.strokeStyle = '#07170D';
+      ctx.fillStyle = '#2B3E34';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 1.3;
       ctx.fillRect(bx, -4, bw, 8);
       ctx.strokeRect(bx, -4, bw, 8);
-      ctx.fillStyle = '#FFF0A8';
-      ctx.beginPath();
-      ctx.arc(rx, 0, 1.4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillStyle = '#F29A4C';
+      ctx.fillRect(rx - 1, -1, 2, 2);
     }
 
-    // Sculpted double-sided serrated Razor-Leaf blade (~1.42x)
-    const drawLeafPath = (): void => {
-      ctx.beginPath();
-      ctx.moveTo(-15.8, 0);
-      ctx.lineTo(-10.8, -halfH * 0.88);
-      ctx.lineTo(-6.8, -halfH * 0.62);
-      ctx.lineTo(-1.7, -halfH);
-      ctx.lineTo(3.4, -halfH * 0.68);
-      ctx.lineTo(8.8, -halfH * 0.92);
-      ctx.lineTo(15.8, 0);
-      ctx.lineTo(8.8, halfH * 0.92);
-      ctx.lineTo(3.4, halfH * 0.68);
-      ctx.lineTo(-1.7, halfH);
-      ctx.lineTo(-6.8, halfH * 0.62);
-      ctx.lineTo(-10.8, halfH * 0.88);
-      ctx.closePath();
-    };
-
-    const bladeG = ctx.createLinearGradient(0, -halfH, 0, halfH);
+    // Rectangular louvered radar signal rotor vane
+    const vaneG = ctx.createLinearGradient(0, -halfH, 0, halfH);
     if (frontFace) {
-      bladeG.addColorStop(0, '#8CE673');
-      bladeG.addColorStop(0.55, '#48C26A');
-      bladeG.addColorStop(1, '#2E8A4C');
+      vaneG.addColorStop(0, '#5CE1E6');
+      vaneG.addColorStop(0.5, '#1B4A48');
+      vaneG.addColorStop(1, '#48C26A');
     } else {
-      bladeG.addColorStop(0, '#FFF0A8');
-      bladeG.addColorStop(0.55, '#F2C94C');
-      bladeG.addColorStop(1, '#C99A2E');
+      vaneG.addColorStop(0, '#F29A4C');
+      vaneG.addColorStop(0.5, '#4A2B14');
+      vaneG.addColorStop(1, '#F2C94C');
     }
-    ctx.fillStyle = bladeG;
-    ctx.strokeStyle = '#07170D';
+    ctx.fillStyle = vaneG;
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 1.4;
-    drawLeafPath();
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillRect(-15, -halfH, 30, halfH * 2);
+    ctx.strokeRect(-15, -halfH, 30, halfH * 2);
 
-    // Central midrib & angled lateral leaf veins
-    ctx.strokeStyle = frontFace ? '#DDFCC9' : '#2E8A4C';
-    ctx.lineWidth = 1.2;
+    // Waveform chevron line across rotor face
+    ctx.strokeStyle = frontFace ? '#E8FCFF' : '#FFF0D6';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.moveTo(-13.4, 0);
-    ctx.lineTo(13.6, 0);
-    if (halfH > 3.0) {
-      ctx.moveTo(-5.6, 0);
-      ctx.lineTo(-8.8, -halfH * 0.56);
-      ctx.moveTo(-5.6, 0);
-      ctx.lineTo(-8.8, halfH * 0.56);
-      ctx.moveTo(1.7, 0);
-      ctx.lineTo(-1.4, -halfH * 0.62);
-      ctx.moveTo(1.7, 0);
-      ctx.lineTo(-1.4, halfH * 0.62);
-      ctx.moveTo(8.2, 0);
-      ctx.lineTo(5.4, -halfH * 0.54);
-      ctx.moveTo(8.2, 0);
-      ctx.lineTo(5.4, halfH * 0.54);
-    }
+    ctx.moveTo(-12, 0);
+    ctx.lineTo(-5, -halfH * 0.45);
+    ctx.lineTo(0, halfH * 0.45);
+    ctx.lineTo(6, -halfH * 0.45);
+    ctx.lineTo(12, 0);
     ctx.stroke();
 
-    // Orbiting golden pollen glint diamonds when spinning fast or fully charged
+    // Orbiting telemetry glint pips when spinning fast or charged
     if (spinningFast || charged) {
       const sparkSpeed = spinningFast ? 14 : 4.5;
       const sparkCount = spinningFast ? 4 : 3;
       for (let i = 0; i < sparkCount; i++) {
         const a = timeSec * sparkSpeed + (i * Math.PI * 2) / sparkCount;
-        const ox = Math.cos(a) * 17.5;
-        const oy = Math.sin(a) * (spinningFast ? 10.6 : 8.0);
-        const r = i % 2 === 0 ? 2.8 : 2.0;
-        ctx.fillStyle = i % 2 === 0 ? '#FFF6B8' : '#F2C94C';
-        ctx.beginPath();
-        ctx.moveTo(ox, oy - r);
-        ctx.lineTo(ox + r * 0.78, oy);
-        ctx.lineTo(ox, oy + r);
-        ctx.lineTo(ox - r * 0.78, oy);
-        ctx.closePath();
-        ctx.fill();
+        const ox = Math.cos(a) * 17;
+        const oy = Math.sin(a) * (spinningFast ? 10 : 7.5);
+        ctx.fillStyle = i % 2 === 0 ? '#5CE1E6' : '#F29A4C';
+        ctx.fillRect(Math.round(ox - 1.5), Math.round(oy - 1.5), 3, 3);
       }
     }
 
-    // Mini charge bar cleanly below spinner
+    // Mini telemetry charge bar below spinner
     const pct = Math.min(1, state.spinnerCharge / 100);
-    ctx.fillStyle = '#091E12';
+    ctx.fillStyle = '#091410';
     ctx.fillRect(-14, 12.5, 28, 5);
-    ctx.fillStyle = pct >= 1 && Math.floor(timeSec * 6) % 2 === 0 ? '#FFF6B8' : '#8CE673';
+    ctx.fillStyle = pct >= 1 && Math.floor(timeSec * 6) % 2 === 0 ? '#F29A4C' : '#48C26A';
     ctx.fillRect(-14, 12.5, 28 * pct, 5);
     ctx.restore();
   }
@@ -2414,7 +1578,7 @@ export class Table4Renderer {
     engine: Table4Engine,
     _timeSec: number,
   ): void {
-    // 1. 3× BloomCap Spore Bumpers (brass-rimmed base + golden flash + baked sprite)
+    // 1. 3× Sim Node Bumpers (armored olive-gunmetal & phosphor-emerald collars)
     for (const b of engine.bumpers) {
       const flash = b.flashMs > 0;
       const scale = flash ? 1.12 : 1;
@@ -2422,26 +1586,30 @@ export class Table4Renderer {
       ctx.translate(b.x, b.y);
       ctx.scale(scale, scale);
 
-      // Golden pollen flash halo
       if (flash) {
-        ctx.fillStyle = 'rgba(242, 201, 76, 0.5)';
+        ctx.fillStyle = 'rgba(242, 154, 76, 0.45)';
         ctx.beginPath();
         ctx.arc(0, 0, b.radius + 6, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Riveted brass-rimmed bumper collar base
-      ctx.fillStyle = '#07170D';
+      ctx.fillStyle = '#060C09';
       ctx.beginPath();
       ctx.arc(0, 0, b.radius + 2.6, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = flash ? '#FFF6B8' : '#C9A84C';
+      ctx.fillStyle = flash ? '#FFE6C2' : '#354F41';
       ctx.beginPath();
       ctx.arc(0, 0, b.radius + 1.0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#193D27';
+      ctx.strokeStyle = flash ? '#F29A4C' : '#48C26A';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.radius + 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#112219';
       ctx.beginPath();
       ctx.arc(0, 0, b.radius - 1.5, 0, Math.PI * 2);
       ctx.fill();
@@ -2451,7 +1619,7 @@ export class Table4Renderer {
       ctx.restore();
     }
 
-    // 2. VineNode Vine Kicker (riveted brass pedestal collar + baked sprite)
+    // 2. Range Kicker (gunmetal armored collar)
     const kx = engine.vineKickerPos.x;
     const ky = engine.vineKickerPos.y;
     const kr = engine.vineKickerPos.radius;
@@ -2461,23 +1629,23 @@ export class Table4Renderer {
     ctx.scale(kFlash ? 1.14 : 1, kFlash ? 1.14 : 1);
 
     if (kFlash) {
-      ctx.fillStyle = 'rgba(140, 230, 115, 0.45)';
+      ctx.fillStyle = 'rgba(72, 194, 106, 0.45)';
       ctx.beginPath();
       ctx.arc(0, 0, kr + 5.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    ctx.fillStyle = '#07170D';
+    ctx.fillStyle = '#060C09';
     ctx.beginPath();
     ctx.arc(0, 0, kr + 2.4, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = kFlash ? '#FFF6B8' : '#C9A84C';
+    ctx.fillStyle = kFlash ? '#FFE6C2' : '#354F41';
     ctx.beginPath();
     ctx.arc(0, 0, kr + 0.8, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#142A3D';
+    ctx.fillStyle = '#10242A';
     ctx.beginPath();
     ctx.arc(0, 0, kr - 1.4, 0, Math.PI * 2);
     ctx.fill();
@@ -2486,14 +1654,14 @@ export class Table4Renderer {
     drawTable4SpriteFrame(ctx, 'vineNode', tgFrame, 0, 0, 0.74);
     ctx.restore();
 
-    // 2 compact glowing upgrade pips stacked right beside VineNode (2 hits = Ball Upgrade)
+    // 2 compact upgrade pips beside Range Kicker
     ctx.save();
     for (let i = 0; i < 2; i++) {
       const px = kx + 13;
       const py = ky + (i === 0 ? -5 : 5);
       const lit = i < engine.vineNodeUpgradeHits;
-      ctx.fillStyle = lit ? '#F2C94C' : '#102F1C';
-      ctx.strokeStyle = lit ? '#FFF6B8' : '#48C26A';
+      ctx.fillStyle = lit ? '#F29A4C' : '#0E1F16';
+      ctx.strokeStyle = lit ? '#FFE6C2' : '#48C26A';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.arc(px, py, 2.8, 0, Math.PI * 2);
@@ -2509,7 +1677,7 @@ export class Table4Renderer {
     state: GameState,
     timeSec: number,
   ): void {
-    // 1. Faceted Emerald Crystal Slingshots inside beveled brass frames
+    // 1. Armored olive-gunmetal & phosphor-emerald slingshots
     for (const s of engine.slingshots) {
       const [v0, v1, v2] = s.vertices;
       const flash = s.flashMs > 0;
@@ -2517,24 +1685,22 @@ export class Table4Renderer {
       const cy = (v0.y + v1.y + v2.y) / 3;
       ctx.save();
 
-      // Beveled brass outer frame
       ctx.beginPath();
       ctx.moveTo(v0.x, v0.y);
       ctx.lineTo(v1.x, v1.y);
       ctx.lineTo(v2.x, v2.y);
       ctx.closePath();
       ctx.lineWidth = 6;
-      ctx.strokeStyle = '#07170D';
+      ctx.strokeStyle = '#060C09';
       ctx.stroke();
 
       ctx.lineWidth = 3.2;
-      ctx.strokeStyle = flash ? '#FFF6B8' : '#D9B150';
+      ctx.strokeStyle = flash ? '#F29A4C' : '#48C26A';
       ctx.stroke();
 
-      // Emerald crystal interior facets converging at centroid
       const facetCols = flash
-        ? ['#EBFFD6', '#A8FF99', '#6EEB7A']
-        : ['#2BD96E', '#1CA656', '#4FF288'];
+        ? ['#FFF0D6', '#F29A4C', '#48C26A']
+        : ['#1D362A', '#14261E', '#264536'];
       const verts = [v0, v1, v2];
       for (let i = 0; i < 3; i++) {
         const a = verts[i];
@@ -2548,57 +1714,55 @@ export class Table4Renderer {
         ctx.fill();
       }
 
-      // Crisp inner crystal highlight sheen
-      ctx.strokeStyle = 'rgba(235, 255, 224, 0.48)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(72, 194, 106, 0.38)';
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(v0.x, v0.y);
       ctx.lineTo(cx, cy);
       ctx.lineTo(v2.x, v2.y);
       ctx.stroke();
 
-      // Crimson-gold corner posts (4px radius matching compact physics corner posts)
+      // Corner anchor bolts (amber-capped steel posts)
       for (const v of s.vertices) {
-        ctx.fillStyle = '#E85D75';
-        ctx.strokeStyle = '#07170D';
+        ctx.fillStyle = '#F29A4C';
+        ctx.strokeStyle = '#060C09';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(v.x, v.y, 4.0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-
-        ctx.fillStyle = '#FFF0B8';
+        ctx.fillStyle = '#FFF0D6';
         ctx.beginPath();
-        ctx.arc(v.x - 1, v.y - 1, 1.3, 0, Math.PI * 2);
+        ctx.arc(v.x - 1, v.y - 1, 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // 2. A-P-E-X Bottom Rollover Medallions (faceted brass-rimmed emerald orbs)
+    // 2. S-Y-N-C Bottom Rollover Pads
     for (const lane of engine.bottomLanes) {
       const lit = lane.lit || lane.flashMs > 0;
       ctx.save();
       ctx.translate(lane.x, lane.y);
-      ctx.fillStyle = '#07170D';
+      ctx.fillStyle = '#060C09';
       ctx.beginPath();
       ctx.arc(0, 0, 10.6, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = lit ? '#FFF6B8' : '#C9A84C';
+      ctx.fillStyle = lit ? '#F29A4C' : '#354F41';
       ctx.beginPath();
       ctx.arc(0, 0, 9.6, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = lit ? '#68EB88' : '#123821';
+      ctx.fillStyle = lit ? '#48C26A' : '#10241A';
       ctx.beginPath();
       ctx.arc(0, 0, 8, 0, Math.PI * 2);
       ctx.fill();
-      drawPixelText(ctx, lane.label, 0, -3, lit ? '#07170D' : '#D4EDD9', 1, 'center');
+      drawPixelText(ctx, lane.label, 0, -3, lit ? '#060C09' : '#BFE8CA', 1, 'center');
       ctx.restore();
     }
 
-    // 2b. Shared 4-Pinball A-P-E-X Stage Insert Arc
+    // 2b. Shared 4-Pinball S-Y-N-C Stage Insert Arc
     const arcActivated =
       engine.petalRoulette.phase !== 'IDLE' ||
       (engine.bottomLanes.length === 4 && engine.bottomLanes.every((l) => l.lit));
@@ -2610,36 +1774,36 @@ export class Table4Renderer {
       litLaneCount: engine.bottomLanes.filter((l) => l.lit).length,
       arcActivated,
       nowMs: timeSec * 1000,
-      outlineColor: '#07170D',
-      trimIdleColor: '#C9A84C',
-      trimActiveColor: '#FFF6B8',
-      strobeFlashColor: '#8CE673',
-      unlitBottomColor: '#163522',
-      unlitCenterColor: '#204A30',
-      unlitTextColor: '#84A88D',
-      litRimColor: '#EBFFD6',
-      unlitTopColors: ['#4F2A26', '#1F4A40', '#233320', '#3F2D54'],
+      outlineColor: '#060C09',
+      trimIdleColor: '#3B5C4A',
+      trimActiveColor: '#F29A4C',
+      strobeFlashColor: '#48C26A',
+      unlitBottomColor: '#0F2219',
+      unlitCenterColor: '#193326',
+      unlitTextColor: '#7EA68C',
+      litRimColor: '#E8FCFF',
+      unlitTopColors: ['#4A2428', '#1A3E42', '#1F3624', '#382C4C'],
       letters: ['S', 'Y', 'N', 'C'],
     });
 
-    // 3. High-contrast sunlit outlane kickback pads (DropA -> DropB sprites)
+    // 3. Armored outlane kickback pads (gunmetal + phosphor-emerald)
     const armed = state.spinnerCharge >= 100;
     const drawKickback = (x: number, y: number, flashMs: number): void => {
       ctx.save();
       ctx.translate(x, y);
 
-      ctx.fillStyle = armed ? '#EBFFD6' : '#C8E6B5';
-      ctx.strokeStyle = armed ? '#F2C94C' : '#2E7346';
+      ctx.fillStyle = armed ? '#1F4D34' : '#14241C';
+      ctx.strokeStyle = armed ? '#48C26A' : '#324C3E';
       ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.roundRect(-12, -14, 24, 28, 5);
+      ctx.roundRect(-12, -14, 24, 28, 4);
       ctx.fill();
       ctx.stroke();
 
       if (armed || flashMs > 0) {
         const pulse = 0.6 + 0.4 * Math.sin(timeSec * 8);
-        ctx.strokeStyle = `rgba(242, 201, 76, ${pulse.toFixed(2)})`;
-        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = `rgba(242, 154, 76, ${pulse.toFixed(2)})`;
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.arc(0, 0, 13.5, 0, Math.PI * 2);
         ctx.stroke();
@@ -2655,23 +1819,23 @@ export class Table4Renderer {
     drawKickback(26, 766, engine.leftKickbackFlashMs);
     drawKickback(296, 766, engine.rightKickbackFlashMs);
 
-    // 4. Golden Center Drain Pin
+    // 4. Amber-Gold Center Drain Pin
     const pinR = state.getEffectiveCenterPinSpec().radius;
     const pinFlashing = engine.centerPinFlashMs > 0;
     if (state.easyMode || pinFlashing) {
       const pulse = pinFlashing ? 0.9 : 0.4 + 0.25 * Math.sin(timeSec * 6);
       ctx.save();
       ctx.strokeStyle = pinFlashing
-        ? `rgba(255, 246, 184, ${pulse.toFixed(2)})`
-        : `rgba(110, 240, 155, ${pulse.toFixed(2)})`;
+        ? `rgba(255, 230, 194, ${pulse.toFixed(2)})`
+        : `rgba(72, 194, 106, ${pulse.toFixed(2)})`;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(engine.centerPinPos.x, engine.centerPinPos.y, pinR + (pinFlashing ? 4.2 : 3.2), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
-    ctx.fillStyle = pinFlashing ? '#FFF6B8' : '#F2C94C';
-    ctx.strokeStyle = '#07170D';
+    ctx.fillStyle = pinFlashing ? '#FFE6C2' : '#F29A4C';
+    ctx.strokeStyle = '#060C09';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(engine.centerPinPos.x, engine.centerPinPos.y, pinR, 0, Math.PI * 2);
@@ -2702,18 +1866,18 @@ export class Table4Renderer {
       pr,
       engine.getActivePetalRouletteOptions(),
       {
-        vortexName: 'PETAL VORTEX',
-        bgDark: '#091F12',
-        bgFlash: '#1A4D2E',
-        coreColor: '#06140C',
-        ringColors: ['#123820', '#1B5430', '#0D2918', '#06140C'],
-        armMain: '#8CE673',
-        armAlt: '#F2C94C',
-        sparkMain: '#EBFFD6',
-        sparkAlt: '#FFE27A',
-        rimIdle: '#8CE673',
-        rimReveal: '#F2C94C',
-        textAccent: '#8CE673',
+        vortexName: 'SIM VORTEX',
+        bgDark: '#0A1611',
+        bgFlash: '#173828',
+        coreColor: '#060D09',
+        ringColors: ['#11281D', '#193C2A', '#0D1E16', '#060D09'],
+        armMain: '#48C26A',
+        armAlt: '#F29A4C',
+        sparkMain: '#E8FCFF',
+        sparkAlt: '#FFE6C2',
+        rimIdle: '#48C26A',
+        rimReveal: '#F29A4C',
+        textAccent: '#48C26A',
       },
       timeSec,
       cap
@@ -2760,12 +1924,12 @@ export class Table4Renderer {
     }
 
     ctx.save();
-    // 1. Bottom-to-top power chevrons cleanly ABOVE the resting ball (y = 746..682)
+    // 1. Bottom-to-top power chevrons cleanly above resting ball
     if (pullRatio > 0.05) {
       const activeBars = Math.ceil(pullRatio * 5);
       for (let i = 0; i < 5; i++) {
         const cy = 746 - i * 16;
-        ctx.strokeStyle = i < activeBars ? '#F2C94C' : 'rgba(72, 194, 106, 0.25)';
+        ctx.strokeStyle = i < activeBars ? '#F29A4C' : 'rgba(72, 194, 106, 0.25)';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(cx - 7, cy + 4);
@@ -2775,96 +1939,72 @@ export class Table4Renderer {
       }
     }
 
-    // 2. Compact mossy bamboo landing ledge/floor pad for TunnelActor (x = 321..347, y = 865..874)
-    ctx.fillStyle = '#07170D';
+    // 2. Dark steel tactical launch rail floor pad (x = 321..347, y = 865..874)
+    ctx.fillStyle = '#060C09';
     ctx.fillRect(321, 865, 26, 9);
-    ctx.fillStyle = '#3C2A1A';
-    ctx.fillRect(322, 868, 24, 5);
-    ctx.fillStyle = '#2E8A44';
-    ctx.fillRect(322, 865, 24, 4);
-    ctx.fillStyle = '#5AD168';
-    ctx.fillRect(323, 866, 7, 1.5);
-    ctx.fillRect(334, 866, 9, 1.5);
+    ctx.fillStyle = '#1E2E26';
+    ctx.fillRect(322, 866, 24, 7);
+    ctx.fillStyle = '#48C26A';
+    ctx.fillRect(323, 866, 6, 1.5);
+    ctx.fillRect(339, 866, 6, 1.5);
+    ctx.fillStyle = '#F29A4C';
+    ctx.fillRect(331, 866, 6, 1.5);
 
-    // 3. Helper: 3-pass crisp-outlined emerald vine (zero shadowBlur)
-    const strokeCrispVine = (buildPath: () => void): void => {
+    // 3. Helper: 3-pass armored fiber tether cable (zero shadowBlur)
+    const strokeFiberCable = (buildPath: () => void): void => {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 4.6;
+      ctx.strokeStyle = '#060C09';
+      ctx.lineWidth = 4.4;
       ctx.beginPath();
       buildPath();
       ctx.stroke();
-
-      ctx.strokeStyle = '#247A36';
+      ctx.strokeStyle = '#2B4237';
       ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      buildPath();
       ctx.stroke();
-
-      ctx.save();
-      ctx.translate(-0.5, 0);
-      ctx.strokeStyle = '#5AD168';
+      ctx.strokeStyle = '#5CE1E6';
       ctx.lineWidth = 1.0;
-      ctx.beginPath();
-      buildPath();
       ctx.stroke();
-      ctx.restore();
     };
 
-    const drawTipLeaf = (lx: number, ly: number, dir: -1 | 1, tilt: number): void => {
-      ctx.save();
-      ctx.translate(lx, ly);
-      ctx.rotate(dir * tilt);
-      ctx.fillStyle = '#2E8A44';
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, 2);
-      ctx.quadraticCurveTo(dir * 3.8, -1, dir * 2.2, -5.2);
-      ctx.quadraticCurveTo(-dir * 1.4, -2.6, 0, 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+    const drawClampNode = (lx: number, ly: number): void => {
+      ctx.fillStyle = '#060C09';
+      ctx.fillRect(lx - 2.5, ly - 2.5, 5, 5);
+      ctx.fillStyle = '#F29A4C';
+      ctx.fillRect(lx - 1.5, ly - 1.5, 3, 3);
     };
 
-    // 4. Dynamic crisp-outlined twin vines anchored from TunnelActor's collar to tipY (before drawBalls)
+    // 4. Twin armored fiber tether cables anchored to launch cradle tipY
     if (isWhipShot) {
-      // Mid-air X-Ramp Rescue: twin taut vines straight up to projectile
       const px = engine.rescueBoost.projX;
       const py = engine.rescueBoost.projY;
       for (const side of [-1, 1] as const) {
-        strokeCrispVine(() => {
+        strokeFiberCable(() => {
           ctx.moveTo(cx + side * 4.5, bodyY - 4);
           ctx.lineTo(px + side * 4, py);
         });
       }
-      ctx.fillStyle = '#8CE673';
+      ctx.fillStyle = '#5CE1E6';
       ctx.beginPath();
-      ctx.arc(px, py, 8.5, 0, Math.PI * 2);
+      ctx.arc(px, py, 8.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#FFF6B8';
-      ctx.strokeStyle = '#07170D';
+      ctx.fillStyle = '#E8FCFF';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(px, py, 4.8, 0, Math.PI * 2);
+      ctx.arc(px, py, 4.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else if (isLaunching) {
-      // Launching: taut vertical twin vines shooting upward + emerald motion streaks
       const tipTop = tipY - 4;
       for (const side of [-1, 1] as const) {
         const vx = cx + side * 5.5;
-        strokeCrispVine(() => {
+        strokeFiberCable(() => {
           ctx.moveTo(cx + side * 5, bodyY - 2);
           ctx.lineTo(vx, tipTop);
         });
-        drawTipLeaf(vx + side * 1.5, tipTop - 1, side, 0.36);
-
-        // Crisp vertical launch motion streaks
-        ctx.strokeStyle = 'rgba(140, 230, 115, 0.55)';
+        drawClampNode(vx, tipTop);
+        ctx.strokeStyle = 'rgba(92, 225, 230, 0.55)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.moveTo(cx + side * 9.5, tipTop + 18);
@@ -2872,16 +2012,14 @@ export class Table4Renderer {
         ctx.stroke();
       }
     } else {
-      // Idle / Pulling cubic Bézier twin vines + cradle saddle under ball bottom
       const t = isPulling ? Math.min(1, rawPull) : 0;
       const bowX = 9.5 + 2.5 * t;
       const lowDip = isPulling ? 8 * t : 0;
       const cradleY = tipY + 1;
 
-      // Subtle connecting horizontal vine cradle saddle directly under the ball
-      strokeCrispVine(() => {
+      strokeFiberCable(() => {
         ctx.moveTo(cx - 5.5, cradleY);
-        ctx.quadraticCurveTo(cx, tipY + 2.5, cx + 5.5, cradleY);
+        ctx.lineTo(cx + 5.5, cradleY);
       });
 
       for (const side of [-1, 1] as const) {
@@ -2891,33 +2029,29 @@ export class Table4Renderer {
         const c1y = ay + lowDip - (ay - cradleY) * 0.22;
         const c2x = Math.max(322.5, Math.min(345.5, cx + side * (bowX - 1.2)));
         const c2y = cradleY + (ay - cradleY) * 0.34;
-        const ex = cx + side * 5.5;
-        const ey = cradleY;
-
-        strokeCrispVine(() => {
+        strokeFiberCable(() => {
           ctx.moveTo(ax, ay);
-          ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey);
+          ctx.bezierCurveTo(c1x, c1y, c2x, c2y, cx + side * 5.5, cradleY);
         });
-        // Small flared vine leaf-tips curling gently up/out at (cx ± 7.5, tipY - 3)
-        drawTipLeaf(cx + side * 7.2, tipY - 1.5, side, 0.58);
+        drawClampNode(cx + side * 6.5, cradleY);
       }
     }
 
-    // 5. Animated 4-frame TunnelActor plunger character sitting cleanly over vine root anchors
+    // 5. Animated 4-frame TunnelActor launch unit sprite
     drawTable4SpriteFrame(ctx, 'tunnelActor', frameIdx, cx, bodyY, 1);
 
     // 6. Weak-pull Mid-Air X-Ramp Rescue Emblem
     if (engine.rescueBoost.armed) {
       const blink = Math.floor(timeSec * 8) % 2 === 0;
-      ctx.fillStyle = blink ? '#8CE673' : '#26783E';
-      ctx.strokeStyle = '#07170D';
+      ctx.fillStyle = blink ? '#48C26A' : '#1E4F32';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.roundRect(240, 420, 68, 26, 5);
+      ctx.roundRect(240, 420, 68, 26, 4);
       ctx.fill();
       ctx.stroke();
-      drawPixelText(ctx, 'TAP!', 274, 425, '#07170D', 1, 'center');
-      drawPixelText(ctx, 'X-RAMP', 274, 434, '#07170D', 1, 'center');
+      drawPixelText(ctx, 'TAP!', 274, 425, '#060C09', 1, 'center');
+      drawPixelText(ctx, 'X-RAMP', 274, 434, '#060C09', 1, 'center');
     }
 
     ctx.restore();
@@ -3132,48 +2266,47 @@ export class Table4Renderer {
       ctx.stroke();
 
       // 2. Crisp dark outer pixel-art outline
-      ctx.strokeStyle = '#07170D';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 16;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, startRad, endRad);
       ctx.stroke();
 
-      // 3. Beveled antique brass outer rim + bright upper-edge gold highlight
-      ctx.strokeStyle = '#B89238';
+      // 3. Armored gunmetal steel outer rim + phosphor-emerald edge highlight
+      ctx.strokeStyle = '#2B3E34';
       ctx.lineWidth = 13;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, startRad, endRad);
       ctx.stroke();
 
-      ctx.strokeStyle = '#F2C94C';
+      ctx.strokeStyle = '#48C26A';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(cx - 0.8, cy - 1.1, radius + 4.8, startRad, endRad);
+      ctx.arc(cx - 0.5, cy - 0.6, radius + 4.8, startRad, endRad);
       ctx.stroke();
 
-      // 4. Inner dark stone recess groove
-      ctx.strokeStyle = '#07170D';
+      // 4. Inner dark recess channel
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 8.8;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, startRad, endRad);
       ctx.stroke();
 
-      // 5. Dark-green carved stone body
-      ctx.strokeStyle = '#1B452E';
+      // 5. Armored slate-emerald shield body
+      ctx.strokeStyle = '#182C23';
       ctx.lineWidth = 6.6;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, startRad, endRad);
       ctx.stroke();
 
-      // Thin pale-jade inner stone bevel
-      ctx.strokeStyle = 'rgba(140, 230, 115, 0.28)';
+      ctx.strokeStyle = 'rgba(92, 225, 230, 0.35)';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.arc(cx, cy, radius - 2.3, startRad + 0.06, endRad - 0.06);
       ctx.stroke();
 
-      // Radial stone-block mortar joints
-      ctx.strokeStyle = '#091F14';
+      // Armor plate seam joints
+      ctx.strokeStyle = '#091410';
       ctx.lineWidth = 1.15;
       for (const frac of [0.22, 0.48, 0.74]) {
         const a = startRad + frac * (endRad - startRad);
@@ -3183,63 +2316,38 @@ export class Table4Renderer {
         ctx.stroke();
       }
 
-      // 6. Subtle pixel-art moss clusters tucked organically onto the stone/brass rim
-      const mossSpots =
-        side === 'left'
-          ? [
-              { frac: 0.14, rOff: 4.6, rx: 4.2, ry: 2.0 },
-              { frac: 0.62, rOff: -4.2, rx: 3.8, ry: 1.8 },
-              { frac: 0.86, rOff: 4.4, rx: 3.4, ry: 1.7 },
-            ]
-          : [
-              { frac: 0.16, rOff: -4.2, rx: 3.6, ry: 1.7 },
-              { frac: 0.42, rOff: 4.6, rx: 4.2, ry: 2.0 },
-              { frac: 0.84, rOff: 4.4, rx: 3.8, ry: 1.8 },
-            ];
-      for (const m of mossSpots) {
-        const a = startRad + m.frac * (endRad - startRad);
-        const mx = cx + Math.cos(a) * (radius + m.rOff);
-        const my = cy + Math.sin(a) * (radius + m.rOff);
-        ctx.save();
-        ctx.translate(mx, my);
-        ctx.rotate(a + Math.PI * 0.5);
-        ctx.fillStyle = '#3FA857';
-        ctx.strokeStyle = '#07170D';
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, m.rx, m.ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = '#6AD16E';
-        ctx.beginPath();
-        ctx.ellipse(-1, -0.5, m.rx * 0.45, m.ry * 0.45, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+      // 6. Raised amber status LEDs recessed along shield arc
+      for (const frac of [0.2, 0.5, 0.8]) {
+        const a = startRad + frac * (endRad - startRad);
+        const mx = cx + Math.cos(a) * radius;
+        const my = cy + Math.sin(a) * radius;
+        ctx.fillStyle = side === 'left' ? '#E85D75' : '#5CE1E6';
+        ctx.fillRect(mx - 1.3, my - 1.3, 2.6, 2.6);
       }
 
-      // 7. Raised gold rivets centered in both rounded endcaps
+      // 7. Steel bolt endcaps centered at both arc termini
       for (const endRadPt of [startRad, endRad]) {
         const rx = cx + Math.cos(endRadPt) * radius;
         const ry = cy + Math.sin(endRadPt) * radius;
-        ctx.fillStyle = '#07170D';
+        ctx.fillStyle = '#060C09';
         ctx.beginPath();
         ctx.arc(rx, ry, 3.1, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#E8C560';
+        ctx.fillStyle = '#F29A4C';
         ctx.beginPath();
-        ctx.arc(rx, ry, 2.1, 0, Math.PI * 2);
+        ctx.arc(rx, ry, 2.0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = '#FFF6B8';
+        ctx.fillStyle = '#FFF0D6';
         ctx.beginPath();
-        ctx.arc(rx - 0.6, ry - 0.6, 0.85, 0, Math.PI * 2);
+        ctx.arc(rx - 0.5, ry - 0.5, 0.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // 8. Brief bright brass rim glint on hit
+      // 8. Brief bright phosphor flash on shield impact
       const flashMs = engine.centerNodeWallFlashMs[side];
       if (flashMs > 0) {
         const alpha = Math.min(1, flashMs / 180) * 0.85;
-        ctx.strokeStyle = `rgba(255, 246, 184, ${alpha.toFixed(3)})`;
+        ctx.strokeStyle = `rgba(232, 252, 255, ${alpha.toFixed(3)})`;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.arc(cx, cy, radius + 5.6, startRad, endRad);
@@ -3260,7 +2368,7 @@ export class Table4Renderer {
     const rightPts = engine.sunbeamTrellisRLPoints;
     const halfW = 6.5;
 
-    // --- 1. Drop Shadows & Brass Support Stilts Cache (drawn BELOW floor balls) ---
+    // --- 1. Drop Shadows & Gunmetal Steel Support Stilts Cache (drawn BELOW floor balls) ---
     const shCanvas = document.createElement('canvas');
     shCanvas.width = CANVAS_WIDTH;
     shCanvas.height = WORLD_HEIGHT;
@@ -3270,7 +2378,6 @@ export class Table4Renderer {
       sg.lineCap = 'round';
       sg.lineJoin = 'round';
 
-      // Wider offset drop shadows (unified top-left skylight direction)
       for (const pts of [leftPts, rightPts]) {
         if (pts.length < 2) continue;
         sg.beginPath();
@@ -3280,196 +2387,103 @@ export class Table4Renderer {
           if (i === 0) sg.moveTo(sx, sy);
           else sg.lineTo(sx, sy);
         }
-        sg.strokeStyle = 'rgba(4, 14, 8, 0.42)';
+        sg.strokeStyle = 'rgba(3, 8, 6, 0.48)';
         sg.lineWidth = 19;
         sg.stroke();
-
-        sg.strokeStyle = 'rgba(2, 10, 5, 0.34)';
+        sg.strokeStyle = 'rgba(2, 6, 4, 0.36)';
         sg.lineWidth = 11;
         sg.stroke();
       }
 
-      // 3 symmetrical vertical brass support stilts per rail anchored to stone-floor foot-pads
+      // 3 symmetrical vertical gunmetal steel support stilts per rail
       const stiltSpecs: ReadonlyArray<{ idx: number; dropPx: number }> = [
-        { idx: 24, dropPx: 28 }, // upper inner bend
-        { idx: 14, dropPx: 38 }, // mid outer belly
-        { idx: 6, dropPx: 30 },  // lower inward curve
+        { idx: 24, dropPx: 28 },
+        { idx: 14, dropPx: 38 },
+        { idx: 6, dropPx: 30 },
       ];
-      const drawStilt = (anchorX: number, anchorY: number, dropPx: number): void => {
+      const drawStilt = (anchorX: number, anchorY: number, dropPx: number, accent: string): void => {
         const floorY = anchorY + dropPx;
 
-        // Ground shadow ellipse under foot-pad
-        sg.fillStyle = 'rgba(4, 14, 8, 0.5)';
+        sg.fillStyle = 'rgba(3, 8, 6, 0.55)';
         sg.beginPath();
         sg.ellipse(anchorX + 2.5, floorY + 2, 6.2, 3.0, 0, 0, Math.PI * 2);
         sg.fill();
 
-        // Circular stone-floor brass foot-pad
-        sg.fillStyle = '#07170D';
+        // Bolted steel foot-pad
+        sg.fillStyle = '#060C09';
         sg.beginPath();
         sg.ellipse(anchorX, floorY, 5.4, 3.1, 0, 0, Math.PI * 2);
         sg.fill();
-        sg.fillStyle = '#C9A84C';
+        sg.fillStyle = '#2B3E34';
         sg.beginPath();
         sg.ellipse(anchorX, floorY - 0.3, 4.1, 2.2, 0, 0, Math.PI * 2);
         sg.fill();
-        sg.fillStyle = '#F2C94C';
-        sg.beginPath();
-        sg.ellipse(anchorX - 0.8, floorY - 0.9, 2.1, 1.0, 0, 0, Math.PI * 2);
-        sg.fill();
+        sg.fillStyle = accent;
+        sg.fillRect(anchorX - 1.5, floorY - 1.0, 3, 1.4);
 
-        // Vertical brass stilt shaft
-        sg.strokeStyle = '#07170D';
+        // Vertical gunmetal steel stilt shaft
+        sg.strokeStyle = '#060C09';
         sg.lineWidth = 4.4;
         sg.beginPath();
         sg.moveTo(anchorX, anchorY + 2);
         sg.lineTo(anchorX, floorY - 1);
         sg.stroke();
-
-        sg.strokeStyle = '#9C782C';
+        sg.strokeStyle = '#33483C';
         sg.lineWidth = 2.4;
-        sg.beginPath();
-        sg.moveTo(anchorX, anchorY + 2);
-        sg.lineTo(anchorX, floorY - 1);
         sg.stroke();
-
-        sg.strokeStyle = '#FFF0A8';
-        sg.lineWidth = 0.95;
+        sg.strokeStyle = '#6B8878';
+        sg.lineWidth = 0.9;
         sg.beginPath();
         sg.moveTo(anchorX - 0.7, anchorY + 3);
         sg.lineTo(anchorX - 0.7, floorY - 2);
         sg.stroke();
 
-        // Tiny brass collar bracket meeting rail underside
-        sg.fillStyle = '#07170D';
+        // Collar clamp bracket
+        sg.fillStyle = '#060C09';
         sg.fillRect(anchorX - 3.6, anchorY + 1, 7.2, 3.6);
-        sg.fillStyle = '#E8C560';
+        sg.fillStyle = accent;
         sg.fillRect(anchorX - 2.6, anchorY + 1.8, 5.2, 2.0);
       };
 
       for (const spec of stiltSpecs) {
         const lp = leftPts[Math.min(leftPts.length - 1, spec.idx)];
         if (!lp) continue;
-        drawStilt(lp.x, lp.y, spec.dropPx);
-        drawStilt(322 - lp.x, lp.y, spec.dropPx);
+        drawStilt(lp.x, lp.y, spec.dropPx, '#E85D75');
+        drawStilt(322 - lp.x, lp.y, spec.dropPx, '#5CE1E6');
       }
-
       sg.restore();
     }
     this.railwayShadowStiltsCache = shCanvas;
 
-    // --- 2. Overgrown Botanical Twin S-Curve Track Cache (drawn ABOVE floor balls) ---
+    // --- 2. Red-Team / Blue-Team Armored Fiber-Optic S-Curve Data Railways ---
     const trCanvas = document.createElement('canvas');
     trCanvas.width = CANVAS_WIDTH;
     trCanvas.height = WORLD_HEIGHT;
     const tg = trCanvas.getContext('2d');
     if (tg) {
-      const drawScrollFinial = (x: number, y: number, angleRad: number, curlSign: number): void => {
-        tg.save();
-        tg.translate(x, y);
-        tg.rotate(angleRad);
-        const cx = 3.2;
-        const cy = curlSign * 3.0;
-        const r = 2.8;
-        const startA = curlSign > 0 ? -Math.PI * 0.55 : Math.PI * 0.55;
-        const endA = curlSign > 0 ? Math.PI * 1.1 : -Math.PI * 1.1;
-
-        tg.strokeStyle = '#07170D';
-        tg.lineWidth = 3.4;
-        tg.lineCap = 'round';
-        tg.beginPath();
-        tg.arc(cx, cy, r, startA, endA, curlSign < 0);
-        tg.stroke();
-
-        tg.strokeStyle = '#F2C94C';
-        tg.lineWidth = 1.8;
-        tg.beginPath();
-        tg.arc(cx, cy, r, startA, endA, curlSign < 0);
-        tg.stroke();
-
-        tg.fillStyle = '#FFF6B8';
-        tg.beginPath();
-        tg.arc(cx + Math.cos(endA) * r, cy + Math.sin(endA) * r, 0.9, 0, Math.PI * 2);
-        tg.fill();
-        tg.restore();
-      };
-
-      const drawFernFrond = (
-        fx: number,
-        fy: number,
-        ang: number,
-        len: number,
-        shade: string,
+      const drawFiberRail = (
+        pts: readonly Vec2[],
+        railMain: string,
+        railHighlight: string,
+        rungCol: string,
+        ledCol: string,
       ): void => {
-        tg.save();
-        tg.translate(fx, fy);
-        tg.rotate(ang);
-        tg.strokeStyle = '#07170D';
-        tg.lineWidth = 1.9;
-        tg.beginPath();
-        tg.moveTo(0, 0);
-        tg.lineTo(len, 0);
-        tg.stroke();
-        tg.strokeStyle = '#8CE673';
-        tg.lineWidth = 0.85;
-        tg.stroke();
-        for (let d = 3; d < len - 1; d += 3.2) {
-          const w = (1 - d / len) * 3.8 + 1.1;
-          tg.fillStyle = shade;
-          tg.strokeStyle = '#07170D';
-          tg.lineWidth = 0.65;
-          for (const s of [-1, 1]) {
-            tg.beginPath();
-            tg.ellipse(d, s * w * 0.52, 2.0, w * 0.48, s * 0.52, 0, Math.PI * 2);
-            tg.fill();
-            tg.stroke();
-          }
-        }
-        tg.restore();
-      };
-
-      const drawBlossom = (bx: number, by: number, petalColor: string): void => {
-        tg.save();
-        tg.translate(bx, by);
-        const petals = 5;
-        for (let p = 0; p < petals; p++) {
-          const a = (p * Math.PI * 2) / petals;
-          const px = Math.cos(a) * 2.1;
-          const py = Math.sin(a) * 2.1;
-          tg.fillStyle = petalColor;
-          tg.strokeStyle = '#07170D';
-          tg.lineWidth = 0.6;
-          tg.beginPath();
-          tg.arc(px, py, 1.4, 0, Math.PI * 2);
-          tg.fill();
-          tg.stroke();
-        }
-        tg.fillStyle = '#FFE066';
-        tg.beginPath();
-        tg.arc(0, 0, 1.15, 0, Math.PI * 2);
-        tg.fill();
-        tg.restore();
-      };
-
-      const drawOvergrownRail = (pts: readonly Vec2[], seedOffset: number, mirrorSign: 1 | -1): void => {
         if (pts.length < 2) return;
         tg.save();
         tg.lineCap = 'round';
         tg.lineJoin = 'round';
 
         const normals: Vec2[] = [];
-        const tangents: Vec2[] = [];
         for (let i = 0; i < pts.length; i++) {
           const prev = pts[Math.max(0, i - 1)];
           const next = pts[Math.min(pts.length - 1, i + 1)];
           const dx = next.x - prev.x;
           const dy = next.y - prev.y;
           const len = Math.hypot(dx, dy) || 1;
-          tangents.push({ x: dx / len, y: dy / len });
           normals.push({ x: -dy / len, y: dx / len });
         }
 
-        // a) Uniform ~14px brass/wood cross-rungs
+        // a) Uniform ~14px steel tie-brackets with center fiber LED pip
         let accum = 0;
         for (let i = 1; i < pts.length; i++) {
           const a = pts[i - 1];
@@ -3483,31 +2497,21 @@ export class Table4Renderer {
             const y0 = b.y - n.y * halfW;
             const x1 = b.x + n.x * halfW;
             const y1 = b.y + n.y * halfW;
-
-            tg.strokeStyle = '#07170D';
-            tg.lineWidth = 3.6;
+            tg.strokeStyle = '#060C09';
+            tg.lineWidth = 3.8;
             tg.beginPath();
             tg.moveTo(x0, y0);
             tg.lineTo(x1, y1);
             tg.stroke();
-
-            tg.strokeStyle = '#9C7430';
-            tg.lineWidth = 1.9;
-            tg.beginPath();
-            tg.moveTo(x0, y0);
-            tg.lineTo(x1, y1);
+            tg.strokeStyle = rungCol;
+            tg.lineWidth = 2.0;
             tg.stroke();
-
-            tg.strokeStyle = '#E8C560';
-            tg.lineWidth = 0.75;
-            tg.beginPath();
-            tg.moveTo(x0, y0 - 0.6);
-            tg.lineTo(x1, y1 - 0.6);
-            tg.stroke();
+            tg.fillStyle = ledCol;
+            tg.fillRect(Math.round(b.x - 1), Math.round(b.y - 1), 2, 2);
           }
         }
 
-        // b) Twin golden wireform rails with crisp bright top specular highlights
+        // b) Twin armored fiber-optic wireform rails
         for (const side of [-1, 1] as const) {
           const traceRail = (offX: number, offY: number): void => {
             tg.beginPath();
@@ -3519,122 +2523,38 @@ export class Table4Renderer {
             }
           };
           traceRail(0, 0);
-          tg.strokeStyle = '#07170D';
+          tg.strokeStyle = '#060C09';
           tg.lineWidth = 4.6;
           tg.stroke();
-
-          tg.strokeStyle = '#C9A84C';
+          tg.strokeStyle = railMain;
           tg.lineWidth = 2.6;
           tg.stroke();
-
-          traceRail(-0.35, -0.7);
-          tg.strokeStyle = '#FFF6B8';
-          tg.lineWidth = 1.1;
+          traceRail(-0.3, -0.6);
+          tg.strokeStyle = railHighlight;
+          tg.lineWidth = 1.05;
           tg.stroke();
         }
 
-        // c) Curled open brass scroll finials at BOTH top exit and bottom entry (no top arches)
-        const nStart = normals[0];
-        const tStart = tangents[0];
-        const angStart = Math.atan2(-tStart.y, -tStart.x);
-        drawScrollFinial(pts[0].x - nStart.x * halfW, pts[0].y - nStart.y * halfW, angStart, -1);
-        drawScrollFinial(pts[0].x + nStart.x * halfW, pts[0].y + nStart.y * halfW, angStart, 1);
-
-        const last = pts.length - 1;
-        const nEnd = normals[last];
-        const tEnd = tangents[last];
-        const angEnd = Math.atan2(tEnd.y, tEnd.x);
-        drawScrollFinial(pts[last].x - nEnd.x * halfW, pts[last].y - nEnd.y * halfW, angEnd, -1);
-        drawScrollFinial(pts[last].x + nEnd.x * halfW, pts[last].y + nEnd.y * halfW, angEnd, 1);
-
-        // d) Layered weaving vine strands wrapping organically around both rails
-        const vineSpecs = [
-          { freq: 0.72, phase: 0.2, amp: halfW + 1.8, col: '#1D5E2F', w: 2.2 },
-          { freq: 0.94, phase: 2.1, amp: halfW + 1.2, col: '#349448', w: 1.7 },
-          { freq: 1.22, phase: 4.0, amp: halfW + 0.6, col: '#6AD16E', w: 1.1 },
-        ];
-        for (const vs of vineSpecs) {
-          const traceVine = (): void => {
-            tg.beginPath();
-            for (let i = 1; i < pts.length - 1; i++) {
-              const weave = Math.sin(i * vs.freq + vs.phase) * vs.amp * mirrorSign;
-              const vx = pts[i].x + normals[i].x * weave;
-              const vy = pts[i].y + normals[i].y * weave;
-              if (i === 1) tg.moveTo(vx, vy);
-              else tg.lineTo(vx, vy);
-            }
-          };
-          traceVine();
-          tg.strokeStyle = '#07170D';
-          tg.lineWidth = vs.w + 1.4;
-          tg.stroke();
-          tg.strokeStyle = vs.col;
-          tg.lineWidth = vs.w;
-          tg.stroke();
+        // c) Bolted steel terminal collars at top exit and bottom entry
+        for (const idx of [0, pts.length - 1]) {
+          const p = pts[idx];
+          const n = normals[idx];
+          for (const side of [-1, 1] as const) {
+            const cx = p.x + n.x * halfW * side;
+            const cy = p.y + n.y * halfW * side;
+            tg.fillStyle = '#060C09';
+            tg.fillRect(cx - 2.6, cy - 2.6, 5.2, 5.2);
+            tg.fillStyle = railHighlight;
+            tg.fillRect(cx - 1.4, cy - 1.4, 2.8, 2.8);
+          }
         }
-
-        // e) Mossy tufts hugging rungs and rail edges
-        for (let i = 2; i < pts.length - 2; i += 3) {
-          const r = hash2d(i + 5, seedOffset + 11);
-          const side = r > 0.5 ? 1 : -1;
-          const mx = pts[i].x + normals[i].x * (halfW * side + (r - 0.5) * 4);
-          const my = pts[i].y + normals[i].y * (halfW * side + (r - 0.5) * 4);
-          tg.fillStyle = r > 0.62 ? '#7AC758' : '#56A844';
-          tg.strokeStyle = '#07170D';
-          tg.lineWidth = 0.7;
-          tg.beginPath();
-          tg.ellipse(mx, my, 3.0 + r * 1.4, 1.8 + r * 0.7, r * Math.PI, 0, Math.PI * 2);
-          tg.fill();
-          tg.stroke();
-        }
-
-        // f) Outward-sweeping jagged fern fronds & paired leaf clusters
-        const frondIndices = [4, 7, 10, 13, 16, 19, 22, 25, 28];
-        for (const fi of frondIndices) {
-          if (fi >= pts.length - 2) continue;
-          const r = hash2d(fi + 2, seedOffset + 31);
-          const baseSide = (fi % 2 === 0 ? -1 : 1) * mirrorSign;
-          const outNx = normals[fi].x * baseSide;
-          const outNy = normals[fi].y * baseSide;
-          const fx = pts[fi].x + outNx * (halfW + 0.6);
-          const fy = pts[fi].y + outNy * (halfW + 0.6);
-          const outAng = Math.atan2(outNy, outNx) + (r - 0.5) * 0.55;
-          const shade = fi % 3 === 0 ? '#1F6E38' : fi % 3 === 1 ? '#2E8E49' : '#48C26A';
-          drawFernFrond(fx, fy, outAng, 9.5 + r * 5.0, shade);
-        }
-
-        // Secondary crisp paired leaves along the S-curve
-        for (let i = 3; i < pts.length - 2; i += 2) {
-          const r = hash2d(i * 3, seedOffset + 57);
-          const side = (i % 4 === 3 ? 1 : -1) * mirrorSign;
-          const lx = pts[i].x + normals[i].x * (halfW + 1.8) * side;
-          const ly = pts[i].y + normals[i].y * (halfW + 1.8) * side;
-          const tangAng = Math.atan2(tangents[i].y, tangents[i].x);
-          tg.fillStyle = r > 0.55 ? '#8CE673' : '#48C26A';
-          tg.strokeStyle = '#07170D';
-          tg.lineWidth = 0.75;
-          tg.beginPath();
-          tg.ellipse(lx, ly, 3.2, 1.7, tangAng + side * 0.65, 0, Math.PI * 2);
-          tg.fill();
-          tg.stroke();
-        }
-
-        // g) Sparse small 5-petal pixel blossoms (pastel yellow, coral pink, lavender/blue)
-        const blossomColors = ['#FFF08A', '#F28C9F', '#B5C7FF', '#FFF08A', '#F28C9F', '#B5C7FF'];
-        const blossomIndices = [5, 11, 15, 20, 24, 29];
-        blossomIndices.forEach((bi, bIdx) => {
-          if (bi >= pts.length - 1) return;
-          const side = (bIdx % 2 === 0 ? 1 : -1) * mirrorSign;
-          const bx = pts[bi].x + normals[bi].x * (halfW + 1.6) * side;
-          const by = pts[bi].y + normals[bi].y * (halfW + 1.6) * side;
-          drawBlossom(bx, by, blossomColors[bIdx % blossomColors.length]);
-        });
-
         tg.restore();
       };
 
-      drawOvergrownRail(leftPts, 17, 1);
-      drawOvergrownRail(rightPts, 43, -1);
+      // Red-Team Fiber Railway (left S-curve: crimson #E85D75 / amber #F29A4C)
+      drawFiberRail(leftPts, '#E85D75', '#F29A4C', '#384640', '#F29A4C');
+      // Blue-Team Fiber Railway (right S-curve: cyan #5CE1E6 / phosphor emerald #48C26A)
+      drawFiberRail(rightPts, '#5CE1E6', '#48C26A', '#2B3E36', '#48C26A');
     }
     this.railwayTrackCache = trCanvas;
   }
@@ -3831,7 +2751,6 @@ export class Table4Renderer {
       rungColor: string,
       glowActive: boolean,
       shadowOffset?: { x: number; y: number },
-      wrapVines = false,
     ): void => {
       if (pts.length < 2) return;
       ctx.save();
@@ -3897,54 +2816,6 @@ export class Table4Renderer {
         ctx.strokeStyle = glowActive ? '#FFF6B8' : railColor;
         ctx.lineWidth = 2.2;
         ctx.stroke();
-      }
-
-      // Creeping emerald vines & pixel leaves wrapped gently around Vine Bridge
-      if (wrapVines) {
-        ctx.strokeStyle = '#2B7D3E';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let i = 0; i < pts.length; i++) {
-          const prev = pts[Math.max(0, i - 1)];
-          const next = pts[Math.min(pts.length - 1, i + 1)];
-          const dx = next.x - prev.x;
-          const dy = next.y - prev.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const nx = -dy / len;
-          const ny = dx / len;
-          const weave = Math.sin(i * 0.95) * (halfW + 1.5);
-          const vx = pts[i].x + nx * weave;
-          const vy = pts[i].y + ny * weave;
-          if (i === 0) ctx.moveTo(vx, vy);
-          else ctx.lineTo(vx, vy);
-        }
-        ctx.stroke();
-
-        for (let i = 2; i < pts.length - 2; i += 4) {
-          const prev = pts[i - 1];
-          const next = pts[i + 1];
-          const dx = next.x - prev.x;
-          const dy = next.y - prev.y;
-          const len = Math.hypot(dx, dy) || 1;
-          const nx = -dy / len;
-          const ny = dx / len;
-          const side = i % 8 === 2 ? 1 : -1;
-          ctx.fillStyle = i % 8 === 2 ? '#6AD16E' : '#48C26A';
-          ctx.strokeStyle = '#07170D';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.ellipse(
-            pts[i].x + nx * (halfW + 2.5) * side,
-            pts[i].y + ny * (halfW + 2.5) * side,
-            3.6,
-            2.1,
-            Math.atan2(dy, dx) + side * 0.65,
-            0,
-            Math.PI * 2,
-          );
-          ctx.fill();
-          ctx.stroke();
-        }
       }
       ctx.restore();
     };
@@ -4024,8 +2895,8 @@ export class Table4Renderer {
     const vineGlow = vineRiding || engine.vineBridgeFlashMs > 0 || vinePrimed;
     const trellisGlow = trellisRiding || engine.trellisFlashMs > 0 || trellisPrimed;
 
-    // 1. Pedestal3 Outer-Arch Canopy Skyway (antique brass rails + flared crown drop-mouth endcap)
-    drawTwinWireform(engine.skywayPoints, '#C9A84C', 'rgba(140, 230, 115, 0.72)', skyGlow);
+    // 1. Armored Gunmetal/Emerald Skyway Wireform
+    drawTwinWireform(engine.skywayPoints, '#3B5C4A', 'rgba(72, 194, 106, 0.72)', skyGlow);
     if (engine.skywayPoints.length >= 2) {
       const endPt = engine.skywayPoints[engine.skywayPoints.length - 1];
       const prevPt = engine.skywayPoints[engine.skywayPoints.length - 2];
@@ -4033,9 +2904,8 @@ export class Table4Renderer {
       ctx.save();
       ctx.translate(endPt.x, endPt.y);
       ctx.rotate(exitAngle);
-      // Dark recessed drop-mouth throat
-      ctx.fillStyle = '#0B2214';
-      ctx.strokeStyle = '#07170D';
+      ctx.fillStyle = '#08120D';
+      ctx.strokeStyle = '#060C09';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(-2, -8.5);
@@ -4045,9 +2915,8 @@ export class Table4Renderer {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // Flared antique-brass collar rim
-      ctx.strokeStyle = skyGlow ? '#FFF6B8' : '#F2C94C';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = skyGlow ? '#E8FCFF' : '#F29A4C';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-2, -8.5);
       ctx.lineTo(6.5, -10.5);
@@ -4057,13 +2926,12 @@ export class Table4Renderer {
       ctx.restore();
     }
 
-    // 2. Elevated Twin S-Curve Overgrown Botanical Railways (cached offscreen, zero shadowBlur)
+    // 2. Elevated Red-Team / Blue-Team Fiber-Optic S-Curve Data Railways
     this.ensureRailwayCaches(engine);
     if (this.railwayTrackCache) {
       ctx.drawImage(this.railwayTrackCache, 0, 0);
     }
 
-    // Live gold rail highlight pulse when active, flashing, or Combo-Primed
     if (vineGlow) {
       drawRailHighlightPulse(engine.vineBridgeLRPoints, vineRiding || engine.vineBridgeFlashMs > 0);
     }
@@ -4074,7 +2942,6 @@ export class Table4Renderer {
       );
     }
 
-    // Upward-pointing yellow entry arrows beneath both bottom mouths (no floating COMBO! circle)
     drawUpwardEntryArrow(
       engine.vineBridgeEntryPos.x,
       engine.vineBridgeEntryPos.y + 12,
@@ -4088,7 +2955,7 @@ export class Table4Renderer {
       trellisRiding || engine.trellisFlashMs > 0,
     );
 
-    // 4. Open CenterNode Solar Prism Brass Rosette Ring at (161, 356)
+    // 4. 8-Node Tactical Holo-Core Bracket Ring at (161, 356)
     const prism = engine.solarPrismPos;
     const bloomFlash = Math.max(0, Math.min(1, sp.bloomFlashMs / 420));
     const prismActive = vinePrimed || trellisPrimed || bloomFlash > 0.05;
@@ -4097,15 +2964,15 @@ export class Table4Renderer {
 
     if (prismActive) {
       const rayAlpha = Math.max(bloomFlash, 0.42 + 0.28 * Math.sin(timeSec * 8));
-      const rayCount = 12;
+      const rayCount = 8;
       ctx.save();
       ctx.rotate(timeSec * (bloomFlash > 0.1 ? 3.2 : 0.9));
-      ctx.strokeStyle = `rgba(255, 246, 184, ${rayAlpha.toFixed(2)})`;
-      ctx.lineWidth = bloomFlash > 0.1 ? 2.4 : 1.6;
+      ctx.strokeStyle = `rgba(92, 225, 230, ${rayAlpha.toFixed(2)})`;
+      ctx.lineWidth = bloomFlash > 0.1 ? 2.2 : 1.5;
       for (let i = 0; i < rayCount; i++) {
         const a = (i * Math.PI * 2) / rayCount;
         const rIn = prism.radius + 1;
-        const rOut = prism.radius + (i % 2 === 0 ? 11 + bloomFlash * 8 : 6.5 + bloomFlash * 5);
+        const rOut = prism.radius + (i % 2 === 0 ? 10 + bloomFlash * 6 : 6 + bloomFlash * 4);
         ctx.beginPath();
         ctx.moveTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
         ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
@@ -4114,31 +2981,29 @@ export class Table4Renderer {
       ctx.restore();
     }
 
-    // Open brass rosette petals framing the floor CenterNode without blocking sightlines
+    // 8 Tactical bracket nodes rotating around Holo-Scenario Core
     ctx.save();
-    ctx.rotate(timeSec * 0.28);
+    ctx.rotate(timeSec * 0.35);
     for (let i = 0; i < 8; i++) {
       const a = (i * Math.PI) / 4;
       ctx.save();
       ctx.rotate(a);
-      ctx.fillStyle = bloomFlash > 0.15 ? '#FFF6B8' : prismActive ? '#F2C94C' : '#C9A84C';
-      ctx.strokeStyle = '#07170D';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.ellipse(prism.radius - 1.2, 0, 4.8, 2.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillStyle = bloomFlash > 0.15 ? '#E8FCFF' : i % 2 === 0 ? '#48C26A' : '#F29A4C';
+      ctx.strokeStyle = '#060C09';
+      ctx.lineWidth = 1.0;
+      ctx.fillRect(prism.radius - 3.6, -1.8, 5.2, 3.6);
+      ctx.strokeRect(prism.radius - 3.6, -1.8, 5.2, 3.6);
       ctx.restore();
     }
     ctx.restore();
 
-    ctx.strokeStyle = '#07170D';
-    ctx.lineWidth = 4.2;
+    ctx.strokeStyle = '#060C09';
+    ctx.lineWidth = 4.0;
     ctx.beginPath();
     ctx.arc(0, 0, prism.radius - 3.6, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = bloomFlash > 0.15 ? '#FFF6B8' : '#8CE673';
+    ctx.strokeStyle = bloomFlash > 0.15 ? '#E8FCFF' : '#48C26A';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
     ctx.arc(0, 0, prism.radius - 3.6, 0, Math.PI * 2);
@@ -4147,7 +3012,7 @@ export class Table4Renderer {
     // 10s combo window countdown arc
     if ((vinePrimed || trellisPrimed) && sp.windowMs > 0) {
       const pct = Math.max(0, Math.min(1, sp.windowMs / 10000));
-      ctx.strokeStyle = '#FFF6B8';
+      ctx.strokeStyle = '#F29A4C';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(0, 0, prism.radius + 3.4, -Math.PI * 0.5, -Math.PI * 0.5 + pct * Math.PI * 2);

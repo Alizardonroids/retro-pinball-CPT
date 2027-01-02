@@ -218,6 +218,7 @@ describe('Table 4 Tactical Cyber Range / Mock Mission overlay assets & labels', 
       "'CROSS-CANOPY COMBO!'",
       "'POLLEN 100%'",
       "'2X SOLAR'",
+      "'PETAL VORTEX'",
     ];
 
     const files = [

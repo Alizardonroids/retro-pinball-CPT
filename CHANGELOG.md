@@ -2,6 +2,12 @@
 
 All notable changes to Retro Pinball Baseline are documented in this file.
 
+## [2.0.1] - 2027-01-02
+
+### Changed
+- <!-- badge: TABLE4 --> **Nano Banana NORAD Tactical Holodeck Hybrid Overlay (Table 4):** Upgraded `table4-playfield-backdrop.png` (`720×1760` RGBA) and strictly alpha-masked `table4-apron-foreground.png` (`720×1760` RGBA) with cohesive 16-bit SNES **NORAD Tactical Holodeck** artwork featuring olive-gunmetal riveted armor plating, phosphor-emerald holographic topo contours, polar radar rings, dark-fiber grating conduits, and dual green-CRT oscilloscope / polar-radar range-control apron consoles with amber hazard rim trim.
+- <!-- badge: TABLE4 --> **Complete Table 4 & HUD Cyber Range Visual Re-Skin:** Switched `Table4Renderer.ts` to full-opacity hybrid overlay rendering with a NORAD olive-gunmetal fallback, added an active scenario nameplate (`y = 587`) and side rail accents (`drawMockScenarioOverlay`), stripped and re-skinned all remaining legacy botanical vector art (Red-Team/Blue-Team fiber-optic S-curve railways on gunmetal stilts, octagonal telemetry hub, radar reticle, Dark-Fiber Conduit ports, hex `M-O-C-K` crown pads, Range Armory bunker, OpFor Core scoop, Readiness Staging Rig, recessed Inject server bay, rotor vane spinner, armored slingshots/shield arcs/kickbacks preserving `S-Y-N-C`, `SIM VORTEX` roulette, tactical launch rail, and 8-node holo-core bracket ring; nudged `OPFOR` label clear of the mission beacon bracket), re-skinned the Table 4 `NUDGE` bar in `HudRenderer.ts` with a phosphor-emerald radar scanline sweep and amber crosshair icons, and banned `'PETAL VORTEX'` in `Table4OverlayAssets.test.ts`.
+
 ## [2.0.0] - 2027-01-01
 
 ### Added

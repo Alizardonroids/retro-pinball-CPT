@@ -915,60 +915,47 @@ export class HudRenderer {
         }
       } else if (tid === 'table4') {
         const alpha = canNudge ? 1 : 0.38;
-        const sway = Math.sin(now * 0.0032);
-        // Inner mossy emerald ambient gradient glow (zero shadowBlur)
+        // NORAD dark olive-gunmetal CRT grid bed
         const gGrad = ctx.createLinearGradient(btn.x, by, btn.x, by + btn.h);
-        gGrad.addColorStop(0, state.isTilted ? '#5C1B1B' : tiltWarn ? '#8A302C' : 'rgba(127, 245, 162, 0.24)');
-        gGrad.addColorStop(0.55, state.isTilted ? '#3F1111' : 'rgba(20, 66, 38, 0.32)');
-        gGrad.addColorStop(1, state.isTilted ? '#6E2226' : '#19542F');
+        gGrad.addColorStop(0, state.isTilted ? '#5C1B1B' : tiltWarn ? '#7A331C' : '#162820');
+        gGrad.addColorStop(0.55, state.isTilted ? '#3B1010' : '#0E1C16');
+        gGrad.addColorStop(1, state.isTilted ? '#6E2226' : '#122E1E');
         ctx.globalAlpha = alpha;
         ctx.fillStyle = gGrad;
         ctx.fillRect(btn.x, by, btn.w, btn.h);
 
-        // Rolling mossy botanical canopy bed along bottom rim
-        ctx.fillStyle = state.isTilted ? '#6E2226' : tiltWarn ? '#9C3B38' : '#1E5E33';
-        ctx.beginPath();
-        ctx.moveTo(btn.x, by + btn.h);
-        for (let gx = btn.x; gx <= btn.x + btn.w; gx += 6) {
-          const gy = by + btn.h * 0.62 + Math.sin(gx * 0.11 + sway * 1.4) * 2.2;
-          ctx.lineTo(gx, gy);
-        }
-        ctx.lineTo(btn.x + btn.w, by + btn.h);
-        ctx.closePath();
-        ctx.fill();
-
-        // Botanical leaf silhouettes lining the bottom edge
-        for (let i = 0; i < 6; i++) {
-          const lx = btn.x + 12 + i * 19;
-          const ly = by + btn.h - 2;
-          ctx.fillStyle =
-            state.isTilted
-              ? '#A63A3E'
-              : tiltWarn
-                ? '#C7584A'
-                : i % 2 === 0
-                  ? '#2E914E'
-                  : '#54D178';
-          ctx.save();
-          ctx.translate(lx, ly);
-          ctx.rotate(Math.sin(now * 0.0036 + i * 1.15) * 0.2 + (i % 2 === 0 ? -0.34 : 0.34));
+        // Crisp tactical grid ticks
+        ctx.strokeStyle = state.isTilted ? 'rgba(232, 93, 117, 0.35)' : 'rgba(72, 194, 106, 0.22)';
+        ctx.lineWidth = 1;
+        for (let gx = btn.x + 12; gx < btn.x + btn.w - 8; gx += 12) {
           ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.quadraticCurveTo(4.6, -5.2, 0, -10.5);
-          ctx.quadraticCurveTo(-4.6, -5.2, 0, 0);
-          ctx.fill();
-          ctx.restore();
+          ctx.moveTo(gx, by + 2);
+          ctx.lineTo(gx, by + btn.h - 2);
+          ctx.stroke();
+        }
+        for (let gy = by + 6; gy < by + btn.h - 3; gy += 6) {
+          ctx.beginPath();
+          ctx.moveTo(btn.x + 4, gy);
+          ctx.lineTo(btn.x + btn.w - 4, gy);
+          ctx.stroke();
         }
 
-        // Drifting golden sunlit pollen / botanical spore motes
-        for (let i = 0; i < 6; i++) {
-          const life = (now * 0.00055 + i * 0.19) % 1;
-          const mx = btn.x + 10 + ((i * 21) % (btn.w - 20)) + Math.sin(now * 0.004 + i * 1.7) * 4;
-          const my = by + btn.h - 2 - life * (btn.h - 5);
-          ctx.fillStyle = i % 2 === 0 ? '#FFE27A' : '#EBFFD6';
-          ctx.globalAlpha = alpha * Math.sin(life * Math.PI) * 0.9;
-          ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
-        }
+        // Phosphor-emerald radar scanline sweep moving left-to-right
+        const sweep = ((now * 0.06) % (btn.w + 36)) - 18;
+        const scanG = ctx.createLinearGradient(btn.x + sweep - 16, by, btn.x + sweep + 8, by);
+        scanG.addColorStop(0, 'rgba(72, 194, 106, 0)');
+        scanG.addColorStop(0.75, state.isTilted ? 'rgba(232, 93, 117, 0.38)' : 'rgba(72, 194, 106, 0.42)');
+        scanG.addColorStop(1, 'rgba(140, 240, 170, 0)');
+        ctx.fillStyle = scanG;
+        ctx.fillRect(btn.x + sweep - 16, by, 24, btn.h);
+
+        // Crisp amber/emerald corner rangefinder pips
+        ctx.fillStyle = state.isTilted ? '#E85D75' : tiltWarn ? '#F29A4C' : '#48C26A';
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.fillRect(btn.x + 5, by + 3, 4, 1.5);
+        ctx.fillRect(btn.x + btn.w - 9, by + 3, 4, 1.5);
+        ctx.fillRect(btn.x + 5, by + btn.h - 4.5, 4, 1.5);
+        ctx.fillRect(btn.x + btn.w - 9, by + btn.h - 4.5, 4, 1.5);
       } else if (tid === 'table5') {
         const alpha = canNudge ? 1 : 0.36;
         // Subtle horizontal brushed-steel grain lines
@@ -1081,25 +1068,25 @@ export class HudRenderer {
         ctx.lineTo(ix - 2.0, iy + 5.2);
         ctx.stroke();
       } else if (tid === 'table4') {
-        // Twin golden-amber petal droplets flanking NUDGE
-        ctx.save();
-        ctx.translate(ix, iy + 4.2);
-        ctx.rotate(side * 0.28);
-        ctx.fillStyle = iconCol;
+        // Twin amber tactical crosshair / chevron icons flanking NUDGE
+        const accent = pressed ? t.outline : canNudge ? (tiltWarn ? '#F4B4AC' : '#F29A4C') : t.muted;
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(4.8, -3.4, 0, -10.2);
-        ctx.quadraticCurveTo(-4.8, -3.4, 0, 0);
-        ctx.fill();
-        if (!pressed && canNudge && !tiltWarn) {
-          ctx.fillStyle = '#FFF0A6';
-          ctx.beginPath();
-          ctx.moveTo(-0.5, -2);
-          ctx.quadraticCurveTo(2.1, -4.4, -0.5, -8.2);
-          ctx.quadraticCurveTo(-1.8, -4.4, -0.5, -2);
-          ctx.fill();
-        }
-        ctx.restore();
+        ctx.arc(ix, iy, 4.1, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ix - 6, iy);
+        ctx.lineTo(ix - 2.4, iy);
+        ctx.moveTo(ix + 2.4, iy);
+        ctx.lineTo(ix + 6, iy);
+        ctx.moveTo(ix, iy - 6);
+        ctx.lineTo(ix, iy - 2.4);
+        ctx.moveTo(ix, iy + 2.4);
+        ctx.lineTo(ix, iy + 6);
+        ctx.stroke();
+        ctx.fillStyle = canNudge && !pressed ? '#48C26A' : accent;
+        ctx.fillRect(Math.round(ix - 0.8), Math.round(iy - 0.8), 1.6, 1.6);
       } else if (tid === 'table5') {
         // Forged chrome corner rivet
         ctx.fillStyle = t.outline;
